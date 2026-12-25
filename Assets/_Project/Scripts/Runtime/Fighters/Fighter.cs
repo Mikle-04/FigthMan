@@ -1,0 +1,90 @@
+using PutMastera.Controls;
+using PutMastera.Data;
+using PutMastera.Fighters.States;
+using UnityEngine;
+
+namespace PutMastera.Fighters
+{
+    /// <summary>
+    /// Боец: связывает источник ввода, состояния, мотор и ресурсы.
+    /// Своего FixedUpdate нет — тик идёт из FightSimulation, чтобы порядок обработки бойцов был всегда одинаковым.
+    /// </summary>
+    [RequireComponent(typeof(FighterMotor))]
+    public sealed class Fighter : MonoBehaviour
+    {
+        [SerializeField] private FighterStats stats;
+        [SerializeField] private Fighter opponent;
+
+        private IFighterInputSource inputSource;
+
+        public FighterStats Stats => stats;
+        public Fighter Opponent => opponent;
+        public FighterMotor Motor { get; private set; }
+        public FighterResources Resources { get; private set; }
+        public FighterStateMachine StateMachine { get; private set; }
+        public InputBuffer InputBuffer { get; } = new InputBuffer();
+
+        /// <summary>Ввод текущего кадра симуляции.</summary>
+        public FighterInputFrame CurrentInput { get; private set; }
+
+        /// <summary>Номер текущего кадра симуляции (для буфера ввода и frame data).</summary>
+        public int SimulationFrame { get; private set; }
+
+        /// <summary>Ввод «к сопернику»: +1 вперёд, -1 назад, 0 нет.</summary>
+        public int RelativeMoveDirection => CurrentInput.MoveDirection * Motor.Facing;
+
+        private void Awake()
+        {
+            Motor = GetComponent<FighterMotor>();
+
+            if (stats == null)
+            {
+                Debug.LogError($"{name}: не назначен FighterStats.", this);
+                stats = ScriptableObject.CreateInstance<FighterStats>();
+            }
+
+            inputSource = GetComponent<IFighterInputSource>();
+            if (inputSource == null)
+                Debug.LogWarning($"{name}: нет компонента с IFighterInputSource — боец будет стоять.", this);
+
+            Motor.Configure(stats);
+            Resources = new FighterResources(stats.maxHealth, stats.maxStamina);
+
+            StateMachine = new FighterStateMachine();
+            StateMachine.Register(new IdleState(this));
+            StateMachine.Register(new WalkState(this));
+            StateMachine.Register(new CrouchState(this));
+            StateMachine.ChangeState(FighterStateId.Idle);
+        }
+
+        private void Start()
+        {
+            FaceOpponent();
+            Motor.SnapVisual();
+        }
+
+        /// <summary>Один кадр симуляции. Вызывается только FightSimulation.</summary>
+        public void SimulationTick(int frame, float deltaTime)
+        {
+            SimulationFrame = frame;
+            CurrentInput = inputSource?.Sample() ?? FighterInputFrame.Neutral;
+            InputBuffer.Record(CurrentInput.Pressed, frame);
+
+            if (StateMachine.Current.AllowsAutoFacing)
+                FaceOpponent();
+
+            StateMachine.Tick();
+            Motor.SimulateStep(deltaTime);
+            Resources.TickStaminaRegen(stats.staminaRegenPerSecond * deltaTime, stats.staminaRegenDelayFrames);
+        }
+
+        private void FaceOpponent()
+        {
+            if (opponent == null)
+                return;
+            var dx = opponent.Motor.Position.x - Motor.Position.x;
+            if (Mathf.Abs(dx) > 0.01f)
+                Motor.SetFacing(dx > 0f ? 1 : -1);
+        }
+    }
+}

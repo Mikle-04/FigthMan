@@ -1,0 +1,275 @@
+using System.Linq;
+using PutMastera.Controls;
+using PutMastera.Core;
+using PutMastera.Data;
+using PutMastera.Debugging;
+using PutMastera.Fighters;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+
+namespace PutMastera.EditorTools
+{
+    /// <summary>
+    /// Собирает тестовую арену из примитивов: Путь мастера → Создать тестовую арену.
+    /// Повторный запуск пересоздаёт сцену; ассеты материалов и характеристик не перезаписываются,
+    /// чтобы не терять ваши правки в Inspector.
+    /// Для запуска из командной строки: -executeMethod PutMastera.EditorTools.TestArenaBuilder.Build
+    /// </summary>
+    public static class TestArenaBuilder
+    {
+        private const string Root = "Assets/_Project";
+        private const string ScenePath = Root + "/Scenes/TestArena.unity";
+        private const string MaterialsFolder = Root + "/Art/Materials";
+        private const string FighterDataFolder = Root + "/Data/Fighters";
+        private const string ControlsPath = Root + "/Input/FighterControls.inputactions";
+
+        private const float ArenaHalfWidth = 9f;
+
+        [MenuItem("Путь мастера/Создать тестовую арену", priority = 0)]
+        public static void Build()
+        {
+            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                return;
+
+            // Сцена создаётся ДО загрузки ассетов: NewScene(Single) выгружает неиспользуемые ассеты,
+            // и загруженные раньше ScriptableObject превращаются в пустые ссылки.
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            var controls = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ControlsPath);
+            if (controls == null)
+            {
+                Debug.LogError($"Не найден {ControlsPath}. Арена не создана.");
+                return;
+            }
+
+            EnsureFolder(Root + "/Scenes");
+            EnsureFolder(MaterialsFolder);
+            EnsureFolder(FighterDataFolder);
+
+            var floorMat = GetOrCreateMaterial("M_ArenaFloor", new Color(0.52f, 0.44f, 0.34f));
+            var wallMat = GetOrCreateMaterial("M_ArenaWall", new Color(0.30f, 0.27f, 0.25f));
+            var pillarMat = GetOrCreateMaterial("M_ArenaPillar", new Color(0.45f, 0.16f, 0.12f));
+            var heroMat = GetOrCreateMaterial("M_Hero", new Color(0.92f, 0.90f, 0.84f));
+            var enemyMat = GetOrCreateMaterial("M_StaffFighter", new Color(0.20f, 0.24f, 0.35f));
+            var accentMat = GetOrCreateMaterial("M_Accent", new Color(0.08f, 0.08f, 0.08f));
+            var staffMat = GetOrCreateMaterial("M_Staff", new Color(0.55f, 0.38f, 0.20f));
+
+            var heroStats = GetOrCreateStats("FS_Hero", "Мастер", s => { });
+            var staffStats = GetOrCreateStats("FS_StaffFighter", "Боец с посохом", s =>
+            {
+                s.maxHealth = 90f;
+                s.walkForwardSpeed = 1.8f;
+                s.walkBackwardSpeed = 1.4f;
+            });
+
+            CreateEnvironment(floorMat, wallMat, pillarMat);
+            CreateLightAndCamera();
+
+            var hero = CreateFighter("Hero", -2f, heroStats, heroMat, accentMat, null, null);
+            hero.gameObject.AddComponent<PlayerInputSource>();
+            SetReference(hero.GetComponent<PlayerInputSource>(), "actions", controls);
+
+            var enemy = CreateFighter("StaffFighter", 2f, staffStats, enemyMat, accentMat, staffMat, hero);
+            enemy.gameObject.AddComponent<NeutralInputSource>();
+            SetReference(hero, "opponent", enemy);
+
+            var systems = new GameObject("FightSystems");
+            var simulation = systems.AddComponent<FightSimulation>();
+            SetReferenceArray(simulation, "fighters", hero, enemy);
+            var overlay = systems.AddComponent<FighterDebugOverlay>();
+            SetReference(overlay, "simulation", simulation);
+
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            AddSceneToBuildSettings(ScenePath);
+            AssetDatabase.SaveAssets();
+
+            Debug.Log($"Тестовая арена создана: {ScenePath}. Нажмите Play.");
+        }
+
+        private static void CreateEnvironment(Material floorMat, Material wallMat, Material pillarMat)
+        {
+            var env = new GameObject("Environment");
+
+            var floor = CreatePrimitive(PrimitiveType.Cube, "Floor", env.transform, floorMat, keepCollider: true);
+            floor.transform.localPosition = new Vector3(0f, -0.1f, 1f);
+            floor.transform.localScale = new Vector3(ArenaHalfWidth * 2f + 6f, 0.2f, 8f);
+
+            var wall = CreatePrimitive(PrimitiveType.Cube, "BackWall", env.transform, wallMat, keepCollider: false);
+            wall.transform.localPosition = new Vector3(0f, 2.5f, 4.5f);
+            wall.transform.localScale = new Vector3(ArenaHalfWidth * 2f + 6f, 5f, 0.4f);
+
+            // Столбы показывают границы арены (±ArenaHalfWidth) — дальше бойцы не пройдут.
+            foreach (var side in new[] { -1f, 1f })
+            {
+                var pillar = CreatePrimitive(PrimitiveType.Cube, side < 0 ? "BoundaryLeft" : "BoundaryRight", env.transform, pillarMat, keepCollider: false);
+                pillar.transform.localPosition = new Vector3(side * (ArenaHalfWidth + 0.6f), 1.5f, 0.8f);
+                pillar.transform.localScale = new Vector3(0.4f, 3f, 0.4f);
+            }
+        }
+
+        private static void CreateLightAndCamera()
+        {
+            var lightGo = new GameObject("Directional Light");
+            var light = lightGo.AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.color = new Color(1f, 0.95f, 0.86f);
+            light.intensity = 1.3f;
+            light.shadows = LightShadows.Soft;
+            lightGo.transform.rotation = Quaternion.Euler(45f, -35f, 0f);
+
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.36f, 0.38f, 0.42f);
+
+            // Временная статичная камера сбоку. Слежение и зум по дистанции — этап 3.
+            var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
+            var cam = camGo.AddComponent<Camera>();
+            cam.fieldOfView = 40f;
+            cam.nearClipPlane = 0.1f;
+            cam.farClipPlane = 100f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.62f, 0.70f, 0.78f);
+            camGo.AddComponent<AudioListener>();
+            camGo.transform.SetPositionAndRotation(new Vector3(0f, 1.8f, -9f), Quaternion.Euler(6f, 0f, 0f));
+        }
+
+        private static Fighter CreateFighter(string name, float x, FighterStats stats, Material bodyMat,
+            Material accentMat, Material staffMat, Fighter opponent)
+        {
+            var root = new GameObject(name);
+            root.transform.position = new Vector3(x, 0f, 0f);
+
+            // Visual: опора в ногах. Его двигает FighterMotor (интерполяция) и сжимает PlaceholderPoseView.
+            var visual = new GameObject("Visual");
+            visual.transform.SetParent(root.transform, false);
+
+            var body = CreatePrimitive(PrimitiveType.Capsule, "Body", visual.transform, bodyMat, keepCollider: false);
+            body.transform.localPosition = new Vector3(0f, 0.9f, 0f);
+            body.transform.localScale = new Vector3(0.6f, 0.9f, 0.6f);
+
+            // «Нос» показывает, куда смотрит боец.
+            var nose = CreatePrimitive(PrimitiveType.Cube, "FacingMarker", visual.transform, accentMat, keepCollider: false);
+            nose.transform.localPosition = new Vector3(0f, 1.5f, 0.3f);
+            nose.transform.localScale = new Vector3(0.18f, 0.1f, 0.15f);
+
+            var belt = CreatePrimitive(PrimitiveType.Cylinder, "Belt", visual.transform, accentMat, keepCollider: false);
+            belt.transform.localPosition = new Vector3(0f, 0.95f, 0f);
+            belt.transform.localScale = new Vector3(0.62f, 0.04f, 0.62f);
+
+            if (staffMat != null)
+            {
+                var staff = CreatePrimitive(PrimitiveType.Cylinder, "Staff", visual.transform, staffMat, keepCollider: false);
+                staff.transform.localPosition = new Vector3(0.38f, 1.0f, 0.15f);
+                staff.transform.localRotation = Quaternion.Euler(18f, 0f, 0f);
+                staff.transform.localScale = new Vector3(0.05f, 0.95f, 0.05f);
+            }
+
+            var fighter = root.AddComponent<Fighter>();
+            var motor = root.GetComponent<FighterMotor>();
+            SetReference(motor, "visualRoot", visual.transform);
+            SetFloat(motor, "arenaHalfWidth", ArenaHalfWidth);
+            SetReference(fighter, "stats", stats);
+            if (opponent != null)
+                SetReference(fighter, "opponent", opponent);
+
+            var pose = visual.AddComponent<PlaceholderPoseView>();
+            SetReference(pose, "fighter", fighter);
+
+            return fighter;
+        }
+
+        private static GameObject CreatePrimitive(PrimitiveType type, string name, Transform parent, Material mat, bool keepCollider)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+            if (!keepCollider)
+                Object.DestroyImmediate(go.GetComponent<Collider>());
+            return go;
+        }
+
+        private static Material GetOrCreateMaterial(string name, Color color)
+        {
+            var path = $"{MaterialsFolder}/{name}.mat";
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (existing != null)
+                return existing;
+
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null)
+            {
+                Debug.LogWarning("Шейдер URP Lit не найден — проект создан не из шаблона Universal 3D? Использую Standard.");
+                shader = Shader.Find("Standard");
+            }
+
+            var mat = new Material(shader) { color = color };
+            AssetDatabase.CreateAsset(mat, path);
+            return mat;
+        }
+
+        private static FighterStats GetOrCreateStats(string assetName, string displayName, System.Action<FighterStats> setup)
+        {
+            var path = $"{FighterDataFolder}/{assetName}.asset";
+            var existing = AssetDatabase.LoadAssetAtPath<FighterStats>(path);
+            if (existing != null)
+                return existing;
+
+            var stats = ScriptableObject.CreateInstance<FighterStats>();
+            stats.displayName = displayName;
+            setup(stats);
+            AssetDatabase.CreateAsset(stats, path);
+            return stats;
+        }
+
+        private static void EnsureFolder(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path))
+                return;
+            var parent = System.IO.Path.GetDirectoryName(path)?.Replace('\\', '/');
+            if (!string.IsNullOrEmpty(parent))
+                EnsureFolder(parent);
+            AssetDatabase.CreateFolder(parent, System.IO.Path.GetFileName(path));
+        }
+
+        private static void AddSceneToBuildSettings(string path)
+        {
+            var scenes = EditorBuildSettings.scenes.ToList();
+            if (scenes.Any(s => s.path == path))
+                return;
+            scenes.Insert(0, new EditorBuildSettingsScene(path, true));
+            EditorBuildSettings.scenes = scenes.ToArray();
+        }
+
+        private static void SetReference(Object target, string field, Object value)
+        {
+            var so = new SerializedObject(target);
+            var prop = so.FindProperty(field);
+            prop.objectReferenceValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            if (prop.objectReferenceValue == null)
+                Debug.LogError($"Не удалось назначить {target.GetType().Name}.{field} — ссылка пустая.", target);
+        }
+
+        private static void SetFloat(Object target, string field, float value)
+        {
+            var so = new SerializedObject(target);
+            so.FindProperty(field).floatValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetReferenceArray(Object target, string field, params Object[] values)
+        {
+            var so = new SerializedObject(target);
+            var prop = so.FindProperty(field);
+            prop.arraySize = values.Length;
+            for (var i = 0; i < values.Length; i++)
+                prop.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+    }
+}

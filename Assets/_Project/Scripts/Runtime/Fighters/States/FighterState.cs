@@ -1,0 +1,33 @@
+namespace PutMastera.Fighters.States
+{
+    /// <summary>
+    /// Базовый класс состояния. Состояние само решает, куда переходить, через Machine.ChangeState.
+    /// Новое состояние = новый класс + регистрация в Fighter.Awake.
+    /// </summary>
+    public abstract class FighterState
+    {
+        protected readonly Fighter Fighter;
+
+        protected FighterState(Fighter fighter)
+        {
+            Fighter = fighter;
+        }
+
+        public abstract FighterStateId Id { get; }
+
+        /// <summary>Разрешён ли автоповорот к сопернику. Во время удара или броска — нет.</summary>
+        public virtual bool AllowsAutoFacing => true;
+
+        /// <summary>Сколько кадров симуляции боец уже в этом состоянии (0 в первом Tick).</summary>
+        public int FramesInState { get; internal set; }
+
+        protected FighterStateMachine Machine => Fighter.StateMachine;
+
+        public virtual void Enter() { }
+
+        /// <summary>Один кадр симуляции.</summary>
+        public abstract void Tick();
+
+        public virtual void Exit() { }
+    }
+}

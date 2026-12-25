@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 348f90f956984c842b42c9a8182e2eb2, type: 3}
+  m_Name: FS_StaffFighter
+  m_EditorClassIdentifier: PutMastera.Runtime::PutMastera.Data.FighterStats
+  displayName: "\u0411\u043E\u0435\u0446 \u0441 \u043F\u043E\u0441\u043E\u0445\u043E\u043C"
+  maxHealth: 90
+  maxStamina: 100
+  staminaRegenPerSecond: 25
+  staminaRegenDelayFrames: 36
+  walkForwardSpeed: 1.8
+  walkBackwardSpeed: 1.4
+  visualTurnSpeed: 900
