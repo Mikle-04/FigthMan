@@ -10,6 +10,12 @@ namespace PutMastera.AI
         Attack,
         DodgeBack,
         Dash,
+        /// <summary>Держать блок стоя (от высоких и средних).</summary>
+        Block,
+        /// <summary>Держать блок в приседе (от средних и низких).</summary>
+        BlockLow,
+        Parry,
+        ParryLow,
     }
 
     /// <summary>Решение ИИ: что сделать и почему (причина — для отладочной панели).</summary>

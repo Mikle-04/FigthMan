@@ -33,6 +33,18 @@ namespace PutMastera.AI
         [Tooltip("Ошибиться: сделать случайное или неуместное действие.")]
         [Range(0f, 1f)] public float mistakeChance = 0.12f;
 
+        [Header("Защита (этап 6)")]
+        [Tooltip("Доля защит, которые будут блоком (остальное — парирование и уклонение).")]
+        [Range(0f, 1f)] public float blockShare = 0.6f;
+        [Tooltip("Доля защит, которые будут парированием (рискованно: промах наказуем).")]
+        [Range(0f, 1f)] public float parryShare = 0.1f;
+        [Tooltip("Держать блок заранее, когда соперник близко и ничего не делает.")]
+        [Range(0f, 1f)] public float guardChance = 0.15f;
+        [Tooltip("С какой дистанции соперник, по оценке ИИ, может достать ударом, м.")]
+        [Min(0.5f)] public float threatRangeGuess = 1.7f;
+        [Tooltip("Против блока бить в другой уровень: стоит в блоке — низом, сидит — средним.")]
+        [Range(0f, 1f)] public float mixupChance = 0.7f;
+
         [Header("Ресурсы")]
         [Tooltip("Сколько выносливости держать в запасе (не атаковать, если после удара останется меньше).")]
         [Min(0f)] public float staminaReserve = 12f;

@@ -21,6 +21,9 @@ namespace PutMastera.Fighters
 
         private IFighterInputSource inputSource;
 
+        /// <summary>Кто сейчас управляет бойцом.</summary>
+        public IFighterInputSource InputSource => inputSource;
+
         public FighterStats Stats => stats;
         public MartialArtStyle Style => style;
         public Fighter Opponent => opponent;
@@ -57,8 +60,17 @@ namespace PutMastera.Fighters
         /// <summary>Ввод «к сопернику»: +1 вперёд, -1 назад, 0 нет.</summary>
         public int RelativeMoveDirection => CurrentInput.MoveDirection * Motor.Facing;
 
+        /// <summary>Чем боец защищается в текущем кадре (решает состояние).</summary>
+        public GuardType CurrentGuard => StateMachine.Current.Guard;
+
         /// <summary>По бойцу попали (приём, был ли этот удар победным). Для визуала и звука.</summary>
         public event Action<MoveData, bool> HitReceived;
+
+        /// <summary>Боец защитился: Blocked, GuardBreak или Parried (он парировал). Для визуала и звука.</summary>
+        public event Action<DefenseOutcome> Defended;
+
+        /// <summary>Удар бойца парировали — он потерял равновесие.</summary>
+        public event Action WasParried;
 
         private void Awake()
         {
@@ -86,6 +98,11 @@ namespace PutMastera.Fighters
             StateMachine.Register(new DodgeState(this));
             StateMachine.Register(new AttackState(this));
             StateMachine.Register(new HitstunState(this));
+            StateMachine.Register(new BlockState(this));
+            StateMachine.Register(new BlockstunState(this));
+            StateMachine.Register(new ParryState(this));
+            StateMachine.Register(new ParriedState(this));
+            StateMachine.Register(new GuardBrokenState(this));
             StateMachine.Register(new DefeatedState(this));
             StateMachine.ChangeState(FighterStateId.Idle);
         }
@@ -94,6 +111,12 @@ namespace PutMastera.Fighters
         {
             FaceOpponent();
             Motor.SnapVisual();
+        }
+
+        /// <summary>Сменить управление на лету (игрок ↔ ИИ, позже — повторы).</summary>
+        public void SetInputSource(IFighterInputSource source)
+        {
+            inputSource = source;
         }
 
         /// <summary>Один кадр симуляции. Вызывается только FightSimulation.</summary>
@@ -128,11 +151,50 @@ namespace PutMastera.Fighters
             }
             else
             {
-                StateMachine.Get<HitstunState>().Setup(move, attackerFacing, StateMachine.Current.IsLowProfile);
+                StateMachine.Get<HitstunState>().Setup(move.hitstunFrames, move.hitPushback, attackerFacing, StateMachine.Current.IsLowProfile);
                 StateMachine.ChangeState(FighterStateId.Hitstun);
             }
 
             HitReceived?.Invoke(move, defeated);
+        }
+
+        /// <summary>Удар пришёл в блок: выносливость, скованность (blockstun), отталкивание.</summary>
+        public void ReceiveBlock(MoveData move, int attackerFacing, float staminaCost)
+        {
+            Resources.DrainStamina(staminaCost);
+            var low = CurrentGuard == GuardType.CrouchingBlock;
+            StateMachine.Get<BlockstunState>().Setup(move.blockstunFrames, move.hitPushback * stats.blockPushbackScale, attackerFacing, low);
+            StateMachine.ChangeState(FighterStateId.Blockstun);
+            Defended?.Invoke(DefenseOutcome.Blocked);
+        }
+
+        /// <summary>Выносливости на блок не хватило: блок пробит, боец беззащитен.</summary>
+        public void ReceiveGuardBreak(MoveData move, int attackerFacing)
+        {
+            Resources.DrainStamina(Resources.Stamina);
+            StateMachine.Get<GuardBrokenState>().Setup(stats.guardBreakFrames, move.hitPushback, attackerFacing, false);
+            StateMachine.ChangeState(FighterStateId.GuardBroken);
+            Defended?.Invoke(DefenseOutcome.GuardBreak);
+        }
+
+        /// <summary>Боец парировал удар: сразу свободен и получает выносливость.</summary>
+        public void ParrySucceeded()
+        {
+            var low = StateMachine.Current.IsLowProfile;
+            Resources.RestoreStamina(stats.parryStaminaReward);
+            StateMachine.ChangeState(low && CurrentInput.IsHeld(FighterButtons.Down) ? FighterStateId.Crouch : FighterStateId.Idle);
+            Defended?.Invoke(DefenseOutcome.Parried);
+        }
+
+        /// <summary>Удар бойца парировали: теряет равновесие на staggerFrames, отшатывается назад.</summary>
+        public void ReceiveParried(int staggerFrames)
+        {
+            if (IsDefeated)
+                return;
+
+            StateMachine.Get<ParriedState>().Setup(staggerFrames, 0.3f, -Motor.Facing, false);
+            StateMachine.ChangeState(FighterStateId.Parried);
+            WasParried?.Invoke();
         }
 
         private void FaceOpponent()

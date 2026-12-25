@@ -25,6 +25,8 @@ namespace PutMastera.AI
         private AiBrain brain;
         private int framesToNextDecision;
         private AiAction heldAction = AiAction.Idle;
+        private bool warnedNoProfile;
+        private bool perceivedThreatLastFrame;
 
         public AiDecision LastDecision { get; private set; }
 
@@ -39,13 +41,9 @@ namespace PutMastera.AI
         private void Awake()
         {
             self = GetComponent<Fighter>();
-            if (profile == null)
-            {
-                Debug.LogWarning($"{name}: не назначен AiProfile — ИИ стоит на месте.", this);
-                return;
-            }
-
-            brain = new AiBrain(profile, profile.seed);
+            // Профиль может прийти позже через SetProfile (автобой добавляет компонент на лету).
+            if (profile != null)
+                brain = new AiBrain(profile, profile.seed);
         }
 
         /// <summary>Сменить сложность прямо в бою (F7 на отладочной панели).</summary>
@@ -60,12 +58,19 @@ namespace PutMastera.AI
             scriptedFrames.Clear();
             heldAction = AiAction.Idle;
             framesToNextDecision = 0;
+            perceivedThreatLastFrame = false;
             LastDecision = new AiDecision(AiAction.Idle, $"сложность: {profile.name}");
         }
 
         public FighterInputFrame Sample()
         {
             var opponent = self.Opponent;
+            if (brain == null && !warnedNoProfile)
+            {
+                warnedNoProfile = true;
+                Debug.LogWarning($"{name}: не назначен AiProfile — ИИ стоит на месте.", this);
+            }
+
             if (!aiEnabled || brain == null || opponent == null)
             {
                 scriptedFrames.Clear();
@@ -79,9 +84,16 @@ namespace PutMastera.AI
             if (scriptedFrames.Count > 0)
                 return scriptedFrames.Dequeue();
 
+            var perceived = opponentHistory.GetDelayed(profile.reactionFrames);
+
+            // Рефлекс: как только (с задержкой реакции) замечена новая атака — решаем сразу, не дожидаясь такта.
+            var newThreat = perceived.IsAttackThreat && !perceivedThreatLastFrame;
+            perceivedThreatLastFrame = perceived.IsAttackThreat;
+            if (newThreat)
+                framesToNextDecision = 0;
+
             if (--framesToNextDecision <= 0)
             {
-                var perceived = opponentHistory.GetDelayed(profile.reactionFrames);
                 var me = FighterSnapshot.Capture(self, frame);
                 LastDecision = brain.Decide(me, perceived, self.Style != null ? self.Style.moves : null, self.Stats.dodgeStaminaCost);
                 framesToNextDecision = profile.decisionIntervalFrames + brain.RollInt(profile.decisionJitterFrames);
@@ -103,7 +115,17 @@ namespace PutMastera.AI
             {
                 case AiAction.WalkForward:
                 case AiAction.WalkBack:
+                case AiAction.Block:
+                case AiAction.BlockLow:
                     heldAction = decision.Action;
+                    break;
+
+                case AiAction.Parry:
+                    scriptedFrames.Enqueue(new FighterInputFrame(0f, FighterButtons.Parry, FighterButtons.Parry));
+                    break;
+
+                case AiAction.ParryLow:
+                    scriptedFrames.Enqueue(new FighterInputFrame(0f, FighterButtons.Parry | FighterButtons.Down, FighterButtons.Parry));
                     break;
 
                 case AiAction.Attack when decision.Move != null:
@@ -135,6 +157,10 @@ namespace PutMastera.AI
                     return new FighterInputFrame(self.Motor.Facing, FighterButtons.None, FighterButtons.None);
                 case AiAction.WalkBack:
                     return new FighterInputFrame(-self.Motor.Facing, FighterButtons.None, FighterButtons.None);
+                case AiAction.Block:
+                    return new FighterInputFrame(0f, FighterButtons.Block, FighterButtons.None);
+                case AiAction.BlockLow:
+                    return new FighterInputFrame(0f, FighterButtons.Block | FighterButtons.Down, FighterButtons.None);
                 default:
                     return FighterInputFrame.Neutral;
             }

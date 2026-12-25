@@ -4,7 +4,10 @@ using PutMastera.Data;
 
 namespace PutMastera.Fighters.States
 {
-    /// <summary>Общая логика состояний на земле: из них можно уклониться, ударить, прыгнуть, сделать рывок.</summary>
+    /// <summary>
+    /// Общая логика состояний на земле: уклониться, парировать, ударить, прыгнуть, сделать рывок, встать в блок.
+    /// Нажатия (из буфера ввода) важнее удержания блока: из блока можно сразу ударить.
+    /// </summary>
     public abstract class GroundedState : FighterState
     {
         private static readonly FighterButtons[] AttackButtons = { FighterButtons.Punch, FighterButtons.Kick };
@@ -12,25 +15,31 @@ namespace PutMastera.Fighters.States
         protected GroundedState(Fighter fighter) : base(fighter) { }
 
         /// <summary>Запускает действие из буфера ввода. true — состояние сменилось, Tick надо прервать.</summary>
-        protected bool TryStartGroundAction(bool allowDash)
+        protected bool TryStartGroundAction(bool allowDash, bool allowBlock = true)
         {
             if (!Fighter.Motor.IsGrounded)
                 return false;
 
             var frame = Fighter.SimulationFrame;
             var stats = Fighter.Stats;
+            var buffer = Fighter.InputBuffer;
 
-            if (Fighter.InputBuffer.TryConsume(FighterButtons.Dodge, frame)
-                && Fighter.Resources.TrySpendStamina(stats.dodgeStaminaCost))
+            if (buffer.TryConsume(FighterButtons.Dodge, frame) && Fighter.Resources.TrySpendStamina(stats.dodgeStaminaCost))
             {
                 Machine.ChangeState(FighterStateId.Dodge);
+                return true;
+            }
+
+            if (buffer.TryConsume(FighterButtons.Parry, frame) && Fighter.Resources.TrySpendStamina(stats.parryStaminaCost))
+            {
+                Machine.ChangeState(FighterStateId.Parry);
                 return true;
             }
 
             if (TryStartAttack(frame))
                 return true;
 
-            if (Fighter.InputBuffer.TryConsume(FighterButtons.Up, frame))
+            if (buffer.TryConsume(FighterButtons.Up, frame))
             {
                 Machine.ChangeState(FighterStateId.Jump);
                 return true;
@@ -41,6 +50,12 @@ namespace PutMastera.Fighters.States
                 && Fighter.Resources.TrySpendStamina(stats.dashStaminaCost))
             {
                 Machine.ChangeState(FighterStateId.Dash);
+                return true;
+            }
+
+            if (allowBlock && Fighter.CurrentInput.IsHeld(FighterButtons.Block))
+            {
+                Machine.ChangeState(FighterStateId.Block);
                 return true;
             }
 

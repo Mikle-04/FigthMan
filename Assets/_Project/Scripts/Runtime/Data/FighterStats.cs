@@ -52,6 +52,27 @@ namespace PutMastera.Data
         [Min(0)] public int dodgeRecoveryFrames = 8;
         [Min(0f)] public float dodgeStaminaCost = 15f;
 
+        [Header("Блок (Shift; в приседе — от низких)")]
+        [Tooltip("Выносливость за удар в блок = урон удара × это число. Не хватает — пробитие блока.")]
+        [Min(0f)] public float blockStaminaMultiplier = 1.2f;
+        [Tooltip("Отталкивание в блоке относительно отталкивания при попадании.")]
+        [Range(0f, 2f)] public float blockPushbackScale = 0.8f;
+        [Tooltip("Сколько кадров боец беззащитен после пробития блока.")]
+        [Min(1)] public int guardBreakFrames = 45;
+
+        [Header("Парирование (L; в приседе — от низких)")]
+        [Tooltip("С какого кадра парирование ловит удар.")]
+        [Min(0)] public int parryWindowStart = 2;
+        [Tooltip("До какого кадра (не включая) парирование ловит удар.")]
+        [Min(1)] public int parryWindowEnd = 9;
+        [Tooltip("Полная длительность парирования, кадры. После окна боец открыт — промах наказуем.")]
+        [Min(1)] public int parryTotalFrames = 24;
+        [Min(0f)] public float parryStaminaCost = 5f;
+        [Tooltip("На сколько кадров теряет равновесие тот, кого парировали.")]
+        [Min(1)] public int parryStaggerFrames = 34;
+        [Tooltip("Сколько выносливости возвращает удачное парирование.")]
+        [Min(0f)] public float parryStaminaReward = 10f;
+
         [Header("Тело")]
         [Tooltip("Половина ширины тела для расталкивания бойцов, м.")]
         [Min(0.05f)] public float pushboxHalfWidth = 0.35f;

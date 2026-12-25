@@ -37,13 +37,18 @@ namespace PutMastera.Tests
             return m;
         }
 
-        /// <summary>Детерминированный профиль: всё «всегда» или «никогда», ошибок нет.</summary>
-        private static AiProfile Profile(float aggression = 1f, float defense = 1f, float punish = 1f)
+        /// <summary>Детерминированный профиль: всё «всегда» или «никогда», ошибок нет. По умолчанию защита — уклонение.</summary>
+        private static AiProfile Profile(float aggression = 1f, float defense = 1f, float punish = 1f,
+            float blockShare = 0f, float parryShare = 0f)
         {
             var p = ScriptableObject.CreateInstance<AiProfile>();
             p.aggression = aggression;
             p.defenseChance = defense;
             p.punishChance = punish;
+            p.blockShare = blockShare;
+            p.parryShare = parryShare;
+            p.guardChance = 0f;
+            p.mixupChance = 1f;
             p.mistakeChance = 0f;
             p.dashChance = 0f;
             p.preferredRange = 1.8f;
@@ -124,6 +129,62 @@ namespace PutMastera.Tests
         {
             Assert.AreEqual(AiAction.Idle, Decide(Profile(), Snap(0f, FighterStateId.Hitstun), Snap(1.8f), Thrust()).Action);
             Assert.AreEqual(AiAction.Idle, Decide(Profile(), Snap(0f), Snap(1.8f, defeated: true), Thrust()).Action);
+        }
+
+        [Test]
+        public void SeesIncomingAttack_Blocks_LowAttackBlockedLow()
+        {
+            var p = Profile(aggression: 0f, blockShare: 1f);
+            var high = Decide(p, Snap(0f), Snap(0.9f, FighterStateId.Attack, Jab(), moveFrame: 2), Thrust());
+            Assert.AreEqual(AiAction.Block, high.Action);
+
+            var sweep = Sweep();
+            var low = Decide(p, Snap(0f), Snap(1.2f, FighterStateId.Attack, sweep, moveFrame: 2), Thrust());
+            Assert.AreEqual(AiAction.BlockLow, low.Action);
+        }
+
+        [Test]
+        public void SeesIncomingAttack_Parries()
+        {
+            var d = Decide(Profile(aggression: 0f, parryShare: 1f), Snap(0f), Snap(0.9f, FighterStateId.Attack, Jab(), moveFrame: 2), Thrust());
+            Assert.AreEqual(AiAction.Parry, d.Action);
+        }
+
+        [Test]
+        public void OpponentStandingBlock_IsAttackedLow()
+        {
+            var sweep = Sweep();
+            var blocking = new FighterSnapshot(0, 1.8f, -1, true, FighterStateId.Block, null, -1, 100f, false, Half, GuardType.StandingBlock);
+            for (var seed = 1; seed <= 20; seed++)
+            {
+                var d = new AiBrain(Profile(defense: 0f, punish: 0f), seed).Decide(Snap(0f), blocking, new[] { Thrust(), sweep }, DodgeCost);
+                Assert.AreSame(sweep, d.Move, $"seed {seed}: против блока стоя — подсечка");
+            }
+        }
+
+        [Test]
+        public void OpponentGuardBroken_IsPunished()
+        {
+            var thrust = Thrust();
+            var broken = Snap(1.8f, FighterStateId.GuardBroken);
+            var d = Decide(Profile(aggression: 0f, defense: 0f), Snap(0f), broken, thrust);
+            Assert.AreEqual(AiAction.Attack, d.Action);
+            Assert.AreSame(thrust, d.Move);
+        }
+
+        private static MoveData Sweep()
+        {
+            var m = ScriptableObject.CreateInstance<MoveData>();
+            m.displayName = "Подсечка";
+            m.button = FighterButtons.Kick;
+            m.stance = MoveStance.Crouching;
+            m.height = AttackHeight.Low;
+            m.hitboxOffset = new Vector2(1.3f, 0.2f);
+            m.hitboxSize = new Vector2(1.0f, 0.25f);
+            m.forwardMovement = 0.1f;
+            m.startupFrames = 14; m.activeFrames = 5; m.recoveryFrames = 24;
+            m.staminaCost = 9f;
+            return m;
         }
 
         [Test]

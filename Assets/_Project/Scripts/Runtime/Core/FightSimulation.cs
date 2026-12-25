@@ -7,19 +7,21 @@ using UnityEngine;
 
 namespace PutMastera.Core
 {
-    /// <summary>Попадание: кто, кого, каким приёмом, и стал ли удар победным.</summary>
+    /// <summary>Контакт удара: кто, кого, каким приёмом, чем кончилось и стал ли удар победным.</summary>
     public readonly struct HitInfo
     {
         public readonly Fighter Attacker;
         public readonly Fighter Defender;
         public readonly MoveData Move;
+        public readonly DefenseOutcome Outcome;
         public readonly bool Defeated;
 
-        public HitInfo(Fighter attacker, Fighter defender, MoveData move, bool defeated)
+        public HitInfo(Fighter attacker, Fighter defender, MoveData move, DefenseOutcome outcome, bool defeated)
         {
             Attacker = attacker;
             Defender = defender;
             Move = move;
+            Outcome = outcome;
             Defeated = defeated;
         }
     }
@@ -39,6 +41,10 @@ namespace PutMastera.Core
         [SerializeField] private float maxSeparation = 10f;
         [Tooltip("Если один боец выше другого больше чем на это значение, тела не расталкиваются (перепрыгивание).")]
         [SerializeField] private float pushboxHeight = 1.5f;
+
+        [Header("Hitstop по исходу, кадры")]
+        [SerializeField] private int guardBreakHitstop = 10;
+        [SerializeField] private int parryHitstop = 12;
 
         private int hitstopFramesLeft;
 
@@ -114,9 +120,41 @@ namespace PutMastera.Core
 
         private void ApplyHit(Fighter attacker, Fighter defender, MoveData move, int attackerFacing)
         {
-            defender.ReceiveHit(move, attackerFacing);
-            hitstopFramesLeft = Mathf.Max(hitstopFramesLeft, move.hitstopFrames);
-            HitLanded?.Invoke(new HitInfo(attacker, defender, move, defender.IsDefeated));
+            var blockCost = move.damage * defender.Stats.blockStaminaMultiplier;
+            var outcome = DefenseResolver.Resolve(defender.CurrentGuard, move.height, IsInFront(attacker, defender),
+                defender.Resources.Stamina, blockCost);
+
+            int hitstop;
+            switch (outcome)
+            {
+                case DefenseOutcome.Blocked:
+                    defender.ReceiveBlock(move, attackerFacing, blockCost);
+                    hitstop = Mathf.Max(1, move.hitstopFrames / 2);
+                    break;
+                case DefenseOutcome.GuardBreak:
+                    defender.ReceiveGuardBreak(move, attackerFacing);
+                    hitstop = guardBreakHitstop;
+                    break;
+                case DefenseOutcome.Parried:
+                    defender.ParrySucceeded();
+                    attacker.ReceiveParried(defender.Stats.parryStaggerFrames);
+                    hitstop = parryHitstop;
+                    break;
+                default:
+                    defender.ReceiveHit(move, attackerFacing);
+                    hitstop = move.hitstopFrames;
+                    break;
+            }
+
+            hitstopFramesLeft = Mathf.Max(hitstopFramesLeft, hitstop);
+            HitLanded?.Invoke(new HitInfo(attacker, defender, move, outcome, defender.IsDefeated));
+        }
+
+        /// <summary>Атакующий перед защитником (защита работает только от удара спереди).</summary>
+        private static bool IsInFront(Fighter attacker, Fighter defender)
+        {
+            var dx = attacker.Motor.Position.x - defender.Motor.Position.x;
+            return Mathf.Abs(dx) < 0.01f || Mathf.Sign(dx) == defender.Motor.Facing;
         }
 
         /// <summary>Атака attacker, которая в этом кадре достаёт defender, или null.</summary>

@@ -50,6 +50,27 @@ namespace PutMastera.Fighters
             return true;
         }
 
+        /// <summary>Отнимает выносливость принудительно (удар в блок, пробитие). Не уходит ниже нуля.</summary>
+        public void DrainStamina(float amount)
+        {
+            if (amount <= 0f)
+                return;
+
+            Stamina = Mathf.Max(0f, Stamina - amount);
+            framesSinceStaminaSpent = 0;
+            Changed?.Invoke(this);
+        }
+
+        /// <summary>Добавляет выносливость (награда за парирование). Не больше максимума.</summary>
+        public void RestoreStamina(float amount)
+        {
+            if (amount <= 0f)
+                return;
+
+            Stamina = Mathf.Min(MaxStamina, Stamina + amount);
+            Changed?.Invoke(this);
+        }
+
         /// <summary>Вызывается раз в кадр симуляции. Восстанавливает выносливость после паузы delayFrames.</summary>
         public void TickStaminaRegen(float amountPerFrame, int delayFrames)
         {

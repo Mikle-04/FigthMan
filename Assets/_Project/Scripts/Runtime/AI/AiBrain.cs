@@ -7,7 +7,8 @@ namespace PutMastera.AI
 {
     /// <summary>
     /// Принятие решений ИИ. Обычный C#-класс: на вход — что ИИ видит (себя сейчас, соперника с задержкой),
-    /// на выход — действие. Порядок приоритетов: защита → наказание → ошибка → атака → дистанция.
+    /// на выход — действие. Порядок приоритетов:
+    /// защита → наказание → ошибка → блок заранее → атака (со сменой уровня против блока) → дистанция.
     /// </summary>
     public sealed class AiBrain
     {
@@ -17,6 +18,7 @@ namespace PutMastera.AI
         private readonly AiProfile profile;
         private readonly Random random;
         private readonly List<MoveData> candidates = new List<MoveData>();
+        private readonly List<MoveData> mixups = new List<MoveData>();
 
         public AiBrain(AiProfile profile, int seed)
         {
@@ -41,29 +43,27 @@ namespace PutMastera.AI
             CollectMovesInRange(moves, distance, opponent.HurtboxHalfWidth, self.Stamina);
 
             // 1. Защита: видна атака, которая может достать.
-            if (opponent.IsAttackThreat && distance <= MoveReach.Max(opponent.Move, self.HurtboxHalfWidth) + ThreatMargin)
-            {
-                if (!mistake && Roll() < profile.defenseChance)
-                {
-                    return self.Stamina >= dodgeStaminaCost
-                        ? new AiDecision(AiAction.DodgeBack, "уходит от атаки")
-                        : new AiDecision(AiAction.WalkBack, "отходит от атаки (мало выносливости)");
-                }
-            }
+            if (opponent.IsAttackThreat && distance <= MoveReach.Max(opponent.Move, self.HurtboxHalfWidth) + ThreatMargin
+                && !mistake && Roll() < profile.defenseChance)
+                return Defend(self, opponent.Move.height, dodgeStaminaCost);
 
-            // 2. Наказание: соперник открылся в восстановлении.
-            if (opponent.IsInRecovery && candidates.Count > 0 && Roll() < profile.punishChance)
-                return new AiDecision(AiAction.Attack, "наказывает за промах", Pick(candidates));
+            // 2. Наказание: соперник открылся.
+            if (opponent.IsVulnerable && candidates.Count > 0 && Roll() < profile.punishChance)
+                return new AiDecision(AiAction.Attack, "наказывает", Pick(candidates));
 
             // 3. Ошибка: неуместное действие.
             if (mistake)
                 return Mistake(moves);
 
-            // 4. Атака тем, что достаёт.
-            if (candidates.Count > 0 && Roll() < profile.aggression)
-                return new AiDecision(AiAction.Attack, "атакует", Pick(candidates));
+            // 4. Блок заранее: соперник рядом и свободен — может ударить в любой момент.
+            if (opponent.CanAct && !opponent.IsBlocking && distance <= profile.threatRangeGuess && Roll() < profile.guardChance)
+                return new AiDecision(AiAction.Block, "держит блок");
 
-            // 5. Дистанция.
+            // 5. Атака тем, что достаёт; против блока — в другой уровень.
+            if (candidates.Count > 0 && Roll() < profile.aggression)
+                return ChooseAttack(opponent);
+
+            // 6. Дистанция.
             if (distance > profile.preferredRange + profile.rangeTolerance)
             {
                 return distance > profile.dashFromDistance && Roll() < profile.dashChance
@@ -75,6 +75,41 @@ namespace PutMastera.AI
                 return new AiDecision(AiAction.WalkBack, "держит дистанцию");
 
             return new AiDecision(AiAction.Idle, "выжидает");
+        }
+
+        private AiDecision Defend(in FighterSnapshot self, AttackHeight height, float dodgeStaminaCost)
+        {
+            var low = height == AttackHeight.Low;
+            var roll = Roll();
+
+            if (roll < profile.parryShare)
+                return new AiDecision(low ? AiAction.ParryLow : AiAction.Parry, "парирует");
+            if (roll < profile.parryShare + profile.blockShare)
+                return new AiDecision(low ? AiAction.BlockLow : AiAction.Block, low ? "блокирует низ" : "блокирует");
+
+            return self.Stamina >= dodgeStaminaCost
+                ? new AiDecision(AiAction.DodgeBack, "уходит от атаки")
+                : new AiDecision(AiAction.WalkBack, "отходит от атаки (мало выносливости)");
+        }
+
+        private AiDecision ChooseAttack(in FighterSnapshot opponent)
+        {
+            if (opponent.IsBlocking && Roll() < profile.mixupChance)
+            {
+                // Стоит в блоке — ловим низом; сидит в блоке — бьём не низом.
+                var wantLow = !DefenseResolver.Covers(opponent.Guard, AttackHeight.Low);
+                mixups.Clear();
+                foreach (var move in candidates)
+                {
+                    if ((move.height == AttackHeight.Low) == wantLow)
+                        mixups.Add(move);
+                }
+
+                if (mixups.Count > 0)
+                    return new AiDecision(AiAction.Attack, wantLow ? "ловит блок низом" : "ловит низкий блок", Pick(mixups));
+            }
+
+            return new AiDecision(AiAction.Attack, "атакует", Pick(candidates));
         }
 
         private void CollectMovesInRange(MoveData[] moves, float distance, float targetHalfWidth, float stamina)

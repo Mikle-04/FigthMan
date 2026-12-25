@@ -1,3 +1,5 @@
+using PutMastera.Combat;
+
 namespace PutMastera.Fighters.States
 {
     /// <summary>
@@ -26,6 +28,9 @@ namespace PutMastera.Fighters.States
 
         /// <summary>Низкая стойка (присед): тело ниже, высокие удары проходят сверху.</summary>
         public virtual bool IsLowProfile => false;
+
+        /// <summary>Чем боец защищается в этом кадре (блок, парирование).</summary>
+        public virtual GuardType Guard => GuardType.None;
 
         protected FighterStateMachine Machine => Fighter.StateMachine;
 

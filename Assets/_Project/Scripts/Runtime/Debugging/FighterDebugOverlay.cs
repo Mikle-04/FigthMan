@@ -13,7 +13,7 @@ namespace PutMastera.Debugging
     /// <summary>
     /// Отладочная панель: состояние, ресурсы, ввод и решения ИИ каждого бойца, итог боя.
     /// F1 — показать/скрыть, F2 — проверочная тряска камеры, F5 — начать бой заново, F6 — ИИ вкл/выкл,
-    /// F7 — следующая сложность ИИ.
+    /// F7 — следующая сложность ИИ, F8 — автобой (героем управляет ИИ).
     /// </summary>
     public sealed class FighterDebugOverlay : MonoBehaviour
     {
@@ -22,6 +22,8 @@ namespace PutMastera.Debugging
         [SerializeField] private bool visible = true;
         [Tooltip("Профили ИИ, между которыми переключает F7 (по кругу).")]
         [SerializeField] private AiProfile[] difficulties;
+        [Tooltip("Профиль ИИ, который управляет героем в автобое (F8).")]
+        [SerializeField] private AiProfile autoplayProfile;
 
         private GUIStyle style;
         private GUIStyle bannerStyle;
@@ -42,6 +44,36 @@ namespace PutMastera.Debugging
                 ToggleAi();
             if (keyboard.f7Key.wasPressedThisFrame)
                 CycleDifficulty();
+            if (keyboard.f8Key.wasPressedThisFrame)
+                ToggleAutoplay();
+        }
+
+        /// <summary>Автобой: героем управляет ИИ (смотреть бой ИИ против ИИ, проверять баланс). Повторное F8 — вернуть управление.</summary>
+        public void ToggleAutoplay()
+        {
+            if (simulation == null)
+                return;
+            foreach (var fighter in simulation.Fighters)
+            {
+                var player = fighter != null ? fighter.GetComponent<PlayerInputSource>() : null;
+                if (player == null)
+                    continue;
+
+                if (ReferenceEquals(fighter.InputSource, player))
+                {
+                    // Без ??: в редакторе GetComponent возвращает «поддельный null», который ?? не видит.
+                    var ai = fighter.GetComponent<AiInputSource>();
+                    if (ai == null)
+                        ai = fighter.gameObject.AddComponent<AiInputSource>();
+                    if (ai.Profile == null)
+                        ai.SetProfile(autoplayProfile);
+                    fighter.SetInputSource(ai);
+                }
+                else
+                {
+                    fighter.SetInputSource(player);
+                }
+            }
         }
 
         private void CycleDifficulty()
@@ -51,7 +83,8 @@ namespace PutMastera.Debugging
             foreach (var fighter in simulation.Fighters)
             {
                 var ai = fighter != null ? fighter.GetComponent<AiInputSource>() : null;
-                if (ai == null)
+                // Сложность меняем только сопернику: у героя в автобое свой профиль.
+                if (ai == null || fighter.GetComponent<PlayerInputSource>() != null)
                     continue;
                 var index = System.Array.IndexOf(difficulties, ai.Profile);
                 ai.SetProfile(difficulties[(index + 1) % difficulties.Length]);
@@ -80,8 +113,12 @@ namespace PutMastera.Debugging
                     var phase = move.IsStartup(frame) ? "замах" : move.IsActive(frame) ? "<color=#FF5050>активно</color>" : "восстановление";
                     var hit = attack.HasHit ? ", попал" : "";
                     return $" — {move.displayName}: {phase} {frame + 1}/{move.TotalFrames}{hit}";
-                case HitstunState hitstun:
-                    return $" — осталось {hitstun.RemainingFrames} кадр.";
+                case StunState stun:
+                    return $" — осталось {stun.RemainingFrames} кадр.";
+                case ParryState parry:
+                    return parry.IsWindowOpen ? " — <color=#FFD54A>окно открыто</color>" : " — окно закрыто";
+                case BlockState _:
+                    return state.IsLowProfile ? " — низкий" : " — высокий";
                 default:
                     return "";
             }
@@ -89,8 +126,7 @@ namespace PutMastera.Debugging
 
         private static string ControlLine(Fighter fighter)
         {
-            var ai = fighter.GetComponent<AiInputSource>();
-            if (ai == null)
+            if (!(fighter.InputSource is AiInputSource ai))
                 return $"Ввод: {fighter.CurrentInput}";
 
             var profileName = ai.Profile != null ? ai.Profile.name : "нет профиля";
@@ -149,7 +185,7 @@ namespace PutMastera.Debugging
                 y += 118f;
             }
 
-            GUI.Box(new Rect(10, y, width, lineBox), "F1 — панель   F2 — тряска   F5 — заново   F6 — ИИ вкл/выкл   F7 — сложность", style);
+            GUI.Box(new Rect(10, y, width, lineBox), "F1 — панель  F2 — тряска  F5 — заново  F6 — ИИ вкл/выкл  F7 — сложность  F8 — автобой", style);
         }
 
         /// <summary>Временный итог боя (настоящий экран — этап 11–12). Игрок — боец с PlayerInputSource.</summary>

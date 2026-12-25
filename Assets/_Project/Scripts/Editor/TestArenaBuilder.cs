@@ -68,6 +68,8 @@ namespace PutMastera.EditorTools
             var accentMat = GetOrCreateMaterial("M_Accent", new Color(0.08f, 0.08f, 0.08f));
             var staffMat = GetOrCreateMaterial("M_Staff", new Color(0.55f, 0.38f, 0.20f));
             var limbActiveMat = GetOrCreateMaterial("M_LimbActive", new Color(0.85f, 0.12f, 0.10f));
+            var guardMat = GetOrCreateMaterial("M_Guard", new Color(0.35f, 0.6f, 0.85f));
+            var parryMat = GetOrCreateMaterial("M_Parry", new Color(1f, 0.8f, 0.2f));
 
             var heroStyle = GetOrCreateHeroStyle();
             var staffStyle = GetOrCreateStaffStyle();
@@ -75,12 +77,22 @@ namespace PutMastera.EditorTools
             {
                 p.reactionFrames = 24; p.decisionIntervalFrames = 12; p.decisionJitterFrames = 6;
                 p.aggression = 0.35f; p.punishChance = 0.35f; p.defenseChance = 0.2f; p.mistakeChance = 0.25f;
+                p.blockShare = 0.6f; p.parryShare = 0f; p.guardChance = 0.05f; p.mixupChance = 0.3f;
             });
             var staffAi = GetOrCreateAiProfile("AI_Staff_Normal", p => { });
+            // ИИ героя для автобоя (F8): ближняя дистанция — у рук и ног досягаемость меньше, чем у посоха.
+            var heroAi = GetOrCreateAiProfile("AI_Hero_Normal", p =>
+            {
+                p.preferredRange = 1.0f; p.rangeTolerance = 0.25f;
+                p.dashFromDistance = 2.4f; p.dashChance = 0.45f;
+                p.aggression = 0.6f; p.punishChance = 0.7f; p.defenseChance = 0.5f; p.mistakeChance = 0.1f;
+                p.threatRangeGuess = 2.3f;
+            });
             var staffAiHard = GetOrCreateAiProfile("AI_Staff_Hard", p =>
             {
                 p.reactionFrames = 11; p.decisionIntervalFrames = 5; p.decisionJitterFrames = 3;
                 p.aggression = 0.65f; p.punishChance = 0.85f; p.defenseChance = 0.7f; p.mistakeChance = 0.05f;
+                p.blockShare = 0.55f; p.parryShare = 0.25f; p.guardChance = 0.3f; p.mixupChance = 0.9f;
             });
 
             var heroStats = GetOrCreateStats("FS_Hero", "Мастер", s => { });
@@ -94,12 +106,12 @@ namespace PutMastera.EditorTools
             CreateEnvironment(floorMat, wallMat, pillarMat);
             var fightCamera = CreateLightAndCamera();
 
-            var hero = CreateFighter("Hero", -2f, heroStats, heroStyle, heroMat, accentMat, null, limbActiveMat, null);
+            var hero = CreateFighter("Hero", -2f, heroStats, heroStyle, heroMat, accentMat, null, limbActiveMat, guardMat, parryMat, null);
             hero.gameObject.AddComponent<PlayerInputSource>();
             SetReference(hero.GetComponent<PlayerInputSource>(), "actions", controls);
 
             // Соперник с посохом под управлением ИИ (сложность — ассет AiProfile, F6 — выключить ИИ).
-            var enemy = CreateFighter("StaffFighter", 2f, staffStats, staffStyle, enemyMat, accentMat, staffMat, limbActiveMat, hero);
+            var enemy = CreateFighter("StaffFighter", 2f, staffStats, staffStyle, enemyMat, accentMat, staffMat, limbActiveMat, guardMat, parryMat, hero);
             var ai = enemy.gameObject.AddComponent<AiInputSource>();
             SetReference(ai, "profile", staffAi);
             SetReference(hero, "opponent", enemy);
@@ -111,6 +123,7 @@ namespace PutMastera.EditorTools
             SetReference(overlay, "simulation", simulation);
             SetReference(overlay, "fightCamera", fightCamera);
             SetReferenceArray(overlay, "difficulties", staffAiEasy, staffAi, staffAiHard);
+            SetReference(overlay, "autoplayProfile", heroAi);
             var hitFeedback = systems.AddComponent<HitFeedback>();
             SetReference(hitFeedback, "simulation", simulation);
             SetReference(hitFeedback, "fightCamera", fightCamera);
@@ -174,7 +187,8 @@ namespace PutMastera.EditorTools
         }
 
         private static Fighter CreateFighter(string name, float x, FighterStats stats, MartialArtStyle style,
-            Material bodyMat, Material accentMat, Material staffMat, Material limbActiveMat, Fighter opponent)
+            Material bodyMat, Material accentMat, Material staffMat, Material limbActiveMat,
+            Material guardMat, Material parryMat, Fighter opponent)
         {
             var root = new GameObject(name);
             root.transform.position = new Vector3(x, 0f, 0f);
@@ -208,6 +222,12 @@ namespace PutMastera.EditorTools
                 staff.transform.localScale = new Vector3(0.05f, 0.95f, 0.05f);
             }
 
+            // «Руки» перед грудью: видны в блоке и парировании (PlaceholderPoseView). В торсе — чтобы наклонялись с телом.
+            var guardBar = CreatePrimitive(PrimitiveType.Cube, "Guard", torso.transform, guardMat, keepCollider: false);
+            guardBar.transform.localPosition = new Vector3(0f, 1.25f, 0.36f);
+            guardBar.transform.localScale = new Vector3(0.5f, 0.35f, 0.08f);
+            guardBar.SetActive(false);
+
             // Временная «конечность» для ударов: её выдвигает PlaceholderAttackView.
             var limb = CreatePrimitive(PrimitiveType.Cube, "Limb", visual.transform, accentMat, keepCollider: false);
             limb.SetActive(false);
@@ -226,6 +246,9 @@ namespace PutMastera.EditorTools
             SetReference(pose, "fighter", fighter);
             SetReference(pose, "torso", torso.transform);
             SetReference(pose, "bodyRenderer", body.GetComponent<Renderer>());
+            SetReference(pose, "guard", guardBar.GetComponent<Renderer>());
+            SetReference(pose, "blockMaterial", guardMat);
+            SetReference(pose, "parryMaterial", parryMat);
 
             var attackView = visual.AddComponent<PlaceholderAttackView>();
             SetReference(attackView, "fighter", fighter);

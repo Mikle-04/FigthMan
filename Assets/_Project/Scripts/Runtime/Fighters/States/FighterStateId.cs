@@ -11,9 +11,11 @@ namespace PutMastera.Fighters.States
         Dodge,      // реализовано
         Attack,     // реализовано
         Hitstun,    // реализовано
-        Block,      // этап 6
-        Blockstun,  // этап 6
-        Parry,      // этап 6
+        Block,      // реализовано
+        Blockstun,  // реализовано
+        Parry,      // реализовано
+        Parried,    // реализовано: потерял равновесие после чужого парирования
+        GuardBroken,// реализовано: блок пробит
         Grab,       // этап 8
         Thrown,     // этап 8
         Knockdown,  // этап 8
