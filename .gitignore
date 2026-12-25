@@ -44,3 +44,7 @@ Thumbs.db
 # Blender backups
 *.blend1
 *.blend2
+
+# Mixamo: условия Adobe запрещают раздавать сырые файлы, а репозиторий публичный.
+# .meta (настройки импорта и GUID) коммитим, сами FBX - нет.
+/Assets/_Project/Art/Animations/Mixamo/*.fbx

@@ -1,0 +1,134 @@
+using System.Collections.Generic;
+using System.Linq;
+using PutMastera.Animation;
+using PutMastera.Data;
+using UnityEditor;
+using UnityEngine;
+
+namespace PutMastera.EditorTools
+{
+    /// <summary>
+    /// Заполняет наборы анимаций героя и бойца с посохом клипами Mixamo: Путь мастера → Подключить анимации Mixamo.
+    /// Выбор клипов и метки попадания (доля клипа, где рука/нога вынесена ≥ 90 % от максимума) —
+    /// замер на манекене. Чтобы взять другой вариант — поменяйте имя клипа в таблице и запустите снова.
+    /// </summary>
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup] // статические таблицы только для чтения
+    public static class MixamoAnimationSetup
+    {
+        private const string SetsFolder = "Assets/_Project/Data/Animation";
+        private const string MovesFolder = "Assets/_Project/Data/Moves";
+
+        // Удары: (имя клипа, начало попадания, конец попадания).
+        private static readonly (string clip, float start, float end) Jab = ("Lead Jab", 0.24f, 0.31f);
+        private static readonly (string clip, float start, float end) FrontKick = ("Standing Melee Kick", 0.43f, 0.56f);
+        private static readonly (string clip, float start, float end) LowKick = ("Mma Kick (3)", 0.37f, 0.46f);
+        private static readonly (string clip, float start, float end) GenericKick = ("Mma Kick (1)", 0.28f, 0.40f);
+        private static readonly (string clip, float start, float end) StaffSwing = ("Mma Kick", 0.42f, 0.48f);
+        private static readonly (string clip, float start, float end) StaffSweep = ("Leg Sweep", 0.47f, 0.49f);
+
+        [MenuItem("Путь мастера/Подключить анимации Mixamo", priority = 11)]
+        public static void Run()
+        {
+            var clips = LoadClips();
+            if (clips.Count == 0)
+            {
+                Debug.LogError($"В {MixamoImport.Folder} нет клипов Mixamo.");
+                return;
+            }
+
+            var missing = new List<string>();
+            AnimationClip C(string name)
+            {
+                if (clips.TryGetValue(name, out var clip))
+                    return clip;
+                missing.Add(name);
+                return null;
+            }
+
+            FighterAnimationSet.MoveAnimation M(string moveAsset, (string clip, float start, float end) anim) =>
+                new FighterAnimationSet.MoveAnimation
+                {
+                    move = moveAsset != null ? AssetDatabase.LoadAssetAtPath<MoveData>($"{MovesFolder}/{moveAsset}.asset") : null,
+                    clip = C(anim.clip),
+                    impactStart = anim.start,
+                    impactEnd = anim.end,
+                };
+
+            void FillCommon(FighterAnimationSet set, string idle)
+            {
+                set.idle = C(idle);
+                set.walkForward = C("Medium Step Forward");
+                set.walkBackward = C("Step Backward");
+                set.crouch = C("Male Crouch Pose");
+                set.jump = C("Rifle Jump");
+                set.dash = null; // запасной — шаг вперёд
+                set.dodgeBack = C("Standing Dodge Backward");
+                set.dodgeForward = null;
+                set.block = C("Guard");
+                set.crouchBlock = C("Male Crouch Pose");
+                set.blockHit = C("Guard Hit");
+                set.parry = C("Parry");
+                set.hitHigh = C("Head Hit");
+                set.hitLow = C("Stomach Hit");
+                set.stagger = C("Stunned");
+                set.guardBroken = C("Stumble Backwards");
+                set.defeated = C("Knocked Out");
+                set.genericPunch = M(null, Jab);
+                set.genericKick = M(null, GenericKick);
+            }
+
+            var hero = LoadOrCreateSet("AS_Hero");
+            FillCommon(hero, "Fight Idle");
+            hero.moves = new[]
+            {
+                M("MV_Hero_Jab", Jab),
+                M("MV_Hero_FrontKick", FrontKick),
+                M("MV_Hero_LowKick", LowKick),
+            };
+
+            var staff = LoadOrCreateSet("AS_Staff");
+            FillCommon(staff, "Bouncing Fight Idle");
+            staff.moves = new[]
+            {
+                M("MV_Staff_Swing", StaffSwing),
+                M("MV_Staff_Sweep", StaffSweep),
+            };
+
+            EditorUtility.SetDirty(hero);
+            EditorUtility.SetDirty(staff);
+            AssetDatabase.SaveAssets();
+
+            var notFound = missing.Distinct().ToList();
+            if (notFound.Count > 0)
+                Debug.LogWarning($"Анимации Mixamo: не найдены клипы {string.Join(", ", notFound)} — для них останутся запасные.");
+            Debug.Log($"Анимации Mixamo подключены: AS_Hero, AS_Staff ({clips.Count} клипов в папке).");
+        }
+
+        private static Dictionary<string, AnimationClip> LoadClips()
+        {
+            var result = new Dictionary<string, AnimationClip>();
+            foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { MixamoImport.Folder.TrimEnd('/') }))
+            {
+                foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(AssetDatabase.GUIDToAssetPath(guid)))
+                {
+                    if (asset is AnimationClip clip && !clip.name.StartsWith("__preview__"))
+                        result[clip.name] = clip;
+                }
+            }
+
+            return result;
+        }
+
+        private static FighterAnimationSet LoadOrCreateSet(string name)
+        {
+            var path = $"{SetsFolder}/{name}.asset";
+            var set = AssetDatabase.LoadAssetAtPath<FighterAnimationSet>(path);
+            if (set != null)
+                return set;
+
+            set = ScriptableObject.CreateInstance<FighterAnimationSet>();
+            AssetDatabase.CreateAsset(set, path);
+            return set;
+        }
+    }
+}

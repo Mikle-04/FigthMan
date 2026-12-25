@@ -12,31 +12,39 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 21cf6969ce68fd6499bde0c40fb99f1c, type: 3}
   m_Name: AS_Staff
   m_EditorClassIdentifier: PutMastera.Runtime::PutMastera.Animation.FighterAnimationSet
-  idle: {fileID: -4503821788123900453, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
-  walkForward: {fileID: 0}
-  walkBackward: {fileID: 0}
-  crouch: {fileID: 0}
-  jump: {fileID: 0}
+  idle: {fileID: -203655887218126122, guid: 1b749be2a7f3b8d43b9ba26f2d2c1308, type: 3}
+  walkForward: {fileID: -203655887218126122, guid: e1ad9ab39460583438f78638c04317ef, type: 3}
+  walkBackward: {fileID: -203655887218126122, guid: bfdbe29abd1cc0c408d78b5d773d1fcb, type: 3}
+  crouch: {fileID: -203655887218126122, guid: e67888d482f9a7541abadc10563e6a81, type: 3}
+  jump: {fileID: -203655887218126122, guid: 97cf7bef88ea5614990adcdef69710a9, type: 3}
   dash: {fileID: 0}
-  dodgeBack: {fileID: 0}
+  dodgeBack: {fileID: -203655887218126122, guid: c573d2d8bbef65947b45db2f903d8eab, type: 3}
   dodgeForward: {fileID: 0}
-  block: {fileID: 0}
-  crouchBlock: {fileID: 0}
-  blockHit: {fileID: 0}
-  parry: {fileID: 0}
-  hitHigh: {fileID: 0}
-  hitLow: {fileID: 0}
-  stagger: {fileID: 0}
-  guardBroken: {fileID: 0}
-  defeated: {fileID: 0}
-  moves: []
+  block: {fileID: 4061839508520268033, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
+  crouchBlock: {fileID: -203655887218126122, guid: e67888d482f9a7541abadc10563e6a81, type: 3}
+  blockHit: {fileID: -2061910772549006292, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
+  parry: {fileID: 4061839508520268033, guid: 474c207a3b731294080e198518e38521, type: 3}
+  hitHigh: {fileID: -203655887218126122, guid: 85c679453dd5b1b419815ba4ffc0b84f, type: 3}
+  hitLow: {fileID: -203655887218126122, guid: 032251560cfc6f84392f64a76cc3cfc0, type: 3}
+  stagger: {fileID: -203655887218126122, guid: 0fef41d94b9855c4ea2f0054c0721ee9, type: 3}
+  guardBroken: {fileID: -203655887218126122, guid: c051f4c670978f943b8e84cbafdf9373, type: 3}
+  defeated: {fileID: -203655887218126122, guid: 120d5f3006192aa4ea51002d670c71bc, type: 3}
+  moves:
+  - move: {fileID: 11400000, guid: afc90e0232b0bf94eacaa1c7575a369b, type: 2}
+    clip: {fileID: -203655887218126122, guid: 8ab9c79fcb168d64396e3089809e9e9d, type: 3}
+    impactStart: 0.42
+    impactEnd: 0.48
+  - move: {fileID: 11400000, guid: 13052f382bba61e4682d5c4e3d9ac0c5, type: 2}
+    clip: {fileID: -203655887218126122, guid: be5be2de079743149b9b815361cab2b7, type: 3}
+    impactStart: 0.47
+    impactEnd: 0.49
   genericPunch:
     move: {fileID: 0}
-    clip: {fileID: 339984931887684214, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
-    impactStart: 0.2777778
-    impactEnd: 0.44444445
+    clip: {fileID: -203655887218126122, guid: 7485188458e76064fa13efcd81f5a851, type: 3}
+    impactStart: 0.24
+    impactEnd: 0.31
   genericKick:
     move: {fileID: 0}
-    clip: {fileID: 6354612968693515553, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
-    impactStart: 0.31034482
-    impactEnd: 0.44827586
+    clip: {fileID: -203655887218126122, guid: 1d5b914cef2d2c647a56c5955e2df954, type: 3}
+    impactStart: 0.28
+    impactEnd: 0.4
