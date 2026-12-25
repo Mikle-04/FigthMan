@@ -1,4 +1,5 @@
 using System.Linq;
+using PutMastera.AI;
 using PutMastera.Cameras;
 using PutMastera.Combat;
 using PutMastera.Controls;
@@ -30,6 +31,7 @@ namespace PutMastera.EditorTools
         private const string FighterDataFolder = Root + "/Data/Fighters";
         private const string MovesFolder = Root + "/Data/Moves";
         private const string StylesFolder = Root + "/Data/Styles";
+        private const string AiFolder = Root + "/Data/AI";
         private const string ControlsPath = Root + "/Input/FighterControls.inputactions";
 
         private const float ArenaHalfWidth = 9f;
@@ -56,6 +58,7 @@ namespace PutMastera.EditorTools
             EnsureFolder(FighterDataFolder);
             EnsureFolder(MovesFolder);
             EnsureFolder(StylesFolder);
+            EnsureFolder(AiFolder);
 
             var floorMat = GetOrCreateMaterial("M_ArenaFloor", new Color(0.52f, 0.44f, 0.34f));
             var wallMat = GetOrCreateMaterial("M_ArenaWall", new Color(0.30f, 0.27f, 0.25f));
@@ -67,6 +70,18 @@ namespace PutMastera.EditorTools
             var limbActiveMat = GetOrCreateMaterial("M_LimbActive", new Color(0.85f, 0.12f, 0.10f));
 
             var heroStyle = GetOrCreateHeroStyle();
+            var staffStyle = GetOrCreateStaffStyle();
+            GetOrCreateAiProfile("AI_Staff_Easy", p =>
+            {
+                p.reactionFrames = 24; p.decisionIntervalFrames = 12; p.decisionJitterFrames = 6;
+                p.aggression = 0.35f; p.punishChance = 0.35f; p.defenseChance = 0.2f; p.mistakeChance = 0.25f;
+            });
+            var staffAi = GetOrCreateAiProfile("AI_Staff_Normal", p => { });
+            GetOrCreateAiProfile("AI_Staff_Hard", p =>
+            {
+                p.reactionFrames = 11; p.decisionIntervalFrames = 5; p.decisionJitterFrames = 3;
+                p.aggression = 0.65f; p.punishChance = 0.85f; p.defenseChance = 0.7f; p.mistakeChance = 0.05f;
+            });
 
             var heroStats = GetOrCreateStats("FS_Hero", "Мастер", s => { });
             var staffStats = GetOrCreateStats("FS_StaffFighter", "Боец с посохом", s =>
@@ -83,9 +98,10 @@ namespace PutMastera.EditorTools
             hero.gameObject.AddComponent<PlayerInputSource>();
             SetReference(hero.GetComponent<PlayerInputSource>(), "actions", controls);
 
-            // Соперник пока без приёмов и без ИИ — манекен (этап 5).
-            var enemy = CreateFighter("StaffFighter", 2f, staffStats, null, enemyMat, accentMat, staffMat, limbActiveMat, hero);
-            enemy.gameObject.AddComponent<NeutralInputSource>();
+            // Соперник с посохом под управлением ИИ (сложность — ассет AiProfile, F6 — выключить ИИ).
+            var enemy = CreateFighter("StaffFighter", 2f, staffStats, staffStyle, enemyMat, accentMat, staffMat, limbActiveMat, hero);
+            var ai = enemy.gameObject.AddComponent<AiInputSource>();
+            SetReference(ai, "profile", staffAi);
             SetReference(hero, "opponent", enemy);
 
             var systems = new GameObject("FightSystems");
@@ -283,6 +299,75 @@ namespace PutMastera.EditorTools
             style.moves = new[] { jab, frontKick, crouchPunch, lowKick };
             AssetDatabase.CreateAsset(style, path);
             return style;
+        }
+
+        /// <summary>
+        /// Удары посохом (этап 5). Длинная дистанция, медленный замах, долгое восстановление.
+        /// Слабость — ближний бой: выпад вплотную пролетает за спину (хитбокс начинается далеко от тела).
+        /// </summary>
+        private static MartialArtStyle GetOrCreateStaffStyle()
+        {
+            var thrust = GetOrCreateMove("MV_Staff_Thrust", "Выпад посохом", m =>
+            {
+                m.button = FighterButtons.Punch;
+                m.stance = MoveStance.Standing;
+                m.height = AttackHeight.High;
+                m.weight = AttackWeight.Medium;
+                m.startupFrames = 12; m.activeFrames = 4; m.recoveryFrames = 20;
+                m.hitboxOffset = new Vector2(1.5f, 1.35f); m.hitboxSize = new Vector2(0.8f, 0.2f);
+                m.forwardMovement = 0.1f;
+                m.damage = 8f; m.staminaCost = 7f;
+                m.hitstunFrames = 18; m.blockstunFrames = 12; m.hitstopFrames = 5; m.hitPushback = 0.4f;
+            });
+            var swing = GetOrCreateMove("MV_Staff_Swing", "Размах посохом", m =>
+            {
+                m.button = FighterButtons.Kick;
+                m.stance = MoveStance.Standing;
+                m.height = AttackHeight.Mid;
+                m.weight = AttackWeight.Heavy;
+                m.startupFrames = 16; m.activeFrames = 6; m.recoveryFrames = 26;
+                m.hitboxOffset = new Vector2(1.35f, 1.1f); m.hitboxSize = new Vector2(1.0f, 0.5f);
+                m.forwardMovement = 0.15f;
+                m.damage = 12f; m.staminaCost = 12f;
+                m.hitstunFrames = 24; m.blockstunFrames = 16; m.hitstopFrames = 8; m.hitPushback = 0.7f;
+            });
+            var sweep = GetOrCreateMove("MV_Staff_Sweep", "Подсечка посохом", m =>
+            {
+                m.button = FighterButtons.Kick;
+                m.stance = MoveStance.Crouching;
+                m.height = AttackHeight.Low;
+                m.weight = AttackWeight.Medium;
+                m.startupFrames = 14; m.activeFrames = 5; m.recoveryFrames = 24;
+                m.hitboxOffset = new Vector2(1.3f, 0.2f); m.hitboxSize = new Vector2(1.0f, 0.25f);
+                m.forwardMovement = 0.1f;
+                m.damage = 9f; m.staminaCost = 9f;
+                m.hitstunFrames = 20; m.blockstunFrames = 12; m.hitstopFrames = 6; m.hitPushback = 0.5f;
+            });
+
+            var path = $"{StylesFolder}/ST_Staff_Basics.asset";
+            var existing = AssetDatabase.LoadAssetAtPath<MartialArtStyle>(path);
+            if (existing != null)
+                return existing;
+
+            var style = ScriptableObject.CreateInstance<MartialArtStyle>();
+            style.displayName = "Посох";
+            style.description = "Длинная дистанция, тяжёлые медленные удары. Слаб вплотную.";
+            style.moves = new[] { thrust, swing, sweep };
+            AssetDatabase.CreateAsset(style, path);
+            return style;
+        }
+
+        private static AiProfile GetOrCreateAiProfile(string assetName, System.Action<AiProfile> setup)
+        {
+            var path = $"{AiFolder}/{assetName}.asset";
+            var existing = AssetDatabase.LoadAssetAtPath<AiProfile>(path);
+            if (existing != null)
+                return existing;
+
+            var profile = ScriptableObject.CreateInstance<AiProfile>();
+            setup(profile);
+            AssetDatabase.CreateAsset(profile, path);
+            return profile;
         }
 
         private static MoveData GetOrCreateMove(string assetName, string displayName, System.Action<MoveData> setup)

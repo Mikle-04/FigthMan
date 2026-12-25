@@ -1,0 +1,139 @@
+using NUnit.Framework;
+using PutMastera.AI;
+using PutMastera.Combat;
+using PutMastera.Controls;
+using PutMastera.Data;
+using PutMastera.Fighters.States;
+using UnityEngine;
+
+namespace PutMastera.Tests
+{
+    public class AiTests
+    {
+        private const float Half = 0.3f;
+        private const float DodgeCost = 15f;
+
+        private static MoveData Thrust()
+        {
+            var m = ScriptableObject.CreateInstance<MoveData>();
+            m.displayName = "Выпад";
+            m.button = FighterButtons.Punch;
+            m.hitboxOffset = new Vector2(1.5f, 1.35f);
+            m.hitboxSize = new Vector2(0.8f, 0.2f);
+            m.forwardMovement = 0.1f;
+            m.startupFrames = 12; m.activeFrames = 4; m.recoveryFrames = 20;
+            m.staminaCost = 7f;
+            return m;
+        }
+
+        private static MoveData Jab()
+        {
+            var m = ScriptableObject.CreateInstance<MoveData>();
+            m.displayName = "Джеб";
+            m.hitboxOffset = new Vector2(0.75f, 1.45f);
+            m.hitboxSize = new Vector2(0.4f, 0.25f);
+            m.forwardMovement = 0.05f;
+            m.startupFrames = 5; m.activeFrames = 3; m.recoveryFrames = 10;
+            return m;
+        }
+
+        /// <summary>Детерминированный профиль: всё «всегда» или «никогда», ошибок нет.</summary>
+        private static AiProfile Profile(float aggression = 1f, float defense = 1f, float punish = 1f)
+        {
+            var p = ScriptableObject.CreateInstance<AiProfile>();
+            p.aggression = aggression;
+            p.defenseChance = defense;
+            p.punishChance = punish;
+            p.mistakeChance = 0f;
+            p.dashChance = 0f;
+            p.preferredRange = 1.8f;
+            p.rangeTolerance = 0.35f;
+            p.staminaReserve = 0f;
+            return p;
+        }
+
+        private static FighterSnapshot Snap(float x, FighterStateId state = FighterStateId.Idle, MoveData move = null,
+            int moveFrame = -1, bool defeated = false) =>
+            new FighterSnapshot(0, x, 1, true, state, move, moveFrame, 100f, defeated, Half);
+
+        private static AiDecision Decide(AiProfile profile, FighterSnapshot self, FighterSnapshot opponent, params MoveData[] moves) =>
+            new AiBrain(profile, seed: 1).Decide(self, opponent, moves, DodgeCost);
+
+        [Test]
+        public void PerceptionBuffer_ReturnsSnapshotFromThePast()
+        {
+            var buffer = new PerceptionBuffer();
+            for (var frame = 1; frame <= 30; frame++)
+                buffer.Push(new FighterSnapshot(frame, frame, 1, true, FighterStateId.Idle, null, -1, 100f, false, Half));
+
+            Assert.AreEqual(30, buffer.GetDelayed(0).Frame);
+            Assert.AreEqual(14, buffer.GetDelayed(16).Frame);
+            Assert.AreEqual(1, buffer.GetDelayed(100).Frame, "истории мало — самый старый снимок");
+        }
+
+        [Test]
+        public void MoveReach_StaffThrustHasDeadZoneUpClose()
+        {
+            var thrust = Thrust();
+            Assert.IsFalse(MoveReach.InRange(thrust, 0.7f, Half), "вплотную выпад пролетает");
+            Assert.IsTrue(MoveReach.InRange(thrust, 1.8f, Half));
+            Assert.IsFalse(MoveReach.InRange(thrust, 2.5f, Half));
+        }
+
+        [Test]
+        public void Far_WalksForward()
+        {
+            var d = Decide(Profile(), Snap(0f), Snap(4f), Thrust());
+            Assert.AreEqual(AiAction.WalkForward, d.Action);
+        }
+
+        [Test]
+        public void InRange_AttacksWithMoveThatReaches()
+        {
+            var thrust = Thrust();
+            var d = Decide(Profile(), Snap(0f), Snap(1.8f), thrust);
+            Assert.AreEqual(AiAction.Attack, d.Action);
+            Assert.AreSame(thrust, d.Move);
+        }
+
+        [Test]
+        public void SeesIncomingAttack_Dodges()
+        {
+            var d = Decide(Profile(aggression: 0f), Snap(0f), Snap(0.9f, FighterStateId.Attack, Jab(), moveFrame: 2), Thrust());
+            Assert.AreEqual(AiAction.DodgeBack, d.Action);
+        }
+
+        [Test]
+        public void OpponentInRecovery_IsPunished()
+        {
+            var thrust = Thrust();
+            var d = Decide(Profile(aggression: 0f, defense: 0f), Snap(0f), Snap(1.8f, FighterStateId.Attack, Jab(), moveFrame: 12), thrust);
+            Assert.AreEqual(AiAction.Attack, d.Action);
+            Assert.AreSame(thrust, d.Move);
+        }
+
+        [Test]
+        public void TooCloseForStaff_BacksOff()
+        {
+            var d = Decide(Profile(), Snap(0f), Snap(0.7f), Thrust());
+            Assert.AreEqual(AiAction.WalkBack, d.Action, "вплотную выпад не достаёт — отходит на свою дистанцию");
+        }
+
+        [Test]
+        public void Busy_OrFightOver_DoesNothing()
+        {
+            Assert.AreEqual(AiAction.Idle, Decide(Profile(), Snap(0f, FighterStateId.Hitstun), Snap(1.8f), Thrust()).Action);
+            Assert.AreEqual(AiAction.Idle, Decide(Profile(), Snap(0f), Snap(1.8f, defeated: true), Thrust()).Action);
+        }
+
+        [Test]
+        public void NotEnoughStamina_DoesNotAttack()
+        {
+            var p = Profile(aggression: 1f);
+            p.staminaReserve = 50f;
+            var self = new FighterSnapshot(0, 0f, 1, true, FighterStateId.Idle, null, -1, 20f, false, Half);
+            var d = new AiBrain(p, 1).Decide(self, Snap(1.8f), new[] { Thrust() }, DodgeCost);
+            Assert.AreNotEqual(AiAction.Attack, d.Action);
+        }
+    }
+}

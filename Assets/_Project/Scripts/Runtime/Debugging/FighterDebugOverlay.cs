@@ -1,5 +1,8 @@
+using PutMastera.AI;
 using PutMastera.Cameras;
+using PutMastera.Controls;
 using PutMastera.Core;
+using PutMastera.Fighters;
 using PutMastera.Fighters.States;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -8,8 +11,8 @@ using UnityEngine.SceneManagement;
 namespace PutMastera.Debugging
 {
     /// <summary>
-    /// Отладочная панель: состояние, ресурсы и ввод каждого бойца.
-    /// F1 — показать/скрыть, F2 — проверочная тряска камеры, F5 — начать бой заново.
+    /// Отладочная панель: состояние, ресурсы, ввод и решения ИИ каждого бойца, итог боя.
+    /// F1 — показать/скрыть, F2 — проверочная тряска камеры, F5 — начать бой заново, F6 — ИИ вкл/выкл.
     /// </summary>
     public sealed class FighterDebugOverlay : MonoBehaviour
     {
@@ -18,6 +21,7 @@ namespace PutMastera.Debugging
         [SerializeField] private bool visible = true;
 
         private GUIStyle style;
+        private GUIStyle bannerStyle;
 
         private void Update()
         {
@@ -31,6 +35,20 @@ namespace PutMastera.Debugging
                 fightCamera.Shake(0.15f, 0.35f);
             if (keyboard.f5Key.wasPressedThisFrame)
                 SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            if (keyboard.f6Key.wasPressedThisFrame)
+                ToggleAi();
+        }
+
+        private void ToggleAi()
+        {
+            if (simulation == null)
+                return;
+            foreach (var fighter in simulation.Fighters)
+            {
+                var ai = fighter != null ? fighter.GetComponent<AiInputSource>() : null;
+                if (ai != null)
+                    ai.AiEnabled = !ai.AiEnabled;
+            }
         }
 
         private static string StateDetails(FighterState state)
@@ -50,9 +68,26 @@ namespace PutMastera.Debugging
             }
         }
 
+        private static string ControlLine(Fighter fighter)
+        {
+            var ai = fighter.GetComponent<AiInputSource>();
+            if (ai == null)
+                return $"Ввод: {fighter.CurrentInput}";
+
+            var profileName = ai.Profile != null ? ai.Profile.name : "нет профиля";
+            return ai.AiEnabled
+                ? $"ИИ [{profileName}]: {ai.LastDecision}"
+                : $"ИИ [{profileName}]: <color=#FFD700>выключен (F6)</color>";
+        }
+
         private void OnGUI()
         {
-            if (!visible || simulation == null)
+            if (simulation == null)
+                return;
+
+            DrawResultBanner();
+
+            if (!visible)
                 return;
 
             style ??= new GUIStyle(GUI.skin.box)
@@ -71,8 +106,9 @@ namespace PutMastera.Debugging
                 header += $"   Дистанция: {Mathf.Abs(fighters[0].Motor.Position.x - fighters[1].Motor.Position.x):0.00} м";
 
             const float lineBox = 34f;
+            const float width = 620f;
             var y = 10f;
-            GUI.Box(new Rect(10, y, 520, lineBox), header, style);
+            GUI.Box(new Rect(10, y, width, lineBox), header, style);
             y += lineBox + 6f;
 
             foreach (var fighter in fighters)
@@ -89,12 +125,43 @@ namespace PutMastera.Debugging
                     $"Состояние: {state.Id}{StateDetails(state)}{invulnerable}\n" +
                     $"Здоровье: {res.Health:0}/{res.MaxHealth:0}   Выносливость: {res.Stamina:0}/{res.MaxStamina:0}\n" +
                     $"Смотрит: {(fighter.Motor.Facing > 0 ? "вправо" : "влево")}   X: {pos.x:0.00}   Y: {pos.y:0.00}\n" +
-                    $"Ввод: {fighter.CurrentInput}";
-                GUI.Box(new Rect(10, y, 520, 112), text, style);
+                    ControlLine(fighter);
+                GUI.Box(new Rect(10, y, width, 112), text, style);
                 y += 118f;
             }
 
-            GUI.Box(new Rect(10, y, 520, lineBox), "F1 — панель   F2 — тряска камеры   F5 — заново", style);
+            GUI.Box(new Rect(10, y, width, lineBox), "F1 — панель   F2 — тряска   F5 — заново   F6 — ИИ вкл/выкл", style);
+        }
+
+        /// <summary>Временный итог боя (настоящий экран — этап 11–12). Игрок — боец с PlayerInputSource.</summary>
+        private void DrawResultBanner()
+        {
+            Fighter player = null, defeated = null;
+            foreach (var fighter in simulation.Fighters)
+            {
+                if (fighter == null || fighter.Resources == null)
+                    continue;
+                if (fighter.GetComponent<PlayerInputSource>() != null)
+                    player = fighter;
+                if (fighter.IsDefeated)
+                    defeated = fighter;
+            }
+
+            if (defeated == null)
+                return;
+
+            bannerStyle ??= new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = 56,
+                fontStyle = FontStyle.Bold,
+                richText = true,
+            };
+
+            var won = player != null && defeated != player;
+            var title = won ? "<color=#FFD54A>ПОБЕДА</color>" : "<color=#FF5A4A>ПОРАЖЕНИЕ</color>";
+            var rect = new Rect(0, Screen.height * 0.25f, Screen.width, 140);
+            GUI.Label(rect, $"{title}\n<size=22>F5 — ещё раз</size>", bannerStyle);
         }
     }
 }

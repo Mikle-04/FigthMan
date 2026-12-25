@@ -1,0 +1,128 @@
+using System.Collections.Generic;
+using PutMastera.Combat;
+using PutMastera.Controls;
+using PutMastera.Fighters;
+using UnityEngine;
+
+namespace PutMastera.AI
+{
+    /// <summary>
+    /// ИИ как источник ввода: «нажимает кнопки» через тот же FighterInputFrame, что и игрок,
+    /// поэтому подчиняется тем же правилам (кадры, выносливость, буфер).
+    /// Соперника видит только через снимки с задержкой реакции; ввод игрока не читает.
+    /// </summary>
+    [RequireComponent(typeof(Fighter))]
+    public sealed class AiInputSource : MonoBehaviour, IFighterInputSource
+    {
+        [SerializeField] private AiProfile profile;
+        [Tooltip("Выключенный ИИ стоит на месте (тренировка ударов). Переключается F6.")]
+        [SerializeField] private bool aiEnabled = true;
+
+        private readonly PerceptionBuffer opponentHistory = new PerceptionBuffer();
+        private readonly Queue<FighterInputFrame> scriptedFrames = new Queue<FighterInputFrame>();
+
+        private Fighter self;
+        private AiBrain brain;
+        private int framesToNextDecision;
+        private AiAction heldAction = AiAction.Idle;
+
+        public AiDecision LastDecision { get; private set; }
+
+        public AiProfile Profile => profile;
+
+        public bool AiEnabled
+        {
+            get => aiEnabled;
+            set => aiEnabled = value;
+        }
+
+        private void Awake()
+        {
+            self = GetComponent<Fighter>();
+            if (profile == null)
+            {
+                Debug.LogWarning($"{name}: не назначен AiProfile — ИИ стоит на месте.", this);
+                return;
+            }
+
+            brain = new AiBrain(profile, profile.seed);
+        }
+
+        public FighterInputFrame Sample()
+        {
+            var opponent = self.Opponent;
+            if (!aiEnabled || brain == null || opponent == null)
+            {
+                scriptedFrames.Clear();
+                heldAction = AiAction.Idle;
+                return FighterInputFrame.Neutral;
+            }
+
+            var frame = self.SimulationFrame;
+            opponentHistory.Push(FighterSnapshot.Capture(opponent, frame));
+
+            if (scriptedFrames.Count > 0)
+                return scriptedFrames.Dequeue();
+
+            if (--framesToNextDecision <= 0)
+            {
+                var perceived = opponentHistory.GetDelayed(profile.reactionFrames);
+                var me = FighterSnapshot.Capture(self, frame);
+                LastDecision = brain.Decide(me, perceived, self.Style != null ? self.Style.moves : null, self.Stats.dodgeStaminaCost);
+                framesToNextDecision = profile.decisionIntervalFrames + brain.RollInt(profile.decisionJitterFrames);
+                Begin(LastDecision);
+
+                if (scriptedFrames.Count > 0)
+                    return scriptedFrames.Dequeue();
+            }
+
+            return HeldFrame();
+        }
+
+        private void Begin(AiDecision decision)
+        {
+            var forward = self.Motor.Facing;
+            heldAction = AiAction.Idle;
+
+            switch (decision.Action)
+            {
+                case AiAction.WalkForward:
+                case AiAction.WalkBack:
+                    heldAction = decision.Action;
+                    break;
+
+                case AiAction.Attack when decision.Move != null:
+                    var button = decision.Move.button;
+                    var held = button;
+                    if (decision.Move.stance == MoveStance.Crouching)
+                        held |= FighterButtons.Down;
+                    scriptedFrames.Enqueue(new FighterInputFrame(0f, held, button));
+                    break;
+
+                case AiAction.DodgeBack:
+                    scriptedFrames.Enqueue(new FighterInputFrame(-forward, FighterButtons.Dodge, FighterButtons.Dodge));
+                    break;
+
+                case AiAction.Dash:
+                    // Двойное нажатие «вперёд», как у игрока.
+                    scriptedFrames.Enqueue(new FighterInputFrame(forward, FighterButtons.None, FighterButtons.None));
+                    scriptedFrames.Enqueue(FighterInputFrame.Neutral);
+                    scriptedFrames.Enqueue(new FighterInputFrame(forward, FighterButtons.None, FighterButtons.None));
+                    break;
+            }
+        }
+
+        private FighterInputFrame HeldFrame()
+        {
+            switch (heldAction)
+            {
+                case AiAction.WalkForward:
+                    return new FighterInputFrame(self.Motor.Facing, FighterButtons.None, FighterButtons.None);
+                case AiAction.WalkBack:
+                    return new FighterInputFrame(-self.Motor.Facing, FighterButtons.None, FighterButtons.None);
+                default:
+                    return FighterInputFrame.Neutral;
+            }
+        }
+    }
+}
