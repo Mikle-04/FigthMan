@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using System.Linq;
 using PutMastera.AI;
+using PutMastera.Animation;
 using PutMastera.Cameras;
 using PutMastera.Combat;
 using PutMastera.Controls;
@@ -32,6 +34,7 @@ namespace PutMastera.EditorTools
         private const string MovesFolder = Root + "/Data/Moves";
         private const string StylesFolder = Root + "/Data/Styles";
         private const string AiFolder = Root + "/Data/AI";
+        private const string AnimationSetsFolder = Root + "/Data/Animation";
         private const string ControlsPath = Root + "/Input/FighterControls.inputactions";
 
         private const float ArenaHalfWidth = 9f;
@@ -59,6 +62,7 @@ namespace PutMastera.EditorTools
             EnsureFolder(MovesFolder);
             EnsureFolder(StylesFolder);
             EnsureFolder(AiFolder);
+            EnsureFolder(AnimationSetsFolder);
 
             var floorMat = GetOrCreateMaterial("M_ArenaFloor", new Color(0.52f, 0.44f, 0.34f));
             var wallMat = GetOrCreateMaterial("M_ArenaWall", new Color(0.30f, 0.27f, 0.25f));
@@ -103,15 +107,34 @@ namespace PutMastera.EditorTools
                 s.walkBackwardSpeed = 1.4f;
             });
 
+            // Манекен (этап 7А): если не собран или не настроен — бойцы остаются капсулами.
+            var mannequinModel = AssetDatabase.LoadAssetAtPath<GameObject>(MannequinSetup.ModelPath);
+            FighterAnimationSet heroAnimations = null, staffAnimations = null;
+            if (mannequinModel != null)
+                (heroAnimations, staffAnimations) = GetOrCreateAnimationSets(heroStyle);
+            else
+                Debug.LogWarning($"Манекен {MannequinSetup.ModelPath} не найден — бойцы будут капсулами.");
+
+            var heroLook = new FighterLook
+            {
+                Body = heroMat, Accent = accentMat, LimbActive = limbActiveMat, Guard = guardMat, Parry = parryMat,
+                MannequinModel = mannequinModel, Animations = heroAnimations,
+            };
+            var staffLook = new FighterLook
+            {
+                Body = enemyMat, Accent = accentMat, Staff = staffMat, LimbActive = limbActiveMat, Guard = guardMat, Parry = parryMat,
+                MannequinModel = mannequinModel, Animations = staffAnimations,
+            };
+
             CreateEnvironment(floorMat, wallMat, pillarMat);
             var fightCamera = CreateLightAndCamera();
 
-            var hero = CreateFighter("Hero", -2f, heroStats, heroStyle, heroMat, accentMat, null, limbActiveMat, guardMat, parryMat, null);
+            var hero = CreateFighter("Hero", -2f, heroStats, heroStyle, heroLook, null);
             hero.gameObject.AddComponent<PlayerInputSource>();
             SetReference(hero.GetComponent<PlayerInputSource>(), "actions", controls);
 
             // Соперник с посохом под управлением ИИ (сложность — ассет AiProfile, F6 — выключить ИИ).
-            var enemy = CreateFighter("StaffFighter", 2f, staffStats, staffStyle, enemyMat, accentMat, staffMat, limbActiveMat, guardMat, parryMat, hero);
+            var enemy = CreateFighter("StaffFighter", 2f, staffStats, staffStyle, staffLook, hero);
             var ai = enemy.gameObject.AddComponent<AiInputSource>();
             SetReference(ai, "profile", staffAi);
             SetReference(hero, "opponent", enemy);
@@ -127,6 +150,9 @@ namespace PutMastera.EditorTools
             var hitFeedback = systems.AddComponent<HitFeedback>();
             SetReference(hitFeedback, "simulation", simulation);
             SetReference(hitFeedback, "fightCamera", fightCamera);
+
+            foreach (var driver in Object.FindObjectsByType<FighterAnimationDriver>(FindObjectsInactive.Include))
+                SetReference(driver, "simulation", simulation);
 
             SetReferenceArray(fightCamera, "targets", hero, enemy);
             SetFloat(fightCamera, "arenaHalfWidth", ArenaHalfWidth);
@@ -186,50 +212,57 @@ namespace PutMastera.EditorTools
             return camGo.AddComponent<FightCamera>();
         }
 
+        /// <summary>Внешний вид бойца: материалы капсульного режима, манекен и его анимации.</summary>
+        private sealed class FighterLook
+        {
+            public Material Body, Accent, Staff, LimbActive, Guard, Parry;
+            public GameObject MannequinModel;
+            public FighterAnimationSet Animations;
+        }
+
         private static Fighter CreateFighter(string name, float x, FighterStats stats, MartialArtStyle style,
-            Material bodyMat, Material accentMat, Material staffMat, Material limbActiveMat,
-            Material guardMat, Material parryMat, Fighter opponent)
+            FighterLook look, Fighter opponent)
         {
             var root = new GameObject(name);
             root.transform.position = new Vector3(x, 0f, 0f);
 
-            // Visual: опора в ногах. Его двигает FighterMotor (интерполяция) и сжимает PlaceholderPoseView.
+            // Visual: опора в ногах, его двигает FighterMotor (интерполяция). Внутри — капсулы и манекен.
             var visual = new GameObject("Visual");
             visual.transform.SetParent(root.transform, false);
 
-            // Torso: вся фигура, опора в ногах — её наклоняет PlaceholderPoseView (оглушение, падение).
+            // Torso: капсульная фигура, опора в ногах — её сжимает и наклоняет PlaceholderPoseView.
             var torso = new GameObject("Torso");
             torso.transform.SetParent(visual.transform, false);
 
-            var body = CreatePrimitive(PrimitiveType.Capsule, "Body", torso.transform, bodyMat, keepCollider: false);
+            var body = CreatePrimitive(PrimitiveType.Capsule, "Body", torso.transform, look.Body, keepCollider: false);
             body.transform.localPosition = new Vector3(0f, 0.9f, 0f);
             body.transform.localScale = new Vector3(0.6f, 0.9f, 0.6f);
 
             // «Нос» показывает, куда смотрит боец.
-            var nose = CreatePrimitive(PrimitiveType.Cube, "FacingMarker", torso.transform, accentMat, keepCollider: false);
+            var nose = CreatePrimitive(PrimitiveType.Cube, "FacingMarker", torso.transform, look.Accent, keepCollider: false);
             nose.transform.localPosition = new Vector3(0f, 1.5f, 0.3f);
             nose.transform.localScale = new Vector3(0.18f, 0.1f, 0.15f);
 
-            var belt = CreatePrimitive(PrimitiveType.Cylinder, "Belt", torso.transform, accentMat, keepCollider: false);
+            var belt = CreatePrimitive(PrimitiveType.Cylinder, "Belt", torso.transform, look.Accent, keepCollider: false);
             belt.transform.localPosition = new Vector3(0f, 0.95f, 0f);
             belt.transform.localScale = new Vector3(0.62f, 0.04f, 0.62f);
 
-            if (staffMat != null)
+            if (look.Staff != null)
             {
-                var staff = CreatePrimitive(PrimitiveType.Cylinder, "Staff", torso.transform, staffMat, keepCollider: false);
+                var staff = CreatePrimitive(PrimitiveType.Cylinder, "Staff", torso.transform, look.Staff, keepCollider: false);
                 staff.transform.localPosition = new Vector3(0.38f, 1.0f, 0.15f);
                 staff.transform.localRotation = Quaternion.Euler(18f, 0f, 0f);
                 staff.transform.localScale = new Vector3(0.05f, 0.95f, 0.05f);
             }
 
             // «Руки» перед грудью: видны в блоке и парировании (PlaceholderPoseView). В торсе — чтобы наклонялись с телом.
-            var guardBar = CreatePrimitive(PrimitiveType.Cube, "Guard", torso.transform, guardMat, keepCollider: false);
+            var guardBar = CreatePrimitive(PrimitiveType.Cube, "Guard", torso.transform, look.Guard, keepCollider: false);
             guardBar.transform.localPosition = new Vector3(0f, 1.25f, 0.36f);
             guardBar.transform.localScale = new Vector3(0.5f, 0.35f, 0.08f);
             guardBar.SetActive(false);
 
-            // Временная «конечность» для ударов: её выдвигает PlaceholderAttackView.
-            var limb = CreatePrimitive(PrimitiveType.Cube, "Limb", visual.transform, accentMat, keepCollider: false);
+            // Временная «конечность» для ударов в капсульном режиме: её выдвигает PlaceholderAttackView.
+            var limb = CreatePrimitive(PrimitiveType.Cube, "Limb", visual.transform, look.Accent, keepCollider: false);
             limb.SetActive(false);
 
             var fighter = root.AddComponent<Fighter>();
@@ -242,22 +275,159 @@ namespace PutMastera.EditorTools
             if (opponent != null)
                 SetReference(fighter, "opponent", opponent);
 
+            // Манекен (этап 7А): Humanoid-модель из Blender под тем же Visual.
+            var mannequin = CreateMannequin(visual.transform, fighter, look, out var mannequinRenderer, out var mannequinGuard);
+
+            var visualSwitch = visual.AddComponent<FighterVisualSwitch>();
+            SetReference(visualSwitch, "capsuleRoot", torso);
+            if (mannequin != null)
+                SetReference(visualSwitch, "mannequin", mannequin);
+
             var pose = visual.AddComponent<PlaceholderPoseView>();
             SetReference(pose, "fighter", fighter);
             SetReference(pose, "torso", torso.transform);
-            SetReference(pose, "bodyRenderer", body.GetComponent<Renderer>());
-            SetReference(pose, "guard", guardBar.GetComponent<Renderer>());
-            SetReference(pose, "blockMaterial", guardMat);
-            SetReference(pose, "parryMaterial", parryMat);
+            SetReferenceArray(pose, "flashRenderers", mannequinRenderer != null
+                ? new Object[] { body.GetComponent<Renderer>(), mannequinRenderer }
+                : new Object[] { body.GetComponent<Renderer>() });
+            SetReferenceArray(pose, "guards", mannequinGuard != null
+                ? new Object[] { guardBar.GetComponent<Renderer>(), mannequinGuard }
+                : new Object[] { guardBar.GetComponent<Renderer>() });
+            SetReference(pose, "blockMaterial", look.Guard);
+            SetReference(pose, "parryMaterial", look.Parry);
 
             var attackView = visual.AddComponent<PlaceholderAttackView>();
             SetReference(attackView, "fighter", fighter);
             SetReference(attackView, "limb", limb.transform);
             SetReference(attackView, "limbRenderer", limb.GetComponent<Renderer>());
-            SetReference(attackView, "idleMaterial", accentMat);
-            SetReference(attackView, "activeMaterial", limbActiveMat);
+            SetReference(attackView, "idleMaterial", look.Accent);
+            SetReference(attackView, "activeMaterial", look.LimbActive);
+            SetReference(attackView, "visualSwitch", visualSwitch);
 
             return fighter;
+        }
+
+        /// <summary>
+        /// Экземпляр манекена под Visual: Animator (Humanoid) + FighterAnimationDriver, цвет бойца,
+        /// «руки» для блока на груди и посох в правой руке (если у бойца есть посох).
+        /// Модель в сцене стоит в позе из FBX (боевая стойка) — по ней и расставляем оружие.
+        /// </summary>
+        private static GameObject CreateMannequin(Transform visual, Fighter fighter, FighterLook look,
+            out Renderer meshRenderer, out Renderer guard)
+        {
+            meshRenderer = null;
+            guard = null;
+            if (look.MannequinModel == null || look.Animations == null)
+                return null;
+
+            var instance = (GameObject)PrefabUtility.InstantiatePrefab(look.MannequinModel, visual);
+            instance.name = "Mannequin";
+            instance.transform.localPosition = Vector3.zero;
+            instance.transform.localRotation = Quaternion.identity;
+
+            var animator = instance.GetComponent<Animator>();
+            if (animator == null || animator.avatar == null || !animator.avatar.isHuman)
+            {
+                Debug.LogError("Манекен: нет Humanoid Avatar. Запустите «Путь мастера → Настроить манекен (Humanoid)».");
+                Object.DestroyImmediate(instance);
+                return null;
+            }
+
+            animator.applyRootMotion = false;
+            animator.runtimeAnimatorController = null;
+
+            var skin = instance.GetComponentInChildren<SkinnedMeshRenderer>();
+            if (skin != null)
+            {
+                skin.sharedMaterial = look.Body;
+                skin.updateWhenOffscreen = true;
+                meshRenderer = skin;
+            }
+
+            var chest = FindDeep(instance.transform, "DEF-spine.003");
+            if (chest != null)
+            {
+                var bar = CreatePrimitive(PrimitiveType.Cube, "Guard", chest, look.Guard, keepCollider: false);
+                bar.transform.SetPositionAndRotation(chest.position + visual.forward * 0.22f + Vector3.up * 0.05f, visual.rotation);
+                bar.transform.localScale = Vector3.one;
+                SetWorldScale(bar.transform, new Vector3(0.45f, 0.3f, 0.06f));
+                bar.SetActive(false);
+                guard = bar.GetComponent<Renderer>();
+            }
+
+            var hand = FindDeep(instance.transform, "DEF-hand.R");
+            if (look.Staff != null && hand != null)
+            {
+                var staff = CreatePrimitive(PrimitiveType.Cylinder, "Staff", hand, look.Staff, keepCollider: false);
+                staff.transform.SetPositionAndRotation(hand.position + visual.forward * 0.03f,
+                    visual.rotation * Quaternion.Euler(25f, 0f, 0f));
+                SetWorldScale(staff.transform, new Vector3(0.05f, 0.95f, 0.05f));
+            }
+
+            var driver = instance.AddComponent<FighterAnimationDriver>();
+            SetReference(driver, "fighter", fighter);
+            SetReference(driver, "animationSet", look.Animations);
+            return instance;
+        }
+
+        private static Transform FindDeep(Transform root, string name)
+        {
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == name)
+                    return t;
+            }
+
+            return null;
+        }
+
+        private static void SetWorldScale(Transform t, Vector3 worldScale)
+        {
+            var parentScale = t.parent != null ? t.parent.lossyScale : Vector3.one;
+            t.localScale = new Vector3(worldScale.x / parentScale.x, worldScale.y / parentScale.y, worldScale.z / parentScale.z);
+        }
+
+        /// <summary>
+        /// Наборы анимаций (этап 7А): пока три тестовых клипа манекена. Клипы Mixamo добавляются в эти ассеты.
+        /// Метки попадания — кадры из ArtSource/Blender/build_mannequin.py: джеб 5–8 из 18, фронт-кик 9–13 из 29.
+        /// </summary>
+        private static (FighterAnimationSet hero, FighterAnimationSet staff) GetOrCreateAnimationSets(
+            MartialArtStyle heroStyle)
+        {
+            var clips = AssetDatabase.LoadAllAssetsAtPath(MannequinSetup.ModelPath)
+                .OfType<AnimationClip>()
+                .Where(c => !c.name.StartsWith("__preview__"))
+                .ToDictionary(c => c.name);
+            if (!clips.ContainsKey("Idle"))
+                return (null, null);
+
+            var jab = new FighterAnimationSet.MoveAnimation { clip = clips.GetValueOrDefault("Jab"), impactStart = 5f / 18f, impactEnd = 8f / 18f };
+            var kick = new FighterAnimationSet.MoveAnimation { clip = clips.GetValueOrDefault("FrontKick"), impactStart = 9f / 29f, impactEnd = 13f / 29f };
+
+            FighterAnimationSet Create(string assetName, FighterAnimationSet.MoveAnimation[] moves)
+            {
+                var path = $"{AnimationSetsFolder}/{assetName}.asset";
+                var existing = AssetDatabase.LoadAssetAtPath<FighterAnimationSet>(path);
+                if (existing != null)
+                    return existing;
+
+                var set = ScriptableObject.CreateInstance<FighterAnimationSet>();
+                set.idle = clips["Idle"];
+                set.genericPunch = jab;
+                set.genericKick = kick;
+                set.moves = moves;
+                AssetDatabase.CreateAsset(set, path);
+                return set;
+            }
+
+            var heroJab = heroStyle.moves.FirstOrDefault(m => m != null && m.name == "MV_Hero_Jab");
+            var heroKick = heroStyle.moves.FirstOrDefault(m => m != null && m.name == "MV_Hero_FrontKick");
+            var heroJabAnim = jab;
+            heroJabAnim.move = heroJab;
+            var heroKickAnim = kick;
+            heroKickAnim.move = heroKick;
+
+            return (Create("AS_Hero", new[] { heroJabAnim, heroKickAnim }),
+                Create("AS_Staff", new FighterAnimationSet.MoveAnimation[0]));
         }
 
         /// <summary>Базовые удары героя (этап 4). Существующие ассеты не перезаписываются.</summary>

@@ -55,6 +55,18 @@ namespace PutMastera.Core
 
         public bool IsInHitstop => hitstopFramesLeft > 0;
 
+        /// <summary>
+        /// Доля пути от предыдущего кадра симуляции к текущему для кадра отрисовки (0..1).
+        /// Совпадает с интерполяцией визуала в FighterMotor; в hitstop — 1 (поза замирает на последнем кадре).
+        /// </summary>
+        public float RenderAlpha =>
+            IsInHitstop || Time.fixedDeltaTime <= 0f
+                ? 1f
+                : Mathf.Clamp01((Time.time - Time.fixedTime) / Time.fixedDeltaTime);
+
+        /// <summary>Непрерывное «время боя» в кадрах для отрисовки: стоит на месте во время hitstop.</summary>
+        public float RenderFrame => Frame - 1 + RenderAlpha;
+
         public event Action<HitInfo> HitLanded;
 
         private void Awake()

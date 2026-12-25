@@ -18,11 +18,20 @@ namespace PutMastera.Debugging
         [SerializeField] private Material idleMaterial;
         [SerializeField] private Material activeMaterial;
         [SerializeField] private float thickness = 0.14f;
+        [Tooltip("Если показан манекен — брусок не нужен, удар видно по анимации.")]
+        [SerializeField] private FighterVisualSwitch visualSwitch;
 
         private void Update()
         {
             if (fighter == null || fighter.StateMachine == null || limb == null)
                 return;
+
+            if (visualSwitch != null && !visualSwitch.ShowingCapsules)
+            {
+                if (limb.gameObject.activeSelf)
+                    limb.gameObject.SetActive(false);
+                return;
+            }
 
             if (!(fighter.StateMachine.Current is AttackState attack) || attack.Move == null)
             {

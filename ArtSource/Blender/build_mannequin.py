@@ -1,0 +1,568 @@
+"""
+Путь мастера — сборка манекена (этап 7А).
+
+Запуск (без окна):
+  blender --background --factory-startup --python ArtSource/Blender/build_mannequin.py -- \
+      <out.blend> <out.fbx> [<папка для превью>]
+
+Что делает:
+  1. Скелет Rigify «Human» с пальцами (без лица), рост 1,8 м, сгенерированный риг с IK/FK.
+  2. DEF-кости переподчиняются DEF-родителям — непрерывная иерархия для Unity Humanoid.
+  3. Сегментированный манекен: каждая часть тела жёстко (вес 1) привязана к своей DEF-кости.
+  4. Тестовые анимации (ключи на FK-контроллерах Rigify): Idle, Jab, FrontKick.
+  5. Сохраняет .blend (риг с контроллерами — для ручной анимации) и FBX (только DEF-кости, анимации запечены).
+
+Система координат Blender: персонаж смотрит в -Y, вверх +Z, его левая сторона (.L) — +X.
+"""
+
+import math
+import os
+import sys
+
+import addon_utils
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+OUT_BLEND = ARGS[0] if len(ARGS) > 0 else None
+OUT_FBX = ARGS[1] if len(ARGS) > 1 else None
+PREVIEW_DIR = ARGS[2] if len(ARGS) > 2 else None
+
+TARGET_HEIGHT = 1.8
+FPS = 60
+
+FORWARD = Vector((0, -1, 0))
+UP = Vector((0, 0, 1))
+LEFT = Vector((1, 0, 0))
+
+
+def v(x, y, z):
+    """Направление в пространстве персонажа: x — к его левому боку, y — вперёд, z — вверх."""
+    return (LEFT * x + FORWARD * y + UP * z).normalized()
+
+
+# ---------------------------------------------------------------- сцена и риг
+
+def clear_scene():
+    for obj in list(bpy.data.objects):
+        bpy.data.objects.remove(obj, do_unlink=True)
+    scene = bpy.context.scene
+    scene.render.fps = FPS
+    scene.unit_settings.system = 'METRIC'
+    scene.unit_settings.scale_length = 1.0
+
+
+def build_metarig():
+    try:
+        addon_utils.enable("rigify", default_set=True)
+    except Exception as exc:  # в фоне Rigify ругается на настройки, но работает
+        print("rigify enable warning:", exc)
+
+    bpy.ops.object.armature_human_metarig_add()
+    meta = bpy.context.active_object
+
+    bpy.ops.object.mode_set(mode='EDIT')
+    edit_bones = meta.data.edit_bones
+    for name in ("face", "breast.L", "breast.R"):
+        bone = edit_bones.get(name)
+        if bone is None:
+            continue
+        for child in list(bone.children_recursive):
+            edit_bones.remove(child)
+        edit_bones.remove(bone)
+    straighten_arms_to_t_pose(edit_bones)
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+    height = max(max(b.head_local.z, b.tail_local.z) for b in meta.data.bones)
+    k = TARGET_HEIGHT / height
+    meta.scale = (k, k, k)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    return meta
+
+
+def straighten_arms_to_t_pose(edit_bones):
+    """
+    Unity Humanoid считает позу покоя эталонной Т-позой, а анимации Mixamo сделаны под Т-позу.
+    Выпрямляем руки горизонтально (ладони вниз), оставляя едва заметный изгиб локтя назад —
+    иначе IK Rigify не поймёт, куда сгибать руку.
+    """
+    def rotate_subtree(bone, rotation, pivot):
+        transform = Matrix.Translation(pivot) @ rotation.to_4x4() @ Matrix.Translation(-pivot)
+        for b in [bone] + list(bone.children_recursive):
+            b.matrix = transform @ b.matrix
+
+    def align(name, direction):
+        bone = edit_bones[name]
+        current = (bone.tail - bone.head).normalized()
+        rotate_subtree(bone, current.rotation_difference(direction.normalized()).to_matrix(), bone.head.copy())
+
+    for side, sx in (("L", 1), ("R", -1)):
+        align(f"upper_arm.{side}", Vector((sx, 0.015, 0)))
+        align(f"forearm.{side}", Vector((sx, -0.015, 0)))
+        align(f"hand.{side}", Vector((sx, 0, 0)))
+
+
+def generate_rig(meta):
+    bpy.ops.object.select_all(action='DESELECT')
+    meta.select_set(True)
+    bpy.context.view_layer.objects.active = meta
+    bpy.ops.pose.rigify_generate()
+    rig = bpy.data.objects["rig"]
+    rig.name = "Mannequin_Rig"
+    rig.data.name = "Mannequin_Rig"
+    meta.hide_set(True)
+    meta.hide_render = True
+    return rig
+
+
+# Кости скручивания Rigify и тазовые «крылья»: в Blender работают, в экспорт не идут.
+# Unity Humanoid промежуточные кости не анимирует — их сегменты привязаны к основной кости.
+def twist_bones():
+    names = []
+    for s in ("L", "R"):
+        names += [f"DEF-upper_arm.{s}.001", f"DEF-forearm.{s}.001", f"DEF-thigh.{s}.001", f"DEF-shin.{s}.001",
+                  f"DEF-pelvis.{s}"]
+    return names
+
+
+def weight_bone(name):
+    """Какой экспортируемой кости принадлежит сегмент кости name."""
+    return name[:-4] if name.endswith(".001") and name in twist_bones() else name
+
+
+def fix_def_hierarchy(rig):
+    """
+    Стандарт скелета «Путь мастера»: сплошная DEF-иерархия, совпадающая с Unity Humanoid
+    (без костей скручивания). Rigify цепляет часть DEF-костей к ORG — переподчиняем.
+    DEF-кости повторяют контроллеры в мировых координатах, поэтому смена родителя движение не меняет.
+    """
+    parents = {}
+    for s in ("L", "R"):
+        parents.update({
+            f"DEF-thigh.{s}": "DEF-spine",
+            f"DEF-shin.{s}": f"DEF-thigh.{s}",
+            f"DEF-foot.{s}": f"DEF-shin.{s}",
+            f"DEF-shoulder.{s}": "DEF-spine.003",
+            f"DEF-upper_arm.{s}": f"DEF-shoulder.{s}",
+            f"DEF-forearm.{s}": f"DEF-upper_arm.{s}",
+            f"DEF-hand.{s}": f"DEF-forearm.{s}",
+            f"DEF-palm.01.{s}": f"DEF-hand.{s}",
+            f"DEF-palm.02.{s}": f"DEF-hand.{s}",
+            f"DEF-palm.03.{s}": f"DEF-hand.{s}",
+            f"DEF-palm.04.{s}": f"DEF-hand.{s}",
+            f"DEF-thumb.01.{s}": f"DEF-palm.01.{s}",
+            f"DEF-f_index.01.{s}": f"DEF-palm.01.{s}",
+            f"DEF-f_middle.01.{s}": f"DEF-palm.02.{s}",
+            f"DEF-f_ring.01.{s}": f"DEF-palm.03.{s}",
+            f"DEF-f_pinky.01.{s}": f"DEF-palm.04.{s}",
+        })
+
+    bpy.ops.object.select_all(action='DESELECT')
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode='EDIT')
+    edit_bones = rig.data.edit_bones
+    for child, parent in parents.items():
+        if child in edit_bones and parent in edit_bones:
+            edit_bones[child].use_connect = False
+            edit_bones[child].parent = edit_bones[parent]
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+    for name in twist_bones():
+        if name in rig.data.bones:
+            rig.data.bones[name].use_deform = False
+
+    broken = [b.name for b in rig.data.bones
+              if b.use_deform and b.name != "DEF-spine" and (b.parent is None or not b.parent.use_deform)]
+    print("DEF bones without DEF parent:", broken)
+    return broken
+
+
+# ---------------------------------------------------------------- манекен
+
+# (кость, радиус в начале по X, по Z, радиус в конце по X, по Z, доля длины от, до)
+PARTS = [
+    ("DEF-spine", 0.16, 0.11, 0.15, 0.10, -0.05, 1.0),
+    ("DEF-spine.001", 0.15, 0.10, 0.155, 0.10, 0.0, 1.0),
+    ("DEF-spine.002", 0.155, 0.10, 0.17, 0.11, 0.0, 1.0),
+    ("DEF-spine.003", 0.17, 0.11, 0.15, 0.10, 0.0, 1.0),
+    ("DEF-spine.004", 0.055, 0.055, 0.05, 0.05, 0.0, 1.0),
+    ("DEF-spine.005", 0.05, 0.05, 0.05, 0.05, 0.0, 1.0),
+]
+for _s in ("L", "R"):
+    PARTS += [
+        (f"DEF-shoulder.{_s}", 0.04, 0.04, 0.045, 0.045, 0.1, 1.0),
+        (f"DEF-upper_arm.{_s}", 0.055, 0.055, 0.05, 0.05, 0.0, 1.0),
+        (f"DEF-upper_arm.{_s}.001", 0.05, 0.05, 0.045, 0.045, 0.0, 1.0),
+        (f"DEF-forearm.{_s}", 0.045, 0.045, 0.04, 0.04, 0.0, 1.0),
+        (f"DEF-forearm.{_s}.001", 0.04, 0.04, 0.032, 0.032, 0.0, 1.0),
+        (f"DEF-hand.{_s}", 0.03, 0.03, 0.035, 0.03, 0.0, 1.0),
+        (f"DEF-thigh.{_s}", 0.085, 0.085, 0.075, 0.075, 0.0, 1.0),
+        (f"DEF-thigh.{_s}.001", 0.075, 0.075, 0.062, 0.062, 0.0, 1.0),
+        (f"DEF-shin.{_s}", 0.06, 0.06, 0.052, 0.052, 0.0, 1.0),
+        (f"DEF-shin.{_s}.001", 0.052, 0.052, 0.04, 0.04, 0.0, 1.0),
+        (f"DEF-foot.{_s}", 0.042, 0.035, 0.045, 0.025, -0.1, 1.0),
+        (f"DEF-toe.{_s}", 0.042, 0.022, 0.035, 0.016, 0.0, 1.0),
+    ]
+    for _p in ("01", "02", "03", "04"):
+        PARTS.append((f"DEF-palm.{_p}.{_s}", 0.016, 0.012, 0.016, 0.012, 0.0, 1.0))
+    for _f in ("thumb", "f_index", "f_middle", "f_ring", "f_pinky"):
+        for _i, _r in (("01", 0.012), ("02", 0.011), ("03", 0.0095)):
+            PARTS.append((f"DEF-{_f}.{_i}.{_s}", _r, _r, _r * 0.9, _r * 0.9, 0.0, 1.0))
+
+# Сферы: (кость-владелец, точка вдоль кости 0..1 от начала, радиус). Голова — тоже сфера.
+JOINTS = [("DEF-spine.006", 0.45, 0.105)]
+for _s in ("L", "R"):
+    JOINTS += [
+        (f"DEF-upper_arm.{_s}", 0.0, 0.06),
+        (f"DEF-forearm.{_s}", 0.0, 0.05),
+        (f"DEF-hand.{_s}", 0.0, 0.035),
+        (f"DEF-thigh.{_s}", 0.0, 0.085),
+        (f"DEF-shin.{_s}", 0.0, 0.065),
+        (f"DEF-foot.{_s}", 0.0, 0.045),
+    ]
+
+
+def add_prism(bm, deform, group_index, matrix, length, part, segments=10):
+    _, rx0, rz0, rx1, rz1, f0, f1 = part
+    rings = []
+    for y, rx, rz in ((length * f0, rx0, rz0), (length * f1, rx1, rz1)):
+        ring = []
+        for i in range(segments):
+            a = 2 * math.pi * i / segments
+            vert = bm.verts.new(matrix @ Vector((rx * math.cos(a), y, rz * math.sin(a))))
+            vert[deform][group_index] = 1.0
+            ring.append(vert)
+        rings.append(ring)
+    for i in range(segments):
+        j = (i + 1) % segments
+        bm.faces.new((rings[0][i], rings[0][j], rings[1][j], rings[1][i]))
+    bm.faces.new(list(reversed(rings[0])))
+    bm.faces.new(rings[1])
+
+
+def add_sphere(bm, deform, group_index, center, radius):
+    result = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=radius, matrix=Matrix.Translation(center))
+    for vert in result["verts"]:
+        vert[deform][group_index] = 1.0
+
+
+def build_mannequin(rig):
+    mesh = bpy.data.meshes.new("Mannequin_Mesh")
+    obj = bpy.data.objects.new("Mannequin_Mesh", mesh)
+    bpy.context.scene.collection.objects.link(obj)
+
+    bm = bmesh.new()
+    deform = bm.verts.layers.deform.verify()
+    groups = {}
+
+    def group(name):
+        if name not in groups:
+            groups[name] = obj.vertex_groups.new(name=name).index
+        return groups[name]
+
+    bones = rig.data.bones
+    for part in PARTS:
+        bone = bones.get(part[0])
+        if bone is None:
+            print("missing bone for part:", part[0])
+            continue
+        add_prism(bm, deform, group(weight_bone(bone.name)), bone.matrix_local, bone.length, part)
+
+    for name, along, radius in JOINTS:
+        bone = bones.get(name)
+        if bone is not None:
+            add_sphere(bm, deform, group(weight_bone(name)), bone.head_local.lerp(bone.tail_local, along), radius)
+
+    bm.normal_update()
+    bm.to_mesh(mesh)
+    bm.free()
+
+    material = bpy.data.materials.new("M_Mannequin")
+    material.diffuse_color = (0.8, 0.8, 0.78, 1.0)
+    mesh.materials.append(material)
+
+    obj.parent = rig
+    modifier = obj.modifiers.new("Armature", 'ARMATURE')
+    modifier.object = rig
+    return obj
+
+
+# ---------------------------------------------------------------- позы и анимации
+
+ARM_FK = ("upper_arm_fk", "forearm_fk", "hand_fk")
+LEG_FK = ("thigh_fk", "shin_fk", "foot_fk")
+FINGERS = ("thumb", "f_index", "f_middle", "f_ring", "f_pinky")
+
+
+def controls(rig):
+    names = ["torso", "hips", "chest", "neck", "head"]
+    for s in ("L", "R"):
+        names += [f"{n}.{s}" for n in ARM_FK + LEG_FK]
+        for f in FINGERS:
+            names += [f"{f}.0{i}.{s}" for i in (1, 2, 3)]
+    return [rig.pose.bones[n] for n in names if n in rig.pose.bones]
+
+
+def use_fk(rig):
+    for s in ("L", "R"):
+        for name in (f"upper_arm_parent.{s}", f"thigh_parent.{s}"):
+            bone = rig.pose.bones.get(name)
+            if bone is not None and "IK_FK" in bone.keys():
+                bone["IK_FK"] = 1.0
+            else:
+                print("IK_FK property not found on", name)
+
+
+def reset_pose(rig):
+    for bone in rig.pose.bones:
+        bone.location = (0, 0, 0)
+        bone.rotation_quaternion = (1, 0, 0, 0)
+        bone.rotation_euler = (0, 0, 0)
+        bone.scale = (1, 1, 1)
+    bpy.context.view_layer.update()
+
+
+def aim(rig, name, direction):
+    """Повернуть кость так, чтобы её ось Y смотрела в direction (пространство арматуры), минимальным поворотом."""
+    bone = rig.pose.bones[name]
+    bpy.context.view_layer.update()
+    m = bone.matrix.copy()
+    current = (m.to_3x3() @ Vector((0, 1, 0))).normalized()
+    rotation = current.rotation_difference(direction).to_matrix()
+    new = (rotation @ m.to_3x3()).to_4x4()
+    new.translation = m.translation
+    bone.matrix = new
+    bpy.context.view_layer.update()
+
+
+def turn(rig, name, axis, degrees):
+    """Повернуть кость вокруг оси в пространстве арматуры (вокруг её начала)."""
+    bone = rig.pose.bones[name]
+    bpy.context.view_layer.update()
+    m = bone.matrix.copy()
+    rotation = Matrix.Rotation(math.radians(degrees), 3, axis)
+    new = (rotation @ m.to_3x3()).to_4x4()
+    new.translation = m.translation
+    bone.matrix = new
+    bpy.context.view_layer.update()
+
+
+def shift(rig, name, offset):
+    bone = rig.pose.bones[name]
+    bpy.context.view_layer.update()
+    m = bone.matrix.copy()
+    m.translation = m.translation + offset
+    bone.matrix = m
+    bpy.context.view_layer.update()
+
+
+def fists(rig, curl=75.0):
+    for s in ("L", "R"):
+        for f in FINGERS:
+            for i in (1, 2, 3):
+                bone = rig.pose.bones.get(f"{f}.0{i}.{s}")
+                if bone is None:
+                    continue
+                bone.rotation_mode = 'XYZ'
+                amount = curl * (0.5 if f == "thumb" else 1.0)
+                bone.rotation_euler = (math.radians(amount), 0, 0)
+    bpy.context.view_layer.update()
+
+
+def stance(rig, bob=0.0, breathe=0.0):
+    """Боевая стойка: левая нога и левая рука впереди, вес посередине, кулаки у подбородка."""
+    shift(rig, "torso", Vector((0, 0, -0.07 + bob)))
+    turn(rig, "torso", UP, -20)
+    turn(rig, "chest", LEFT, 4 + breathe)
+    # ноги
+    aim(rig, "thigh_fk.L", v(0.10, 0.30, -1))
+    aim(rig, "shin_fk.L", v(0.06, -0.10, -1))
+    aim(rig, "foot_fk.L", v(0.15, 1, -0.45))
+    aim(rig, "thigh_fk.R", v(-0.12, -0.28, -1))
+    aim(rig, "shin_fk.R", v(-0.06, -0.55, -1))
+    aim(rig, "foot_fk.R", v(-0.45, 1, -0.4))
+    # руки
+    guard(rig, "L", lead=True)
+    guard(rig, "R", lead=False)
+    fists(rig)
+
+
+def guard(rig, side, lead):
+    sx = 1 if side == "L" else -1
+    if lead:
+        aim(rig, f"upper_arm_fk.{side}", v(0.25 * sx, 0.55, -0.75))
+        aim(rig, f"forearm_fk.{side}", v(-0.15 * sx, 0.55, 0.85))
+    else:
+        aim(rig, f"upper_arm_fk.{side}", v(0.30 * sx, 0.25, -0.9))
+        aim(rig, f"forearm_fk.{side}", v(-0.35 * sx, 0.45, 0.9))
+    aim(rig, f"hand_fk.{side}", v(-0.1 * sx, 0.6, 0.8))
+
+
+def jab_extended(rig):
+    stance(rig)
+    turn(rig, "chest", UP, -12)
+    aim(rig, "upper_arm_fk.L", v(-0.05, 1, 0.05))
+    aim(rig, "forearm_fk.L", v(-0.05, 1, 0.05))
+    aim(rig, "hand_fk.L", v(-0.05, 1, 0.0))
+
+
+def kick_chamber(rig):
+    stance(rig)
+    turn(rig, "torso", UP, 15)
+    aim(rig, "thigh_fk.L", v(0.06, 0.05, -1))
+    aim(rig, "shin_fk.L", v(0.05, 0.05, -1))
+    aim(rig, "thigh_fk.R", v(-0.05, 1, 0.05))
+    aim(rig, "shin_fk.R", v(-0.05, 0.1, -1))
+    aim(rig, "foot_fk.R", v(0, 0.6, -0.8))
+
+
+def kick_extended(rig):
+    stance(rig)
+    turn(rig, "torso", UP, 15)
+    turn(rig, "torso", LEFT, -12)
+    aim(rig, "thigh_fk.L", v(0.06, 0.12, -1))
+    aim(rig, "shin_fk.L", v(0.05, 0.08, -1))
+    aim(rig, "thigh_fk.R", v(-0.04, 1, 0.12))
+    aim(rig, "shin_fk.R", v(-0.04, 1, 0.18))
+    aim(rig, "foot_fk.R", v(0, 0.25, 1))
+
+
+def key_pose(rig, frame):
+    for bone in controls(rig):
+        bone.keyframe_insert("location", frame=frame)
+        if bone.rotation_mode == 'QUATERNION':
+            bone.keyframe_insert("rotation_quaternion", frame=frame)
+        else:
+            bone.keyframe_insert("rotation_euler", frame=frame)
+
+
+def make_action(rig, name, keys):
+    """keys: [(кадр, функция позы, kwargs)]."""
+    action = bpy.data.actions.new(name)
+    action.use_fake_user = True
+    rig.animation_data_create()
+    rig.animation_data.action = action
+    for frame, pose, kwargs in keys:
+        reset_pose(rig)
+        pose(rig, **kwargs)
+        key_pose(rig, frame)
+    return action
+
+
+def build_actions(rig):
+    use_fk(rig)
+    actions = [
+        # Стойка: петля 60 кадров, лёгкое покачивание и дыхание.
+        make_action(rig, "Idle", [
+            (0, stance, {}),
+            (30, stance, {"bob": -0.012, "breathe": 1.5}),
+            (60, stance, {}),
+        ]),
+        # Джеб: выпрямление 5 кадров, удержание до 8, возврат к 18.
+        make_action(rig, "Jab", [
+            (0, stance, {}),
+            (5, jab_extended, {}),
+            (8, jab_extended, {}),
+            (18, stance, {}),
+        ]),
+        # Фронт-кик задней ногой: колено вверх 6, удар 9, удержание 13, возврат 29.
+        make_action(rig, "FrontKick", [
+            (0, stance, {}),
+            (6, kick_chamber, {}),
+            (9, kick_extended, {}),
+            (13, kick_extended, {}),
+            (21, kick_chamber, {}),
+            (29, stance, {}),
+        ]),
+    ]
+    return actions
+
+
+# ---------------------------------------------------------------- превью и экспорт
+
+def render_previews(rig, folder):
+    os.makedirs(folder, exist_ok=True)
+    scene = bpy.context.scene
+    scene.render.engine = 'BLENDER_WORKBENCH'
+    scene.render.resolution_x = 640
+    scene.render.resolution_y = 640
+    scene.display.shading.light = 'STUDIO'
+    scene.display.shading.color_type = 'MATERIAL'
+
+    camera_data = bpy.data.cameras.new("PreviewCam")
+    camera = bpy.data.objects.new("PreviewCam", camera_data)
+    scene.collection.objects.link(camera)
+    scene.camera = camera
+
+    shots = [(None, 0), ("Idle", 0), ("Jab", 5), ("FrontKick", 6), ("FrontKick", 9)]
+    views = {"side": Vector((3.4, -0.3, 1.0)), "front34": Vector((2.2, -2.6, 1.2))}
+    for action_name, frame in shots:
+        rig.animation_data.action = bpy.data.actions[action_name] if action_name else None
+        if action_name is None:
+            reset_pose(rig)
+            action_name = "Rest"
+        scene.frame_set(frame)
+        for view_name, position in views.items():
+            camera.location = position
+            direction = Vector((0, -0.2, 0.9)) - position
+            camera.rotation_euler = direction.to_track_quat('-Z', 'Y').to_euler()
+            scene.render.filepath = os.path.join(folder, f"{action_name}_{frame:02d}_{view_name}.png")
+            bpy.ops.render.render(write_still=True)
+
+    bpy.data.objects.remove(camera, do_unlink=True)
+
+
+def export_fbx(rig, mannequin, path):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    rig.animation_data.action = None
+    reset_pose(rig)
+    bpy.ops.object.select_all(action='DESELECT')
+    rig.select_set(True)
+    mannequin.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.export_scene.fbx(
+        filepath=path,
+        use_selection=True,
+        object_types={'ARMATURE', 'MESH'},
+        use_armature_deform_only=True,
+        add_leaf_bones=False,
+        armature_nodetype='NULL',
+        primary_bone_axis='Y',
+        secondary_bone_axis='X',
+        axis_forward='-Z',
+        axis_up='Y',
+        apply_scale_options='FBX_SCALE_ALL',
+        mesh_smooth_type='FACE',
+        bake_anim=True,
+        bake_anim_use_all_actions=True,
+        bake_anim_use_nla_strips=False,
+        bake_anim_force_startend_keying=True,
+        bake_anim_simplify_factor=0.0,
+    )
+    print("FBX exported:", path)
+
+
+def main():
+    clear_scene()
+    meta = build_metarig()
+    rig = generate_rig(meta)
+    broken = fix_def_hierarchy(rig)
+    mannequin = build_mannequin(rig)
+    actions = build_actions(rig)
+    print("ACTIONS:", [(a.name, tuple(a.frame_range)) for a in actions])
+    print("RESULT deform bones:", sum(1 for b in rig.data.bones if b.use_deform), "broken:", broken)
+
+    if PREVIEW_DIR:
+        render_previews(rig, PREVIEW_DIR)
+    if OUT_BLEND:
+        os.makedirs(os.path.dirname(OUT_BLEND), exist_ok=True)
+        rig.animation_data.action = bpy.data.actions["Idle"]
+        bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)
+        print("BLEND saved:", OUT_BLEND)
+    if OUT_FBX:
+        export_fbx(rig, mannequin, OUT_FBX)
+
+
+main()

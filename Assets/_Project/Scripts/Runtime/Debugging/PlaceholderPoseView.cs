@@ -20,12 +20,12 @@ namespace PutMastera.Debugging
         [SerializeField] private Fighter fighter;
         [Tooltip("Узел всей фигуры с опорой в ногах — его наклоняем (вместе с поясом, «носом», оружием).")]
         [SerializeField] private Transform torso;
-        [Tooltip("Капсула тела — её подсвечиваем.")]
-        [SerializeField] private Renderer bodyRenderer;
+        [Tooltip("Что подсвечивать при попадании: капсула тела и меш манекена.")]
+        [SerializeField] private Renderer[] flashRenderers;
 
         [Header("Защита")]
-        [Tooltip("Брусок «руки» перед грудью: виден в блоке и парировании.")]
-        [SerializeField] private Renderer guard;
+        [Tooltip("Бруски «руки» перед грудью (у капсулы и у манекена): видны в блоке и парировании.")]
+        [SerializeField] private Renderer[] guards;
         [SerializeField] private Material blockMaterial;
         [SerializeField] private Material parryMaterial;
 
@@ -45,7 +45,7 @@ namespace PutMastera.Debugging
         [SerializeField] private Color guardBreakFlash = new Color(1f, 0.25f, 0.2f);
 
         private Vector3 torsoStandPosition;
-        private Color bodyColor = Color.white;
+        private Color[] baseColors;
         private Color flashColor;
         private MaterialPropertyBlock propertyBlock;
         private float flashLeft;
@@ -54,8 +54,16 @@ namespace PutMastera.Debugging
         {
             if (torso != null)
                 torsoStandPosition = torso.localPosition;
-            if (bodyRenderer != null && bodyRenderer.sharedMaterial != null)
-                bodyColor = bodyRenderer.sharedMaterial.color;
+
+            flashRenderers ??= new Renderer[0];
+            guards ??= new Renderer[0];
+            baseColors = new Color[flashRenderers.Length];
+            for (var i = 0; i < flashRenderers.Length; i++)
+            {
+                var r = flashRenderers[i];
+                baseColors[i] = r != null && r.sharedMaterial != null ? r.sharedMaterial.color : Color.white;
+            }
+
             propertyBlock = new MaterialPropertyBlock();
         }
 
@@ -111,12 +119,13 @@ namespace PutMastera.Debugging
             var state = fighter.StateMachine.Current;
             var blend = 1f - Mathf.Exp(-blendSpeed * Time.deltaTime);
 
-            var scale = transform.localScale;
-            scale.y = Mathf.Lerp(scale.y, TargetHeight(state), blend);
-            transform.localScale = scale;
-
             if (torso != null)
             {
+                // Сжимаем только капсульную фигуру: манекен приседает анимацией.
+                var scale = torso.localScale;
+                scale.y = Mathf.Lerp(scale.y, TargetHeight(state), blend);
+                torso.localScale = scale;
+
                 // Локальная ось Z визуала смотрит на соперника: поворот вокруг X с минусом — отклон назад.
                 var (lean, lift) = TargetTorsoPose(state);
                 torso.localRotation = Quaternion.Slerp(torso.localRotation, Quaternion.Euler(-lean, 0f, 0f), blend);
@@ -161,37 +170,43 @@ namespace PutMastera.Debugging
 
         private void UpdateGuard(FighterState state)
         {
-            if (guard == null)
-                return;
-
             var parrying = state is ParryState;
             var visible = parrying || state is BlockState || state is BlockstunState;
-            if (guard.gameObject.activeSelf != visible)
-                guard.gameObject.SetActive(visible);
-            if (!visible)
-                return;
-
             // Золотые «руки» — только пока окно парирования открыто.
             var material = parrying && DefenseResolver.IsParry(state.Guard) ? parryMaterial : blockMaterial;
-            if (material != null && guard.sharedMaterial != material)
-                guard.sharedMaterial = material;
+
+            foreach (var guard in guards)
+            {
+                if (guard == null)
+                    continue;
+                if (guard.gameObject.activeSelf != visible)
+                    guard.gameObject.SetActive(visible);
+                if (visible && material != null && guard.sharedMaterial != material)
+                    guard.sharedMaterial = material;
+            }
         }
 
         private void UpdateFlash()
         {
-            if (bodyRenderer == null)
-                return;
-
-            if (flashLeft <= 0f)
-            {
-                bodyRenderer.SetPropertyBlock(null);
-                return;
-            }
-
-            flashLeft -= Time.deltaTime;
+            var flashing = flashLeft > 0f;
+            if (flashing)
+                flashLeft -= Time.deltaTime;
             var k = Mathf.Clamp01(flashLeft / flashSeconds);
-            propertyBlock.SetColor(BaseColorId, Color.Lerp(bodyColor, flashColor, k));
-            bodyRenderer.SetPropertyBlock(propertyBlock);
+
+            for (var i = 0; i < flashRenderers.Length; i++)
+            {
+                var r = flashRenderers[i];
+                if (r == null)
+                    continue;
+                if (!flashing)
+                {
+                    r.SetPropertyBlock(null);
+                    continue;
+                }
+
+                propertyBlock.SetColor(BaseColorId, Color.Lerp(baseColors[i], flashColor, k));
+                r.SetPropertyBlock(propertyBlock);
+            }
         }
     }
 }
