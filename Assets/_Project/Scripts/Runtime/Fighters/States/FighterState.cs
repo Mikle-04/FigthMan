@@ -18,6 +18,9 @@ namespace PutMastera.Fighters.States
         /// <summary>Разрешён ли автоповорот к сопернику. Во время удара или броска — нет.</summary>
         public virtual bool AllowsAutoFacing => true;
 
+        /// <summary>Неуязвимость (кадры уклонения). Будет учитываться попаданиями с этапа 4.</summary>
+        public virtual bool IsInvulnerable => false;
+
         /// <summary>Сколько кадров симуляции боец уже в этом состоянии (0 в первом Tick).</summary>
         public int FramesInState { get; internal set; }
 

@@ -2,7 +2,7 @@ using PutMastera.Controls;
 
 namespace PutMastera.Fighters.States
 {
-    public sealed class IdleState : FighterState
+    public sealed class IdleState : GroundedState
     {
         public IdleState(Fighter fighter) : base(fighter) { }
 
@@ -11,6 +11,9 @@ namespace PutMastera.Fighters.States
         public override void Tick()
         {
             Fighter.Motor.VelocityX = 0f;
+
+            if (TryStartGroundAction(allowDash: true))
+                return;
 
             var input = Fighter.CurrentInput;
             if (input.IsHeld(FighterButtons.Down))

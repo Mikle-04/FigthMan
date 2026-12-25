@@ -4,7 +4,7 @@ using UnityEngine;
 namespace PutMastera.Fighters
 {
     /// <summary>
-    /// Движение бойца вдоль линии боя (ось X, Z всегда 0).
+    /// Движение бойца в плоскости боя: X — вдоль арены, Y — высота (прыжки), Z всегда 0.
     /// Корневой Transform — позиция симуляции (60 Гц).
     /// Дочерний visualRoot каждый кадр отрисовки интерполируется между двумя последними кадрами симуляции
     /// и плавно поворачивается к сопернику, поэтому на любом мониторе нет рывков и мгновенных разворотов.
@@ -18,6 +18,7 @@ namespace PutMastera.Fighters
         private Vector3 simPosition;
         private Vector3 previousSimPosition;
         private float visualTurnSpeed = 900f;
+        private float gravity = 20f;
 
         /// <summary>+1 — смотрит вправо, -1 — влево.</summary>
         public int Facing { get; private set; } = 1;
@@ -25,16 +26,29 @@ namespace PutMastera.Fighters
         /// <summary>Скорость по X в м/с. Задаётся состояниями каждый кадр симуляции.</summary>
         public float VelocityX { get; set; }
 
+        /// <summary>Скорость по Y в м/с. Положительная — вверх. Гравитация применяется мотором.</summary>
+        public float VelocityY { get; set; }
+
         public Vector3 Position => simPosition;
+
+        public bool IsGrounded => simPosition.y <= 0f;
+
+        /// <summary>true в кадре симуляции, в котором боец коснулся земли.</summary>
+        public bool JustLanded { get; private set; }
+
+        /// <summary>Где боец нарисован сейчас (с интерполяцией). Для камеры и эффектов.</summary>
+        public Vector3 VisualPosition => visualRoot != null ? visualRoot.position : transform.position;
 
         public void Configure(FighterStats stats)
         {
             visualTurnSpeed = stats.visualTurnSpeed;
+            gravity = JumpPhysics.Gravity(stats.jumpHeight, stats.jumpAirFrames);
         }
 
         private void Awake()
         {
             simPosition = transform.position;
+            simPosition.y = Mathf.Max(0f, simPosition.y);
             simPosition.z = 0f;
             previousSimPosition = simPosition;
             transform.position = simPosition;
@@ -59,10 +73,40 @@ namespace PutMastera.Fighters
         public void SimulateStep(float deltaTime)
         {
             previousSimPosition = simPosition;
-            simPosition.x = Mathf.Clamp(simPosition.x + VelocityX * deltaTime, -arenaHalfWidth, arenaHalfWidth);
+            JustLanded = false;
+
+            simPosition.x = ClampToArena(simPosition.x + VelocityX * deltaTime);
+
+            if (!IsGrounded || VelocityY > 0f)
+            {
+                // Точная формула для постоянной гравитации: дуга совпадает с jumpHeight / jumpAirFrames.
+                simPosition.y += VelocityY * deltaTime - 0.5f * gravity * deltaTime * deltaTime;
+                VelocityY -= gravity * deltaTime;
+                if (simPosition.y <= 0f)
+                {
+                    simPosition.y = 0f;
+                    VelocityY = 0f;
+                    JustLanded = true;
+                }
+            }
+
             simPosition.z = 0f;
             transform.position = simPosition;
         }
+
+        /// <summary>
+        /// Сдвигает бойца по X (расталкивание тел, ограничение дистанции).
+        /// Возвращает реально выполненный сдвиг: у края арены он может быть меньше запрошенного.
+        /// </summary>
+        public float ApplyPush(float deltaX)
+        {
+            var before = simPosition.x;
+            simPosition.x = ClampToArena(before + deltaX);
+            transform.position = simPosition;
+            return simPosition.x - before;
+        }
+
+        private float ClampToArena(float x) => Mathf.Clamp(x, -arenaHalfWidth, arenaHalfWidth);
 
         private void Update()
         {

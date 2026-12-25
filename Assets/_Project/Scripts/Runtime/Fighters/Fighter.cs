@@ -23,6 +23,12 @@ namespace PutMastera.Fighters
         public FighterResources Resources { get; private set; }
         public FighterStateMachine StateMachine { get; private set; }
         public InputBuffer InputBuffer { get; } = new InputBuffer();
+        public DirectionTapDetector DirectionTaps { get; } = new DirectionTapDetector();
+
+        /// <summary>Неуязвим ли боец в текущем кадре (решает состояние).</summary>
+        public bool IsInvulnerable => StateMachine.Current.IsInvulnerable;
+
+        public float PushboxHalfWidth => stats.pushboxHalfWidth;
 
         /// <summary>Ввод текущего кадра симуляции.</summary>
         public FighterInputFrame CurrentInput { get; private set; }
@@ -54,6 +60,9 @@ namespace PutMastera.Fighters
             StateMachine.Register(new IdleState(this));
             StateMachine.Register(new WalkState(this));
             StateMachine.Register(new CrouchState(this));
+            StateMachine.Register(new JumpState(this));
+            StateMachine.Register(new DashState(this));
+            StateMachine.Register(new DodgeState(this));
             StateMachine.ChangeState(FighterStateId.Idle);
         }
 
@@ -69,6 +78,7 @@ namespace PutMastera.Fighters
             SimulationFrame = frame;
             CurrentInput = inputSource?.Sample() ?? FighterInputFrame.Neutral;
             InputBuffer.Record(CurrentInput.Pressed, frame);
+            DirectionTaps.Record(CurrentInput.MoveDirection, frame);
 
             if (StateMachine.Current.AllowsAutoFacing)
                 FaceOpponent();

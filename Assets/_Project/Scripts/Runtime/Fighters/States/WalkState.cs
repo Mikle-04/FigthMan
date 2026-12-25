@@ -3,7 +3,7 @@ using PutMastera.Controls;
 namespace PutMastera.Fighters.States
 {
     /// <summary>Шаг вперёд/назад. Вперёд — к сопернику, быстрее; назад — медленнее.</summary>
-    public sealed class WalkState : FighterState
+    public sealed class WalkState : GroundedState
     {
         public WalkState(Fighter fighter) : base(fighter) { }
 
@@ -14,6 +14,9 @@ namespace PutMastera.Fighters.States
 
         public override void Tick()
         {
+            if (TryStartGroundAction(allowDash: true))
+                return;
+
             var input = Fighter.CurrentInput;
             if (input.IsHeld(FighterButtons.Down))
             {

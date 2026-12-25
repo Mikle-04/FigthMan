@@ -6,8 +6,9 @@ namespace PutMastera.Fighters.States
         Idle,       // реализовано
         Walk,       // реализовано
         Crouch,     // реализовано
-        Jump,       // этап 3
-        Dodge,      // этап 3
+        Jump,       // реализовано
+        Dash,       // реализовано
+        Dodge,      // реализовано
         Attack,     // этап 4
         Hitstun,    // этап 4
         Block,      // этап 6

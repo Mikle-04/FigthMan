@@ -2,7 +2,7 @@ using PutMastera.Controls;
 
 namespace PutMastera.Fighters.States
 {
-    public sealed class CrouchState : FighterState
+    public sealed class CrouchState : GroundedState
     {
         public CrouchState(Fighter fighter) : base(fighter) { }
 
@@ -11,6 +11,9 @@ namespace PutMastera.Fighters.States
         public override void Tick()
         {
             Fighter.Motor.VelocityX = 0f;
+
+            if (TryStartGroundAction(allowDash: false))
+                return;
 
             var input = Fighter.CurrentInput;
             if (input.IsHeld(FighterButtons.Down))

@@ -1,4 +1,5 @@
 using System.Linq;
+using PutMastera.Cameras;
 using PutMastera.Controls;
 using PutMastera.Core;
 using PutMastera.Data;
@@ -67,7 +68,7 @@ namespace PutMastera.EditorTools
             });
 
             CreateEnvironment(floorMat, wallMat, pillarMat);
-            CreateLightAndCamera();
+            var fightCamera = CreateLightAndCamera();
 
             var hero = CreateFighter("Hero", -2f, heroStats, heroMat, accentMat, null, null);
             hero.gameObject.AddComponent<PlayerInputSource>();
@@ -82,6 +83,10 @@ namespace PutMastera.EditorTools
             SetReferenceArray(simulation, "fighters", hero, enemy);
             var overlay = systems.AddComponent<FighterDebugOverlay>();
             SetReference(overlay, "simulation", simulation);
+            SetReference(overlay, "fightCamera", fightCamera);
+
+            SetReferenceArray(fightCamera, "targets", hero, enemy);
+            SetFloat(fightCamera, "arenaHalfWidth", ArenaHalfWidth);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings(ScenePath);
@@ -94,13 +99,14 @@ namespace PutMastera.EditorTools
         {
             var env = new GameObject("Environment");
 
+            // Пол тянется до камеры и за неё (камера отъезжает до z = -11), стена выше кадра на максимальном отъезде.
             var floor = CreatePrimitive(PrimitiveType.Cube, "Floor", env.transform, floorMat, keepCollider: true);
-            floor.transform.localPosition = new Vector3(0f, -0.1f, 1f);
-            floor.transform.localScale = new Vector3(ArenaHalfWidth * 2f + 6f, 0.2f, 8f);
+            floor.transform.localPosition = new Vector3(0f, -0.1f, -4f);
+            floor.transform.localScale = new Vector3(ArenaHalfWidth * 2f + 14f, 0.2f, 18f);
 
             var wall = CreatePrimitive(PrimitiveType.Cube, "BackWall", env.transform, wallMat, keepCollider: false);
-            wall.transform.localPosition = new Vector3(0f, 2.5f, 4.5f);
-            wall.transform.localScale = new Vector3(ArenaHalfWidth * 2f + 6f, 5f, 0.4f);
+            wall.transform.localPosition = new Vector3(0f, 4f, 4.5f);
+            wall.transform.localScale = new Vector3(ArenaHalfWidth * 2f + 14f, 8f, 0.4f);
 
             // Столбы показывают границы арены (±ArenaHalfWidth) — дальше бойцы не пройдут.
             foreach (var side in new[] { -1f, 1f })
@@ -111,7 +117,7 @@ namespace PutMastera.EditorTools
             }
         }
 
-        private static void CreateLightAndCamera()
+        private static FightCamera CreateLightAndCamera()
         {
             var lightGo = new GameObject("Directional Light");
             var light = lightGo.AddComponent<Light>();
@@ -124,7 +130,7 @@ namespace PutMastera.EditorTools
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(0.36f, 0.38f, 0.42f);
 
-            // Временная статичная камера сбоку. Слежение и зум по дистанции — этап 3.
+            // Камера сбоку; позицию каждый кадр задаёт FightCamera.
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             var cam = camGo.AddComponent<Camera>();
             cam.fieldOfView = 40f;
@@ -133,7 +139,8 @@ namespace PutMastera.EditorTools
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.62f, 0.70f, 0.78f);
             camGo.AddComponent<AudioListener>();
-            camGo.transform.SetPositionAndRotation(new Vector3(0f, 1.8f, -9f), Quaternion.Euler(6f, 0f, 0f));
+            camGo.transform.SetPositionAndRotation(new Vector3(0f, 1.8f, -9f), Quaternion.Euler(5f, 0f, 0f));
+            return camGo.AddComponent<FightCamera>();
         }
 
         private static Fighter CreateFighter(string name, float x, FighterStats stats, Material bodyMat,
