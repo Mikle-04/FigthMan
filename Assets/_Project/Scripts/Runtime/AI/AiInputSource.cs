@@ -133,7 +133,11 @@ namespace PutMastera.AI
                     var held = button;
                     if (decision.Move.stance == MoveStance.Crouching)
                         held |= FighterButtons.Down;
-                    scriptedFrames.Enqueue(new FighterInputFrame(0f, held, button));
+                    // «Вперёд + J» и т.п.: направление зажимается в том же кадре, что и кнопка.
+                    var moveX = decision.Move.direction == MoveDirection.Forward ? forward
+                        : decision.Move.direction == MoveDirection.Back ? -forward
+                        : 0;
+                    scriptedFrames.Enqueue(new FighterInputFrame(moveX, held, button));
                     break;
 
                 case AiAction.DodgeBack:

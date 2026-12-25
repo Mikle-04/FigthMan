@@ -481,16 +481,54 @@ namespace PutMastera.EditorTools
                 m.damage = 7f; m.staminaCost = 7f;
                 m.hitstunFrames = 18; m.blockstunFrames = 11; m.hitstopFrames = 5; m.hitPushback = 0.4f;
             });
+            // Вперёд + J: кросс задней (правой) рукой — медленнее джеба, сильнее, дальше.
+            var cross = GetOrCreateMove("MV_Hero_Cross", "Кросс", m =>
+            {
+                m.button = FighterButtons.Punch;
+                m.stance = MoveStance.Standing;
+                m.direction = MoveDirection.Forward;
+                m.height = AttackHeight.High;
+                m.weight = AttackWeight.Medium;
+                m.startupFrames = 8; m.activeFrames = 3; m.recoveryFrames = 14;
+                m.hitboxOffset = new Vector2(0.85f, 1.45f); m.hitboxSize = new Vector2(0.45f, 0.25f);
+                m.forwardMovement = 0.12f;
+                m.damage = 8f; m.staminaCost = 7f;
+                m.hitstunFrames = 18; m.blockstunFrames = 12; m.hitstopFrames = 6; m.hitPushback = 0.4f;
+            });
+            // Вперёд + K: удар передней (левой) ногой — средний по высоте, чуть быстрее фронт-кика.
+            var leadKick = GetOrCreateMove("MV_Hero_LeadKick", "Удар левой ногой", m =>
+            {
+                m.button = FighterButtons.Kick;
+                m.stance = MoveStance.Standing;
+                m.direction = MoveDirection.Forward;
+                m.height = AttackHeight.Mid;
+                m.weight = AttackWeight.Medium;
+                m.startupFrames = 10; m.activeFrames = 4; m.recoveryFrames = 17;
+                m.hitboxOffset = new Vector2(1.05f, 1.1f); m.hitboxSize = new Vector2(0.55f, 0.35f);
+                m.forwardMovement = 0.1f;
+                m.damage = 9f; m.staminaCost = 8f;
+                m.hitstunFrames = 20; m.blockstunFrames = 12; m.hitstopFrames = 6; m.hitPushback = 0.5f;
+            });
 
+            var all = new[] { jab, cross, frontKick, leadKick, crouchPunch, lowKick };
             var path = $"{StylesFolder}/ST_Hero_Basics.asset";
             var existing = AssetDatabase.LoadAssetAtPath<MartialArtStyle>(path);
             if (existing != null)
+            {
+                // Стиль уже есть: дописываем новые приёмы, не трогая настроенные.
+                var missing = all.Where(m => existing.moves == null || !existing.moves.Contains(m)).ToArray();
+                if (missing.Length > 0)
+                {
+                    existing.moves = (existing.moves ?? new MoveData[0]).Concat(missing).ToArray();
+                    EditorUtility.SetDirty(existing);
+                }
                 return existing;
+            }
 
             var style = ScriptableObject.CreateInstance<MartialArtStyle>();
             style.displayName = "Основы";
-            style.description = "Базовые удары мастера: джеб, фронт-кик, удар из приседа, лоу-кик.";
-            style.moves = new[] { jab, frontKick, crouchPunch, lowKick };
+            style.description = "Базовые удары мастера: джеб, кросс, фронт-кик, удар левой ногой, удар из приседа, лоу-кик.";
+            style.moves = all;
             AssetDatabase.CreateAsset(style, path);
             return style;
         }

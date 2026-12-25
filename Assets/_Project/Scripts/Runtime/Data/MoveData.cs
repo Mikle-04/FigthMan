@@ -17,6 +17,8 @@ namespace PutMastera.Data
         public FighterButtons button = FighterButtons.Punch;
         [Tooltip("Стоя или из приседа (S + кнопка).")]
         public MoveStance stance = MoveStance.Standing;
+        [Tooltip("Направление вместе с кнопкой: вперёд + J — другая рука и т.п. (относительно соперника).")]
+        public MoveDirection direction = MoveDirection.Neutral;
         [Tooltip("Справочно: какой блок его остановит (этап 6). Попадание определяется геометрией хитбокса.")]
         public AttackHeight height = AttackHeight.Mid;
         public AttackWeight weight = AttackWeight.Light;

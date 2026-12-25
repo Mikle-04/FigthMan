@@ -20,6 +20,17 @@ namespace PutMastera.Combat
         Airborne,
     }
 
+    /// <summary>
+    /// Направление вместе с кнопкой удара (относительно соперника). Выбирает, какой рукой/ногой бить:
+    /// J — передняя рука, вперёд + J — задняя рука и т.д. Нет приёма для направления — берётся Neutral.
+    /// </summary>
+    public enum MoveDirection
+    {
+        Neutral,
+        Forward,
+        Back,
+    }
+
     /// <summary>Вес атаки. При одновременном попадании побеждает более тяжёлая.</summary>
     public enum AttackWeight
     {

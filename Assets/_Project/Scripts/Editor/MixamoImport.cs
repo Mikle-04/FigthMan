@@ -27,14 +27,17 @@ namespace PutMastera.EditorTools
 
         /// <summary>
         /// Подклипы: клипы Mixamo длинные (заход + действие + возврат), а нам иногда нужен только кусок.
-        /// (исходный клип, имя подклипа, начало и конец в долях длины, петля). Границы подобраны замером
+        /// (исходный клип, имя подклипа, начало и конец в долях длины, петля, зеркально). Границы подобраны замером
         /// на манекене: Body Block — кисти ближе всего к голове при 0,39; Left Block — отвод при 0,55.
+        /// Зеркальные — временная замена ударов другой рукой/ногой (все удары Mixamo — правой ногой, джеб — левой рукой).
         /// </summary>
-        public static readonly (string source, string name, float start, float end, bool loop)[] SubClips =
+        public static readonly (string source, string name, float start, float end, bool loop, bool mirror)[] SubClips =
         {
-            ("Body Block", "Guard", 0.36f, 0.42f, true),
-            ("Body Block", "Guard Hit", 0.30f, 0.55f, false),
-            ("Left Block", "Parry", 0.40f, 0.85f, false),
+            ("Body Block", "Guard", 0.36f, 0.42f, true, false),
+            ("Body Block", "Guard Hit", 0.30f, 0.55f, false, false),
+            ("Left Block", "Parry", 0.40f, 0.85f, false, false),
+            ("Lead Jab", "Cross (mirror)", 0f, 1f, false, true),
+            ("Mma Kick (1)", "Lead Kick (mirror)", 0f, 1f, false, true),
         };
 
         private static bool IsLooping(string clipName)
@@ -72,7 +75,7 @@ namespace PutMastera.EditorTools
             Configure(main, name, IsLooping(name));
             var clips = new System.Collections.Generic.List<ModelImporterClipAnimation> { main };
 
-            foreach (var (source, subName, start, end, loop) in SubClips)
+            foreach (var (source, subName, start, end, loop, mirror) in SubClips)
             {
                 if (source != name)
                     continue;
@@ -84,6 +87,7 @@ namespace PutMastera.EditorTools
                     lastFrame = main.firstFrame + length * end,
                 };
                 Configure(sub, subName, loop);
+                sub.mirror = mirror;
                 clips.Add(sub);
             }
 

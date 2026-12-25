@@ -23,6 +23,9 @@ namespace PutMastera.EditorTools
         private static readonly (string clip, float start, float end) FrontKick = ("Standing Melee Kick", 0.43f, 0.56f);
         private static readonly (string clip, float start, float end) LowKick = ("Mma Kick (3)", 0.37f, 0.46f);
         private static readonly (string clip, float start, float end) GenericKick = ("Mma Kick (1)", 0.28f, 0.40f);
+        // Зеркальные подклипы (MixamoImport.SubClips) — метки те же, что у исходников.
+        private static readonly (string clip, float start, float end) Cross = ("Cross (mirror)", 0.24f, 0.31f);
+        private static readonly (string clip, float start, float end) LeadKick = ("Lead Kick (mirror)", 0.28f, 0.40f);
         private static readonly (string clip, float start, float end) StaffSwing = ("Mma Kick", 0.42f, 0.48f);
         private static readonly (string clip, float start, float end) StaffSweep = ("Leg Sweep", 0.47f, 0.49f);
 
@@ -82,7 +85,9 @@ namespace PutMastera.EditorTools
             hero.moves = new[]
             {
                 M("MV_Hero_Jab", Jab),
+                M("MV_Hero_Cross", Cross),
                 M("MV_Hero_FrontKick", FrontKick),
+                M("MV_Hero_LeadKick", LeadKick),
                 M("MV_Hero_LowKick", LowKick),
             };
 

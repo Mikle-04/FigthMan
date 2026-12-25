@@ -91,6 +91,30 @@ namespace PutMastera.Tests
         }
 
         [Test]
+        public void MoveSelector_DirectionPicksOtherLimb_FallsBackToNeutral()
+        {
+            var jab = Jab();
+            var cross = Jab();
+            cross.direction = MoveDirection.Forward;
+            var low = LowKick();
+            var style = ScriptableObject.CreateInstance<MartialArtStyle>();
+            style.moves = new[] { jab, cross, low };
+
+            Assert.AreSame(cross, MoveSelector.Find(style, FighterButtons.Punch, MoveStance.Standing, MoveDirection.Forward));
+            Assert.AreSame(jab, MoveSelector.Find(style, FighterButtons.Punch, MoveStance.Standing, MoveDirection.Neutral));
+            Assert.AreSame(jab, MoveSelector.Find(style, FighterButtons.Punch, MoveStance.Standing, MoveDirection.Back), "назад + J — приёма нет, обычный джеб");
+            Assert.AreSame(low, MoveSelector.Find(style, FighterButtons.Kick, MoveStance.Crouching, MoveDirection.Forward));
+        }
+
+        [Test]
+        public void DirectionFromInput_IsRelativeToOpponent()
+        {
+            Assert.AreEqual(MoveDirection.Forward, MoveSelector.DirectionFromInput(1));
+            Assert.AreEqual(MoveDirection.Back, MoveSelector.DirectionFromInput(-1));
+            Assert.AreEqual(MoveDirection.Neutral, MoveSelector.DirectionFromInput(0));
+        }
+
+        [Test]
         public void MoveFrames_Phases()
         {
             var move = Jab();

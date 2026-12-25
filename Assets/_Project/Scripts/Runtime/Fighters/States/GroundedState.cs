@@ -65,13 +65,14 @@ namespace PutMastera.Fighters.States
         private bool TryStartAttack(int frame)
         {
             var stance = Fighter.CurrentInput.IsHeld(FighterButtons.Down) ? MoveStance.Crouching : MoveStance.Standing;
+            var direction = MoveSelector.DirectionFromInput(Fighter.RelativeMoveDirection);
 
             foreach (var button in AttackButtons)
             {
                 if (!Fighter.InputBuffer.TryConsume(button, frame))
                     continue;
 
-                var move = MoveSelector.Find(Fighter.Style, button, stance);
+                var move = MoveSelector.Find(Fighter.Style, button, stance, direction);
                 if (move == null || !Fighter.Resources.TrySpendStamina(move.staminaCost))
                     return false;
 

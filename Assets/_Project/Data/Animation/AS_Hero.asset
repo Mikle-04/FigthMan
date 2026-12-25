@@ -34,10 +34,18 @@ MonoBehaviour:
     clip: {fileID: -203655887218126122, guid: 7485188458e76064fa13efcd81f5a851, type: 3}
     impactStart: 0.24
     impactEnd: 0.31
+  - move: {fileID: 11400000, guid: 6ed31829b2ed5d54991113d56a249040, type: 2}
+    clip: {fileID: 4061839508520268033, guid: 7485188458e76064fa13efcd81f5a851, type: 3}
+    impactStart: 0.24
+    impactEnd: 0.31
   - move: {fileID: 11400000, guid: 3886de521e354824bae93dfb62638782, type: 2}
     clip: {fileID: -203655887218126122, guid: 4e5a18dfa47bd6148b516a579815856d, type: 3}
     impactStart: 0.43
     impactEnd: 0.56
+  - move: {fileID: 11400000, guid: 15c6bb1ccf3d4b743856144bac99a66f, type: 2}
+    clip: {fileID: 4061839508520268033, guid: 1d5b914cef2d2c647a56c5955e2df954, type: 3}
+    impactStart: 0.28
+    impactEnd: 0.4
   - move: {fileID: 11400000, guid: af9759ce3fac3bb46ac038449c94716b, type: 2}
     clip: {fileID: -203655887218126122, guid: 198e1a86aecfcc24f9d08d3790c023e5, type: 3}
     impactStart: 0.37
