@@ -78,6 +78,14 @@ namespace PutMastera.EditorTools
                 set.defeated = C("Knocked Out");
                 set.genericPunch = M(null, Jab);
                 set.genericKick = M(null, GenericKick);
+
+                // Этап 8, временно: настоящие парные клипы бросков — в Blender (8Б), подъём — «Getting Up» с Mixamo.
+                set.grab = C("Guard");
+                set.throwForward = C("Guard");
+                set.throwBack = C("Guard");
+                set.thrown = C("Head Hit");
+                set.knockdown = C("Knocked Out");
+                set.getUp = OptionalClip(clips, "Getting Up") ?? OptionalClip(clips, "Stand Up");
             }
 
             var hero = LoadOrCreateSet("AS_Hero");
@@ -89,6 +97,7 @@ namespace PutMastera.EditorTools
                 M("MV_Hero_FrontKick", FrontKick),
                 M("MV_Hero_LeadKick", LeadKick),
                 M("MV_Hero_LowKick", LowKick),
+                M("MV_Hero_Sweep", StaffSweep),
             };
 
             var staff = LoadOrCreateSet("AS_Staff");
@@ -108,6 +117,10 @@ namespace PutMastera.EditorTools
                 Debug.LogWarning($"Анимации Mixamo: не найдены клипы {string.Join(", ", notFound)} — для них останутся запасные.");
             Debug.Log($"Анимации Mixamo подключены: AS_Hero, AS_Staff ({clips.Count} клипов в папке).");
         }
+
+        /// <summary>Клип, который может быть ещё не скачан — без предупреждения.</summary>
+        private static AnimationClip OptionalClip(Dictionary<string, AnimationClip> clips, string name) =>
+            clips.TryGetValue(name, out var clip) ? clip : null;
 
         private static Dictionary<string, AnimationClip> LoadClips()
         {

@@ -8,12 +8,15 @@ namespace PutMastera.AI
     /// <summary>
     /// Принятие решений ИИ. Обычный C#-класс: на вход — что ИИ видит (себя сейчас, соперника с задержкой),
     /// на выход — действие. Порядок приоритетов:
-    /// защита → наказание → ошибка → блок заранее → атака (со сменой уровня против блока) → дистанция.
+    /// защита → наказание → ошибка → бросок → блок заранее → атака (со сменой уровня против блока) → дистанция.
     /// </summary>
     public sealed class AiBrain
     {
         /// <summary>Запас к дальности чужой атаки, при котором ИИ считает её угрозой, м.</summary>
         private const float ThreatMargin = 0.25f;
+
+        /// <summary>На сколько дальше захвата ИИ ещё готов подойти к блокирующему, чтобы бросить, м.</summary>
+        private const float ThrowApproachMargin = 0.9f;
 
         private readonly AiProfile profile;
         private readonly Random random;
@@ -35,8 +38,9 @@ namespace PutMastera.AI
 
         /// <param name="parryWindowStart">С какого кадра своё парирование ловит удар (FighterStats).</param>
         /// <param name="parryWindowEnd">До какого кадра (не включая).</param>
+        /// <param name="throwRange">Досягаемость своего захвата, м (0 — бросков нет).</param>
         public AiDecision Decide(in FighterSnapshot self, in FighterSnapshot opponent, MoveData[] moves, float dodgeStaminaCost,
-            int parryWindowStart = 2, int parryWindowEnd = 9)
+            int parryWindowStart = 2, int parryWindowEnd = 9, float throwRange = 0f)
         {
             this.parryWindowStart = parryWindowStart;
             this.parryWindowEnd = parryWindowEnd;
@@ -63,15 +67,31 @@ namespace PutMastera.AI
             if (mistake)
                 return Mistake(moves);
 
-            // 4. Блок заранее: соперник рядом и свободен — может ударить в любой момент.
+            // 4. Бросок: соперник рядом и его можно схватить. Против блока — в первую очередь (бросок бьёт блок).
+            if (throwRange > 0f && opponent.IsThrowable)
+            {
+                if (distance <= throwRange)
+                {
+                    var chance = opponent.IsBlocking ? profile.throwChance : profile.randomThrowChance;
+                    if (Roll() < chance)
+                        return new AiDecision(AiAction.Throw, opponent.IsBlocking ? "бросает сквозь блок" : "бросает");
+                }
+                else if (opponent.IsBlocking && distance <= throwRange + ThrowApproachMargin && Roll() < profile.throwChance)
+                {
+                    // Соперник отсиживается в блоке чуть дальше захвата — подойти и бросить.
+                    return new AiDecision(AiAction.WalkForward, "сближается для броска");
+                }
+            }
+
+            // 5. Блок заранее: соперник рядом и свободен — может ударить в любой момент.
             if (opponent.CanAct && !opponent.IsBlocking && distance <= profile.threatRangeGuess && Roll() < profile.guardChance)
                 return new AiDecision(AiAction.Block, "держит блок");
 
-            // 5. Атака тем, что достаёт; против блока — в другой уровень.
+            // 6. Атака тем, что достаёт; против блока — в другой уровень.
             if (candidates.Count > 0 && Roll() < profile.aggression)
                 return ChooseAttack(opponent);
 
-            // 6. Дистанция.
+            // 7. Дистанция.
             if (distance > profile.preferredRange + profile.rangeTolerance)
             {
                 return distance > profile.dashFromDistance && Roll() < profile.dashChance

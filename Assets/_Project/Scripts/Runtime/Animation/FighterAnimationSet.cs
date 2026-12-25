@@ -49,6 +49,18 @@ namespace PutMastera.Animation
         public AnimationClip guardBroken;
         public AnimationClip defeated;
 
+        [Header("Захваты и падения (этап 8; клипы растягиваются на кадры броска — оба бойца синхронны)")]
+        public AnimationClip grab;
+        [Tooltip("Бросающий: бросок вперёд.")]
+        public AnimationClip throwForward;
+        [Tooltip("Бросающий: бросок за спину.")]
+        public AnimationClip throwBack;
+        [Tooltip("Брошенный: от захвата до отпускания.")]
+        public AnimationClip thrown;
+        [Tooltip("Падение и лежание (держится последний кадр).")]
+        public AnimationClip knockdown;
+        public AnimationClip getUp;
+
         [Header("Удары")]
         public MoveAnimation[] moves;
         [Tooltip("Если у приёма нет своего клипа: удары рукой.")]

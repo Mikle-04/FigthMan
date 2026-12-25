@@ -163,6 +163,23 @@ namespace PutMastera.Animation
                 case DefeatedState _:
                     return Hold(Pick(set.defeated, set.hitHigh, set.idle), seconds);
 
+                case GrabState grab when grab.Throw != null:
+                    return Stretch(Pick(set.grab, set.block, set.idle), frame, grab.Throw.grabStartupFrames + grab.Throw.whiffRecoveryFrames);
+
+                case ThrowingState throwing when throwing.Throw != null:
+                    return Stretch(throwing.Throw.throwsBehind ? Pick(set.throwBack, set.throwForward, set.grab, set.idle)
+                        : Pick(set.throwForward, set.grab, set.idle), frame, throwing.Throw.TotalAttackerFrames);
+
+                case ThrownState thrown when thrown.Thrower != null && thrown.Thrower.StateMachine.Current is ThrowingState by && by.Throw != null:
+                    // Синхронно с бросающим: клип брошенного растянут до кадра отпускания.
+                    return Stretch(Pick(set.thrown, set.hitHigh, set.idle), frame, by.Throw.releaseFrame);
+
+                case KnockdownState _:
+                    return Hold(Pick(set.knockdown, set.defeated, set.idle), seconds);
+
+                case GetUpState _:
+                    return Stretch(Pick(set.getUp, set.idle), frame, stats.getUpFrames);
+
                 default:
                     return Loop(set.idle, fightSeconds);
             }

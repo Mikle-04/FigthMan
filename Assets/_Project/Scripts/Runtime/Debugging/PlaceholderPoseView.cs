@@ -161,8 +161,17 @@ namespace PutMastera.Debugging
                 case GuardBrokenState _:
                     return (staggerLeanDegrees, 0f);
                 case DefeatedState _:
+                case KnockdownState _:
                     // Лёг на спину: фигура повёрнута вокруг ног почти горизонтально и приподнята на радиус капсулы.
                     return (88f, 0.3f);
+                case ThrownState _:
+                    return (60f, 0.15f);
+                case GetUpState getUp:
+                    var t = Mathf.Clamp01(getUp.FramesInState / (float)fighter.Stats.getUpFrames);
+                    return (88f * (1f - t), 0.3f * (1f - t));
+                case GrabState _:
+                case ThrowingState _:
+                    return (-8f, 0f);
                 default:
                     return (0f, 0f);
             }

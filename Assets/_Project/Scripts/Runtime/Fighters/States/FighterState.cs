@@ -32,6 +32,12 @@ namespace PutMastera.Fighters.States
         /// <summary>Чем боец защищается в этом кадре (блок, парирование).</summary>
         public virtual GuardType Guard => GuardType.None;
 
+        /// <summary>
+        /// Можно ли схватить бойца. Нельзя в оглушении, блок-стане, лёжа, при подъёме и во время чужого броска —
+        /// иначе броски и удары складывались бы в бесконечные цепочки.
+        /// </summary>
+        public virtual bool IsThrowable => true;
+
         protected FighterStateMachine Machine => Fighter.StateMachine;
 
         public virtual void Enter() { }

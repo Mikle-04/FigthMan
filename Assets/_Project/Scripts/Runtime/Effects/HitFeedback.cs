@@ -35,15 +35,29 @@ namespace PutMastera.Effects
 
         private void OnEnable()
         {
-            if (simulation != null)
-                simulation.HitLanded += OnHit;
+            if (simulation == null)
+                return;
+            simulation.HitLanded += OnHit;
+            simulation.ThrowLanded += OnThrow;
         }
 
         private void OnDisable()
         {
             if (simulation != null)
+            {
                 simulation.HitLanded -= OnHit;
+                simulation.ThrowLanded -= OnThrow;
+            }
             RestoreTime();
+        }
+
+        private void OnThrow(ThrowInfo info)
+        {
+            if (fightCamera == null)
+                return;
+            var shake = info.Defeated ? finishingShake : heavyShake;
+            fightCamera.Shake(shake.x, shake.y);
+            fightCamera.Focus(info.Counter ? 1f : 0.6f, 0.6f);
         }
 
         private void OnHit(HitInfo hit)

@@ -38,6 +38,25 @@ namespace PutMastera.Core
         }
     }
 
+    /// <summary>Бросок приземлился: кто, кого, каким броском.</summary>
+    public readonly struct ThrowInfo
+    {
+        public readonly Fighter Attacker;
+        public readonly Fighter Defender;
+        public readonly ThrowData Throw;
+        public readonly bool Counter;
+        public readonly bool Defeated;
+
+        public ThrowInfo(Fighter attacker, Fighter defender, ThrowData data, bool counter, bool defeated)
+        {
+            Attacker = attacker;
+            Defender = defender;
+            Throw = data;
+            Counter = counter;
+            Defeated = defeated;
+        }
+    }
+
     /// <summary>
     /// Единственный источник времени боя: 60 кадров симуляции в секунду.
     /// Порядок кадра: тик бойцов → расталкивание тел → попадания.
@@ -57,6 +76,7 @@ namespace PutMastera.Core
         [Header("Hitstop по исходу, кадры")]
         [SerializeField] private int guardBreakHitstop = 10;
         [SerializeField] private int parryHitstop = 12;
+        [SerializeField] private int throwHitstop = 8;
 
         private int hitstopFramesLeft;
 
@@ -81,9 +101,49 @@ namespace PutMastera.Core
 
         public event Action<HitInfo> HitLanded;
 
+        public event Action<ThrowInfo> ThrowLanded;
+
+        /// <summary>Защитник вырвался из захвата: (бросавший, вырвавшийся).</summary>
+        public event Action<Fighter, Fighter> ThrowTeched;
+
+        private int lastTechFrame = -1;
+
         private void Awake()
         {
             Time.fixedDeltaTime = 1f / FramesPerSecond;
+        }
+
+        private bool subscribed;
+
+        private void OnEnable()
+        {
+            if (subscribed)
+                return;
+            subscribed = true;
+            foreach (var fighter in fighters)
+            {
+                if (fighter == null)
+                    continue;
+                var defender = fighter;
+                defender.ThrowLanded += (thrower, data, defeated) => OnThrowLanded(thrower, defender, data, defeated);
+                defender.ThrowTeched += () => OnThrowTeched(defender);
+            }
+        }
+
+        private void OnThrowLanded(Fighter thrower, Fighter defender, ThrowData data, bool defeated)
+        {
+            var counter = thrower.StateMachine.Current is ThrowingState throwing && throwing.IsCounter;
+            hitstopFramesLeft = Mathf.Max(hitstopFramesLeft, throwHitstop);
+            ThrowLanded?.Invoke(new ThrowInfo(thrower, defender, data, counter, defeated));
+        }
+
+        private void OnThrowTeched(Fighter fighter)
+        {
+            // Событие приходит от обоих бойцов — сообщаем один раз за кадр.
+            if (lastTechFrame == Frame)
+                return;
+            lastTechFrame = Frame;
+            ThrowTeched?.Invoke(fighter.Opponent, fighter);
         }
 
         private void FixedUpdate()
@@ -205,6 +265,10 @@ namespace PutMastera.Core
 
         private void ResolveBodies(Fighter a, Fighter b)
         {
+            // Во время броска позиции ведёт бросок — расталкивание тел его бы ломало.
+            if (a.IsInThrowSequence || b.IsInThrowSequence)
+                return;
+
             var posA = a.Motor.Position;
             var posB = b.Motor.Position;
 

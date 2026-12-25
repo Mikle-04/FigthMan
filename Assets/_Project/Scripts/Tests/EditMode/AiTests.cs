@@ -202,6 +202,27 @@ namespace PutMastera.Tests
         }
 
         [Test]
+        public void BlockingOpponent_InGrabRange_IsThrown_JustOutside_IsApproached()
+        {
+            var p = Profile(aggression: 0f, defense: 0f, punish: 0f);
+            p.throwChance = 1f;
+            var near = new FighterSnapshot(0, 0.8f, -1, true, FighterStateId.Block, null, -1, 100f, false, Half, GuardType.StandingBlock);
+            var far = new FighterSnapshot(0, 1.4f, -1, true, FighterStateId.Block, null, -1, 100f, false, Half, GuardType.StandingBlock);
+
+            Assert.AreEqual(AiAction.Throw, new AiBrain(p, 1).Decide(Snap(0f), near, new[] { Thrust() }, DodgeCost, throwRange: 0.95f).Action);
+            Assert.AreEqual(AiAction.WalkForward, new AiBrain(p, 1).Decide(Snap(0f), far, new[] { Thrust() }, DodgeCost, throwRange: 0.95f).Action);
+        }
+
+        [Test]
+        public void KnockedDownOpponent_IsNotThrown()
+        {
+            var p = Profile(aggression: 0f, defense: 0f, punish: 0f);
+            p.throwChance = 1f; p.randomThrowChance = 1f;
+            var down = Snap(0.8f, FighterStateId.Knockdown);
+            Assert.AreNotEqual(AiAction.Throw, new AiBrain(p, 1).Decide(Snap(0f), down, new[] { Thrust() }, DodgeCost, throwRange: 0.95f).Action);
+        }
+
+        [Test]
         public void NotEnoughStamina_DoesNotAttack()
         {
             var p = Profile(aggression: 1f);

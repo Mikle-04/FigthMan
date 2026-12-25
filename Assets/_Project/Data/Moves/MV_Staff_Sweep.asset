@@ -15,6 +15,7 @@ MonoBehaviour:
   displayName: "\u041F\u043E\u0434\u0441\u0435\u0447\u043A\u0430 \u043F\u043E\u0441\u043E\u0445\u043E\u043C"
   button: 8
   stance: 1
+  direction: 0
   height: 2
   weight: 1
   startupFrames: 14
@@ -29,5 +30,8 @@ MonoBehaviour:
   blockstunFrames: 12
   hitstopFrames: 6
   hitPushback: 0.5
+  knocksDown: 1
   cancelWindowStart: -1
   cancelWindowEnd: -1
+  cancelInto: []
+  cancelOnWhiff: 0

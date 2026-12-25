@@ -29,5 +29,8 @@ MonoBehaviour:
   threatRangeGuess: 2.3
   mixupChance: 0.7
   comboChance: 0.7
+  throwChance: 0.4
+  randomThrowChance: 0.15
+  techChance: 0.35
   staminaReserve: 12
   seed: 0

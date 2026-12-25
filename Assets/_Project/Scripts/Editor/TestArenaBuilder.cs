@@ -35,6 +35,7 @@ namespace PutMastera.EditorTools
         private const string StylesFolder = Root + "/Data/Styles";
         private const string AiFolder = Root + "/Data/AI";
         private const string AnimationSetsFolder = Root + "/Data/Animation";
+        private const string ThrowsFolder = Root + "/Data/Throws";
         private const string ControlsPath = Root + "/Input/FighterControls.inputactions";
 
         private const float ArenaHalfWidth = 9f;
@@ -63,6 +64,7 @@ namespace PutMastera.EditorTools
             EnsureFolder(StylesFolder);
             EnsureFolder(AiFolder);
             EnsureFolder(AnimationSetsFolder);
+            EnsureFolder(ThrowsFolder);
 
             var floorMat = GetOrCreateMaterial("M_ArenaFloor", new Color(0.52f, 0.44f, 0.34f));
             var wallMat = GetOrCreateMaterial("M_ArenaWall", new Color(0.30f, 0.27f, 0.25f));
@@ -517,27 +519,102 @@ namespace PutMastera.EditorTools
             SetRoutes(crouchPunch, 7, 13, crouchPunch, lowKick, jab, cross);
             // Кики и лоу-кик завершают серию.
 
-            var all = new[] { jab, cross, frontKick, leadKick, crouchPunch, lowKick };
+            // S + назад + K: подсечка — низкая, сбивает с ног (этап 8).
+            var sweep = GetOrCreateMove("MV_Hero_Sweep", "Подсечка", m =>
+            {
+                m.button = FighterButtons.Kick;
+                m.stance = MoveStance.Crouching;
+                m.direction = MoveDirection.Back;
+                m.height = AttackHeight.Low;
+                m.weight = AttackWeight.Medium;
+                m.knocksDown = true;
+                m.startupFrames = 12; m.activeFrames = 4; m.recoveryFrames = 24;
+                m.hitboxOffset = new Vector2(1.0f, 0.15f); m.hitboxSize = new Vector2(0.8f, 0.25f);
+                m.forwardMovement = 0.05f;
+                m.damage = 8f; m.staminaCost = 9f;
+                m.hitstunFrames = 18; m.blockstunFrames = 12; m.hitstopFrames = 6; m.hitPushback = 0.5f;
+            });
+
+            // Броски (этап 8): J + K вперёд/нейтраль, назад + J + K за спину, J + K после парирования — перенаправление.
+            var hipThrow = GetOrCreateThrow("TH_Hero_HipThrow", "Бросок через бедро", t =>
+            {
+                t.throwFrames = 36; t.releaseFrame = 28; t.damage = 14f; t.knockdownFrames = 46;
+                t.defenderForward = AnimationCurve.EaseInOut(0f, 0.7f, 1f, 1.4f);
+                t.defenderHeight = Curve((0f, 0f), (0.4f, 1.0f), (0.75f, 0.5f), (1f, 0.05f));
+            });
+            var backThrow = GetOrCreateThrow("TH_Hero_BackThrow", "Бросок за спину", t =>
+            {
+                t.throwsBehind = true;
+                t.throwFrames = 40; t.releaseFrame = 32; t.damage = 15f; t.knockdownFrames = 48;
+                t.defenderForward = Curve((0f, 0.7f), (0.5f, 0.1f), (1f, -1.2f));
+                t.defenderHeight = Curve((0f, 0f), (0.5f, 1.1f), (0.85f, 0.4f), (1f, 0.05f));
+            });
+            var redirect = GetOrCreateThrow("TH_Hero_Redirect", "Перенаправление", t =>
+            {
+                t.throwsBehind = true;
+                t.grabStartupFrames = 2; t.techWindowFrames = 0; t.staminaCost = 6f;
+                t.throwFrames = 30; t.releaseFrame = 22; t.damage = 16f; t.knockdownFrames = 54;
+                t.defenderForward = Curve((0f, 0.8f), (0.6f, 0.0f), (1f, -1.3f));
+                t.defenderHeight = Curve((0f, 0f), (0.45f, 0.8f), (1f, 0.05f));
+            });
+
+            var all = new[] { jab, cross, frontKick, leadKick, crouchPunch, lowKick, sweep };
             var path = $"{StylesFolder}/ST_Hero_Basics.asset";
-            var existing = AssetDatabase.LoadAssetAtPath<MartialArtStyle>(path);
-            if (existing != null)
+            var style = AssetDatabase.LoadAssetAtPath<MartialArtStyle>(path);
+            if (style != null)
             {
                 // Стиль уже есть: дописываем новые приёмы, не трогая настроенные.
-                var missing = all.Where(m => existing.moves == null || !existing.moves.Contains(m)).ToArray();
+                var missing = all.Where(m => style.moves == null || !style.moves.Contains(m)).ToArray();
                 if (missing.Length > 0)
                 {
-                    existing.moves = (existing.moves ?? new MoveData[0]).Concat(missing).ToArray();
-                    EditorUtility.SetDirty(existing);
+                    style.moves = (style.moves ?? new MoveData[0]).Concat(missing).ToArray();
+                    EditorUtility.SetDirty(style);
                 }
-                return existing;
+            }
+            else
+            {
+                style = ScriptableObject.CreateInstance<MartialArtStyle>();
+                style.displayName = "Основы";
+                style.description = "Базовые удары мастера: джеб, кросс, кики, удар из приседа, лоу-кик, подсечка, броски.";
+                style.moves = all;
+                AssetDatabase.CreateAsset(style, path);
             }
 
-            var style = ScriptableObject.CreateInstance<MartialArtStyle>();
-            style.displayName = "Основы";
-            style.description = "Базовые удары мастера: джеб, кросс, фронт-кик, удар левой ногой, удар из приседа, лоу-кик.";
-            style.moves = all;
-            AssetDatabase.CreateAsset(style, path);
+            AssignThrows(style, hipThrow, backThrow, redirect);
             return style;
+        }
+
+        /// <summary>Броски стиля: пустые слоты заполняем, заданные не трогаем.</summary>
+        private static void AssignThrows(MartialArtStyle style, ThrowData forward, ThrowData back, ThrowData counter)
+        {
+            var changed = false;
+            if (style.forwardThrow == null && forward != null) { style.forwardThrow = forward; changed = true; }
+            if (style.backThrow == null && back != null) { style.backThrow = back; changed = true; }
+            if (style.counterThrow == null && counter != null) { style.counterThrow = counter; changed = true; }
+            if (changed)
+                EditorUtility.SetDirty(style);
+        }
+
+        private static ThrowData GetOrCreateThrow(string assetName, string displayName, System.Action<ThrowData> setup)
+        {
+            var path = $"{ThrowsFolder}/{assetName}.asset";
+            var existing = AssetDatabase.LoadAssetAtPath<ThrowData>(path);
+            if (existing != null)
+                return existing;
+
+            var data = ScriptableObject.CreateInstance<ThrowData>();
+            data.displayName = displayName;
+            setup(data);
+            AssetDatabase.CreateAsset(data, path);
+            return data;
+        }
+
+        private static AnimationCurve Curve(params (float time, float value)[] keys)
+        {
+            var curve = new AnimationCurve(keys.Select(k => new Keyframe(k.time, k.value)).ToArray());
+            for (var i = 0; i < curve.length; i++)
+                curve.SmoothTangents(i, 0f);
+            return curve;
         }
 
         /// <summary>
@@ -572,6 +649,7 @@ namespace PutMastera.EditorTools
             });
             var sweep = GetOrCreateMove("MV_Staff_Sweep", "Подсечка посохом", m =>
             {
+                m.knocksDown = true;
                 m.button = FighterButtons.Kick;
                 m.stance = MoveStance.Crouching;
                 m.height = AttackHeight.Low;
@@ -585,16 +663,27 @@ namespace PutMastera.EditorTools
             // Серия посоха: выпад (попал на 12, оглушение 18) → размах или подсечка из окна 13–20.
             SetRoutes(thrust, 13, 20, swing, sweep);
 
-            var path = $"{StylesFolder}/ST_Staff_Basics.asset";
-            var existing = AssetDatabase.LoadAssetAtPath<MartialArtStyle>(path);
-            if (existing != null)
-                return existing;
+            // Толчок посохом: короткий бросок вперёд — ответ бойца с посохом тому, кто сидит в блоке вплотную.
+            var shove = GetOrCreateThrow("TH_Staff_Shove", "Толчок посохом", t =>
+            {
+                t.range = 1.0f;
+                t.throwFrames = 30; t.releaseFrame = 22; t.damage = 10f; t.knockdownFrames = 40;
+                t.defenderForward = AnimationCurve.EaseInOut(0f, 0.75f, 1f, 1.6f);
+                t.defenderHeight = Curve((0f, 0f), (0.5f, 0.4f), (1f, 0f));
+            });
 
-            var style = ScriptableObject.CreateInstance<MartialArtStyle>();
-            style.displayName = "Посох";
-            style.description = "Длинная дистанция, тяжёлые медленные удары. Слаб вплотную.";
-            style.moves = new[] { thrust, swing, sweep };
-            AssetDatabase.CreateAsset(style, path);
+            var path = $"{StylesFolder}/ST_Staff_Basics.asset";
+            var style = AssetDatabase.LoadAssetAtPath<MartialArtStyle>(path);
+            if (style == null)
+            {
+                style = ScriptableObject.CreateInstance<MartialArtStyle>();
+                style.displayName = "Посох";
+                style.description = "Длинная дистанция, тяжёлые медленные удары. Слаб вплотную.";
+                style.moves = new[] { thrust, swing, sweep };
+                AssetDatabase.CreateAsset(style, path);
+            }
+
+            AssignThrows(style, shove, null, null);
             return style;
         }
 

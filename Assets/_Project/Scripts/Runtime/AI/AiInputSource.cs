@@ -29,6 +29,7 @@ namespace PutMastera.AI
         private bool warnedNoProfile;
         private bool perceivedThreatLastFrame;
         private (Data.MoveData move, int chain) decidedChainLink;
+        private bool techDecided;
 
         public AiDecision LastDecision { get; private set; }
 
@@ -89,6 +90,9 @@ namespace PutMastera.AI
             if (TryContinueCombo(out var comboFrame))
                 return comboFrame;
 
+            if (TryTechThrow(out var techFrame))
+                return techFrame;
+
             var perceived = opponentHistory.GetDelayed(profile.reactionFrames);
 
             // Рефлекс: как только (с задержкой реакции) замечена новая атака — решаем сразу, не дожидаясь такта.
@@ -100,8 +104,9 @@ namespace PutMastera.AI
             if (--framesToNextDecision <= 0)
             {
                 var me = FighterSnapshot.Capture(self, frame);
+                var throwRange = self.Style != null && self.Style.forwardThrow != null ? self.Style.forwardThrow.range : 0f;
                 LastDecision = brain.Decide(me, perceived, self.Style != null ? self.Style.moves : null, self.Stats.dodgeStaminaCost,
-                    self.Stats.parryWindowStart, self.Stats.parryWindowEnd);
+                    self.Stats.parryWindowStart, self.Stats.parryWindowEnd, throwRange);
                 framesToNextDecision = profile.decisionIntervalFrames + brain.RollInt(profile.decisionJitterFrames);
                 Begin(LastDecision);
 
@@ -145,6 +150,11 @@ namespace PutMastera.AI
                         : decision.Move.direction == MoveDirection.Back ? -forward
                         : 0;
                     scriptedFrames.Enqueue(new FighterInputFrame(moveX, held, button));
+                    break;
+
+                case AiAction.Throw:
+                    scriptedFrames.Enqueue(new FighterInputFrame(0f, FighterButtons.Punch | FighterButtons.Kick,
+                        FighterButtons.Punch | FighterButtons.Kick));
                     break;
 
                 case AiAction.DodgeBack:
@@ -196,6 +206,31 @@ namespace PutMastera.AI
                 : 0;
             frame = new FighterInputFrame(moveX, held, next.button);
             LastDecision = new AiDecision(AiAction.Attack, "продолжает серию", next);
+            return true;
+        }
+
+        /// <summary>
+        /// Схватили — с шансом techChance вырваться (J + K). Решение одно на каждый захват:
+        /// это ощущение собственного тела, а не наблюдение за соперником.
+        /// </summary>
+        private bool TryTechThrow(out FighterInputFrame frame)
+        {
+            frame = default;
+            if (!(self.StateMachine.Current is ThrownState))
+            {
+                techDecided = false;
+                return false;
+            }
+
+            if (techDecided)
+                return false;
+            techDecided = true;
+
+            if (brain.Roll() >= profile.techChance)
+                return false;
+
+            frame = new FighterInputFrame(0f, FighterButtons.Punch | FighterButtons.Kick, FighterButtons.Punch | FighterButtons.Kick);
+            LastDecision = new AiDecision(AiAction.Throw, "вырывается из захвата");
             return true;
         }
 

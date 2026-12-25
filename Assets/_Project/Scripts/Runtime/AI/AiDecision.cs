@@ -16,6 +16,8 @@ namespace PutMastera.AI
         BlockLow,
         Parry,
         ParryLow,
+        /// <summary>Захват и бросок (J + K).</summary>
+        Throw,
     }
 
     /// <summary>Решение ИИ: что сделать и почему (причина — для отладочной панели).</summary>

@@ -62,8 +62,13 @@ namespace PutMastera.Fighters.States
             Fighter.Motor.VelocityX = 0f;
         }
 
+        /// <summary>Вторая кнопка захвата успевает прийти за столько кадров после первой — удар превращается в захват.</summary>
+        private const int GrabConversionFrames = 2;
+
         public override void Tick()
         {
+            if (TryConvertToGrab())
+                return;
             if (TryChain())
                 return;
 
@@ -83,6 +88,31 @@ namespace PutMastera.Fighters.States
         public override void Exit()
         {
             Fighter.Motor.VelocityX = 0f;
+        }
+
+        /// <summary>
+        /// J, а через 1–2 кадра K (или наоборот) — это захват, а не удар: начатый удар превращается в захват,
+        /// выносливость удара возвращается. Так игроку не нужно нажимать кнопки строго в один кадр.
+        /// </summary>
+        private bool TryConvertToGrab()
+        {
+            if (ChainLength != 1 || FramesInState > GrabConversionFrames || Move.stance != MoveStance.Standing)
+                return false;
+
+            var style = Fighter.Style;
+            if (style == null || style.forwardThrow == null)
+                return false;
+
+            var partner = Move.button == FighterButtons.Punch ? FighterButtons.Kick : FighterButtons.Punch;
+            if (!Fighter.InputBuffer.TryConsume(partner, Fighter.SimulationFrame, GrabConversionFrames + 1))
+                return false;
+
+            var strikeCost = Move.staminaCost;
+            if (!GrabState.TryBegin(Fighter, MoveSelector.DirectionFromInput(Fighter.RelativeMoveDirection)))
+                return false;
+
+            Fighter.Resources.RestoreStamina(strikeCost);
+            return true;
         }
 
         /// <summary>Отмена в следующий приём серии по нажатию из буфера ввода.</summary>

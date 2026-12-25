@@ -18,3 +18,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 66669764f35dab543b4022bb96481dda, type: 2}
   - {fileID: 11400000, guid: afc90e0232b0bf94eacaa1c7575a369b, type: 2}
   - {fileID: 11400000, guid: 13052f382bba61e4682d5c4e3d9ac0c5, type: 2}
+  forwardThrow: {fileID: 11400000, guid: 4a3b9c9d7bc6ab64991be0415cd00d0a, type: 2}
+  backThrow: {fileID: 0}
+  counterThrow: {fileID: 0}

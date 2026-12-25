@@ -36,6 +36,11 @@ namespace PutMastera.Fighters.States
                 return true;
             }
 
+            // J + K вместе — захват. Проверяется раньше ударов, иначе J сработал бы как джеб.
+            if (buffer.TryConsumePair(FighterButtons.Punch, FighterButtons.Kick, frame)
+                && GrabState.TryBegin(Fighter, MoveSelector.DirectionFromInput(Fighter.RelativeMoveDirection)))
+                return true;
+
             if (TryStartAttack(frame))
                 return true;
 

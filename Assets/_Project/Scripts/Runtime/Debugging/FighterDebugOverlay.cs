@@ -33,14 +33,32 @@ namespace PutMastera.Debugging
 
         private void OnEnable()
         {
-            if (simulation != null)
-                simulation.HitLanded += OnHit;
+            if (simulation == null)
+                return;
+            simulation.HitLanded += OnHit;
+            simulation.ThrowLanded += OnThrow;
+            simulation.ThrowTeched += OnTech;
         }
 
         private void OnDisable()
         {
-            if (simulation != null)
-                simulation.HitLanded -= OnHit;
+            if (simulation == null)
+                return;
+            simulation.HitLanded -= OnHit;
+            simulation.ThrowLanded -= OnThrow;
+            simulation.ThrowTeched -= OnTech;
+        }
+
+        private void OnThrow(ThrowInfo info) =>
+            Callout(info.Counter ? $"<color=#FFD54A>ПЕРЕНАПРАВЛЕНИЕ</color>" : $"БРОСОК: {info.Throw.displayName}");
+
+        private void OnTech(Fighters.Fighter thrower, Fighters.Fighter escaped) =>
+            Callout("<color=#7FDBFF>ВЫРВАЛСЯ</color>");
+
+        private void Callout(string text)
+        {
+            callout = text;
+            calloutUntil = Time.unscaledTime + 1.1f;
         }
 
         /// <summary>Крупная надпись о важном событии (временно, до настоящего интерфейса).</summary>
@@ -51,6 +69,8 @@ namespace PutMastera.Debugging
                 text = "<color=#FFD54A>ПАРИРОВАНИЕ</color>";
             else if (hit.Outcome == Combat.DefenseOutcome.GuardBreak)
                 text = "<color=#FF5A4A>БЛОК ПРОБИТ</color>";
+            else if (hit.Outcome == Combat.DefenseOutcome.Hit && hit.Move.knocksDown && !hit.Defeated)
+                text = "<color=#FF9F43>СБИТ С НОГ</color>";
             else if (hit.ParryCounter)
                 text = $"<color=#FFD54A>КОНТРАТАКА</color>{(hit.ComboNumber > 1 ? $"  ×{hit.ComboNumber}" : "")}";
             else if (hit.CounterHit)
@@ -171,6 +191,15 @@ namespace PutMastera.Debugging
                     return $" — {move.displayName}: {phase} {frame + 1}/{move.TotalFrames}{hit}{chain}{counter}{canChain}";
                 case StunState stun:
                     return $" — осталось {Mathf.Max(0, stun.RemainingFrames)} кадр.";
+                case GrabState grab when grab.Throw != null:
+                    return grab.Whiffed ? " — <color=#FF5A4A>промах захвата</color>" : $" — захват: {grab.Throw.displayName}";
+                case ThrowingState throwing when throwing.Throw != null:
+                    return $" — {throwing.Throw.displayName} {throwing.FramesInState + 1}/{throwing.Throw.TotalAttackerFrames}"
+                           + (throwing.IsCounter ? " <color=#FFD54A>[контратака]</color>" : "");
+                case KnockdownState _:
+                    return " — лежит";
+                case GetUpState getUp:
+                    return getUp.IsInvulnerable ? " — встаёт (неуязвим)" : " — встаёт";
                 case ParryState parry:
                     return parry.IsWindowOpen ? " — <color=#FFD54A>окно открыто</color>" : " — окно закрыто";
                 case BlockState _:

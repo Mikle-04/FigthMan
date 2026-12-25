@@ -75,6 +75,16 @@ namespace PutMastera.Data
         [Tooltip("Окно контратаки после удачного парирования, кадры: удар, начатый в нём, — контратака.")]
         [Min(0)] public int parryCounterWindowFrames = 30;
 
+        [Header("Падение и подъём")]
+        [Tooltip("Сколько кадров лежит после подсечки (после броска — из данных броска).")]
+        [Min(1)] public int sweepKnockdownFrames = 36;
+        [Tooltip("Длительность подъёма, кадры.")]
+        [Min(1)] public int getUpFrames = 28;
+        [Tooltip("Сколько первых кадров подъёма боец неуязвим (нельзя добить встающего).")]
+        [Min(0)] public int getUpInvulnerableFrames = 20;
+        [Tooltip("Скованность обоих бойцов после того, как защитник вырвался из захвата, кадры.")]
+        [Min(0)] public int throwTechStunFrames = 14;
+
         [Header("Тело")]
         [Tooltip("Половина ширины тела для расталкивания бойцов, м.")]
         [Min(0.05f)] public float pushboxHalfWidth = 0.35f;

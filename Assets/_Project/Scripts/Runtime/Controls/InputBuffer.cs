@@ -68,6 +68,40 @@ namespace PutMastera.Controls
             return false;
         }
 
+        /// <summary>
+        /// Две кнопки «вместе» (J + K = захват): обе нажаты не дальше maxGapFrames друг от друга,
+        /// обе не старше окна буфера. Сработавшая пара расходуется целиком.
+        /// </summary>
+        public bool TryConsumePair(FighterButtons a, FighterButtons b, int currentFrame,
+            int windowFrames = DefaultWindowFrames, int maxGapFrames = 3)
+        {
+            var indexA = FindFresh(a, currentFrame, windowFrames);
+            var indexB = FindFresh(b, currentFrame, windowFrames);
+            if (indexA < 0 || indexB < 0)
+                return false;
+            if (System.Math.Abs(entries[indexA].Frame - entries[indexB].Frame) > maxGapFrames)
+                return false;
+
+            entries[indexA].Consumed = true;
+            entries[indexB].Consumed = true;
+            return true;
+        }
+
+        private int FindFresh(FighterButtons button, int currentFrame, int windowFrames)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                var index = (nextIndex - 1 - i + entries.Length) % entries.Length;
+                var entry = entries[index];
+                if (currentFrame - entry.Frame > windowFrames)
+                    return -1;
+                if (entry.Button == button && !entry.Consumed)
+                    return index;
+            }
+
+            return -1;
+        }
+
         public void Clear()
         {
             nextIndex = 0;

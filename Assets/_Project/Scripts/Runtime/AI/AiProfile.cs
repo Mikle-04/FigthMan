@@ -49,6 +49,14 @@ namespace PutMastera.AI
         [Tooltip("Продолжить серию, когда удар попал и окно отмены открыто.")]
         [Range(0f, 1f)] public float comboChance = 0.5f;
 
+        [Header("Захваты (этап 8)")]
+        [Tooltip("Бросить соперника, который стоит в блоке рядом (бросок бьёт блок).")]
+        [Range(0f, 1f)] public float throwChance = 0.35f;
+        [Tooltip("Иногда бросать и не блокирующего соперника — чтобы не был предсказуем.")]
+        [Range(0f, 1f)] public float randomThrowChance = 0.15f;
+        [Tooltip("Вырваться из захвата (J + K в первые кадры броска).")]
+        [Range(0f, 1f)] public float techChance = 0.3f;
+
         [Header("Ресурсы")]
         [Tooltip("Сколько выносливости держать в запасе (не атаковать, если после удара останется меньше).")]
         [Min(0f)] public float staminaReserve = 12f;

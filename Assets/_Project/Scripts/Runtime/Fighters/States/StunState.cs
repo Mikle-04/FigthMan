@@ -20,6 +20,8 @@ namespace PutMastera.Fighters.States
 
         public override bool IsLowProfile => lowProfile;
 
+        public override bool IsThrowable => false;
+
         public int RemainingFrames => durationFrames - FramesInState;
 
         /// <summary>Вызывается перед ChangeState. direction — куда отлетает боец (±1).</summary>

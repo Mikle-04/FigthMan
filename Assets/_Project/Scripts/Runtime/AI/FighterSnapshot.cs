@@ -81,5 +81,11 @@ namespace PutMastera.AI
             (State == FighterStateId.Parry && Guard == GuardType.None);
 
         public bool IsBlocking => DefenseResolver.IsBlock(Guard);
+
+        /// <summary>Можно схватить: на земле и в свободной стойке или блоке (не в оглушении, не лёжа, не в броске).</summary>
+        public bool IsThrowable =>
+            !IsDefeated && IsGrounded &&
+            (State == FighterStateId.Idle || State == FighterStateId.Walk || State == FighterStateId.Crouch ||
+             State == FighterStateId.Block || State == FighterStateId.Attack || State == FighterStateId.Grab);
     }
 }

@@ -37,7 +37,7 @@ namespace PutMastera.Fighters
         public ComboTracker Combo { get; } = new ComboTracker();
 
         /// <summary>Сколько ещё кадров открыто окно контратаки после удачного парирования.</summary>
-        public int ParryCounterFramesLeft { get; private set; }
+        public int ParryCounterFramesLeft { get; internal set; }
 
         public bool IsParryCounterOpen => ParryCounterFramesLeft > 0;
 
@@ -80,6 +80,20 @@ namespace PutMastera.Fighters
         /// <summary>Удар бойца парировали — он потерял равновесие.</summary>
         public event Action WasParried;
 
+        /// <summary>Бойца бросили и отпустили (бросающий, бросок, был ли бросок победным). Для эффектов и звука.</summary>
+        public event Action<Fighter, ThrowData, bool> ThrowLanded;
+
+        /// <summary>Боец вырвался из захвата (или из его захвата вырвались).</summary>
+        public event Action ThrowTeched;
+
+        /// <summary>Сбит с ног подсечкой.</summary>
+        public event Action KnockedDown;
+
+        /// <summary>Идёт бросок с участием бойца — тела не расталкиваются, позицию ведёт бросок.</summary>
+        public bool IsInThrowSequence =>
+            StateMachine.Current is ThrownState ||
+            (StateMachine.Current is ThrowingState throwing && !throwing.Released);
+
         private void Awake()
         {
             Motor = GetComponent<FighterMotor>();
@@ -111,6 +125,11 @@ namespace PutMastera.Fighters
             StateMachine.Register(new ParryState(this));
             StateMachine.Register(new ParriedState(this));
             StateMachine.Register(new GuardBrokenState(this));
+            StateMachine.Register(new GrabState(this));
+            StateMachine.Register(new ThrowingState(this));
+            StateMachine.Register(new ThrownState(this));
+            StateMachine.Register(new KnockdownState(this));
+            StateMachine.Register(new GetUpState(this));
             StateMachine.Register(new DefeatedState(this));
             StateMachine.ChangeState(FighterStateId.Idle);
         }
@@ -172,6 +191,13 @@ namespace PutMastera.Fighters
             {
                 StateMachine.ChangeState(FighterStateId.Defeated);
             }
+            else if (move.knocksDown)
+            {
+                // Подсечка: падает и встаёт; серия на этом заканчивается (лежачего не бьют).
+                StateMachine.Get<KnockdownState>().Setup(stats.sweepKnockdownFrames, move.hitPushback, attackerFacing);
+                StateMachine.ChangeState(FighterStateId.Knockdown);
+                KnockedDown?.Invoke();
+            }
             else
             {
                 StateMachine.Get<HitstunState>().Setup(hit.HitstunFrames, move.hitPushback * hit.PushbackScale, attackerFacing,
@@ -181,6 +207,53 @@ namespace PutMastera.Fighters
 
             HitReceived?.Invoke(move, defeated);
             return hit;
+        }
+
+        /// <summary>Захват удался: этот боец бросает target.</summary>
+        public void BeginThrow(Fighter target, ThrowData data, bool counter)
+        {
+            target.Combo.Reset();
+            target.ParryCounterFramesLeft = 0;
+            target.StateMachine.Get<ThrownState>().Setup(this);
+            target.StateMachine.ChangeState(FighterStateId.Thrown);
+            StateMachine.Get<ThrowingState>().Setup(target, data, counter);
+            StateMachine.ChangeState(FighterStateId.Throwing);
+        }
+
+        /// <summary>Защитник вырвался: оба отскакивают и на миг скованы.</summary>
+        public void TechThrow(Fighter target)
+        {
+            const float push = 0.5f;
+            var frames = stats.throwTechStunFrames;
+            StateMachine.Get<BlockstunState>().Setup(frames, push, -Motor.Facing, false);
+            StateMachine.ChangeState(FighterStateId.Blockstun);
+            target.StateMachine.Get<BlockstunState>().Setup(frames, push, Motor.Facing, false);
+            target.StateMachine.ChangeState(FighterStateId.Blockstun);
+            ThrowTeched?.Invoke();
+            target.ThrowTeched?.Invoke();
+        }
+
+        /// <summary>Бросок завершён: урон и падение. Контратака-бросок наносит ×1,5 урона.</summary>
+        public void ReceiveThrow(Fighter thrower, ThrowData data, int throwerFacing, bool counter)
+        {
+            if (IsDefeated)
+                return;
+
+            var damage = data.damage * (counter ? 1.5f : 1f);
+            var defeated = Resources.ApplyDamage(damage);
+            if (defeated)
+            {
+                StateMachine.ChangeState(FighterStateId.Defeated);
+            }
+            else
+            {
+                // Отлетает дальше в сторону броска: вперёд от бросающего или ему за спину.
+                var direction = data.throwsBehind ? -throwerFacing : throwerFacing;
+                StateMachine.Get<KnockdownState>().Setup(data.knockdownFrames, 0.4f, direction);
+                StateMachine.ChangeState(FighterStateId.Knockdown);
+            }
+
+            ThrowLanded?.Invoke(thrower, data, defeated);
         }
 
         /// <summary>Удар пришёл в блок: выносливость, скованность (blockstun), отталкивание.</summary>

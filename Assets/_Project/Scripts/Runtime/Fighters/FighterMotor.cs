@@ -69,12 +69,30 @@ namespace PutMastera.Fighters
                 Facing = direction > 0 ? 1 : -1;
         }
 
+        /// <summary>
+        /// Позицию задаёт внешний источник (бросок): скорость и гравитация не применяются,
+        /// SimulateStep ничего не двигает — двигает только SetPosition.
+        /// </summary>
+        public bool Kinematic { get; set; }
+
+        /// <summary>Поставить бойца в точку (бросок). Раз за кадр симуляции; визуал интерполируется от прошлой точки.</summary>
+        public void SetPosition(float x, float y)
+        {
+            previousSimPosition = simPosition;
+            simPosition = new Vector3(ClampToArena(x), Mathf.Max(0f, y), 0f);
+            VelocityX = 0f;
+            VelocityY = 0f;
+            transform.position = simPosition;
+        }
+
         /// <summary>Шаг симуляции. Вызывается только из Fighter.SimulationTick.</summary>
         public void SimulateStep(float deltaTime)
         {
-            previousSimPosition = simPosition;
             JustLanded = false;
+            if (Kinematic)
+                return;
 
+            previousSimPosition = simPosition;
             simPosition.x = ClampToArena(simPosition.x + VelocityX * deltaTime);
 
             if (!IsGrounded || VelocityY > 0f)
