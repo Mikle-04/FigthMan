@@ -28,5 +28,6 @@ MonoBehaviour:
   guardChance: 0.3
   threatRangeGuess: 1.7
   mixupChance: 0.9
+  comboChance: 0.8
   staminaReserve: 12
   seed: 0

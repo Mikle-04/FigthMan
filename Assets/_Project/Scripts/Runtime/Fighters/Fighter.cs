@@ -33,6 +33,14 @@ namespace PutMastera.Fighters
         public InputBuffer InputBuffer { get; } = new InputBuffer();
         public DirectionTapDetector DirectionTaps { get; } = new DirectionTapDetector();
 
+        /// <summary>Серия ударов, которую боец сейчас получает (для защиты от бесконечных комбо и счётчика).</summary>
+        public ComboTracker Combo { get; } = new ComboTracker();
+
+        /// <summary>Сколько ещё кадров открыто окно контратаки после удачного парирования.</summary>
+        public int ParryCounterFramesLeft { get; private set; }
+
+        public bool IsParryCounterOpen => ParryCounterFramesLeft > 0;
+
         /// <summary>Неуязвим ли боец в текущем кадре (решает состояние).</summary>
         public bool IsInvulnerable => StateMachine.Current.IsInvulnerable;
 
@@ -131,6 +139,8 @@ namespace PutMastera.Fighters
                 FaceOpponent();
 
             StateMachine.Tick();
+            if (ParryCounterFramesLeft > 0)
+                ParryCounterFramesLeft--;
             Motor.SimulateStep(deltaTime);
             Resources.TickStaminaRegen(stats.staminaRegenPerSecond * deltaTime, stats.staminaRegenDelayFrames);
         }
@@ -139,23 +149,38 @@ namespace PutMastera.Fighters
         /// Попадание по бойцу: урон и оглушение (или поражение). Прерывает любое текущее действие.
         /// attackerFacing — куда смотрит атакующий, в эту сторону боец отлетает.
         /// </summary>
-        public void ReceiveHit(MoveData move, int attackerFacing)
+        public ComboHit ReceiveHit(MoveData move, int attackerFacing) => ReceiveHit(move, attackerFacing, default);
+
+        /// <summary>
+        /// Попадание с учётом серии (ComboRules): урон и оглушение уменьшаются с длиной серии,
+        /// контрудар и контратака их усиливают. Попадание по свободному бойцу начинает новую серию.
+        /// </summary>
+        public ComboHit ReceiveHit(MoveData move, int attackerFacing, HitContext context)
         {
             if (IsDefeated)
-                return; // по лежащему не бьём: иначе оглушение «поднимет» его
+                return default; // по лежащему не бьём: иначе оглушение «поднимет» его
 
-            var defeated = Resources.ApplyDamage(move.damage);
+            if (!(StateMachine.Current is HitstunState))
+                Combo.Reset();
+
+            var hit = ComboRules.Evaluate(move, Combo, context);
+            Combo.Register(move, hit.Damage);
+            ParryCounterFramesLeft = 0;
+
+            var defeated = Resources.ApplyDamage(hit.Damage);
             if (defeated)
             {
                 StateMachine.ChangeState(FighterStateId.Defeated);
             }
             else
             {
-                StateMachine.Get<HitstunState>().Setup(move.hitstunFrames, move.hitPushback, attackerFacing, StateMachine.Current.IsLowProfile);
+                StateMachine.Get<HitstunState>().Setup(hit.HitstunFrames, move.hitPushback * hit.PushbackScale, attackerFacing,
+                    StateMachine.Current.IsLowProfile);
                 StateMachine.ChangeState(FighterStateId.Hitstun);
             }
 
             HitReceived?.Invoke(move, defeated);
+            return hit;
         }
 
         /// <summary>Удар пришёл в блок: выносливость, скованность (blockstun), отталкивание.</summary>
@@ -182,6 +207,7 @@ namespace PutMastera.Fighters
         {
             var low = StateMachine.Current.IsLowProfile;
             Resources.RestoreStamina(stats.parryStaminaReward);
+            ParryCounterFramesLeft = stats.parryCounterWindowFrames;
             StateMachine.ChangeState(low && CurrentInput.IsHeld(FighterButtons.Down) ? FighterStateId.Crouch : FighterStateId.Idle);
             Defended?.Invoke(DefenseOutcome.Parried);
         }

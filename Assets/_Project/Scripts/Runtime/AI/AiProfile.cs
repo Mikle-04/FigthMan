@@ -45,6 +45,10 @@ namespace PutMastera.AI
         [Tooltip("Против блока бить в другой уровень: стоит в блоке — низом, сидит — средним.")]
         [Range(0f, 1f)] public float mixupChance = 0.7f;
 
+        [Header("Серии (этап 7Б)")]
+        [Tooltip("Продолжить серию, когда удар попал и окно отмены открыто.")]
+        [Range(0f, 1f)] public float comboChance = 0.5f;
+
         [Header("Ресурсы")]
         [Tooltip("Сколько выносливости держать в запасе (не атаковать, если после удара останется меньше).")]
         [Min(0f)] public float staminaReserve = 12f;

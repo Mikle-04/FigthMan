@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using PutMastera.Combat;
 using PutMastera.Controls;
 using PutMastera.Fighters;
+using PutMastera.Fighters.States;
 using UnityEngine;
 
 namespace PutMastera.AI
@@ -27,6 +28,7 @@ namespace PutMastera.AI
         private AiAction heldAction = AiAction.Idle;
         private bool warnedNoProfile;
         private bool perceivedThreatLastFrame;
+        private (Data.MoveData move, int chain) decidedChainLink;
 
         public AiDecision LastDecision { get; private set; }
 
@@ -84,6 +86,9 @@ namespace PutMastera.AI
             if (scriptedFrames.Count > 0)
                 return scriptedFrames.Dequeue();
 
+            if (TryContinueCombo(out var comboFrame))
+                return comboFrame;
+
             var perceived = opponentHistory.GetDelayed(profile.reactionFrames);
 
             // Рефлекс: как только (с задержкой реакции) замечена новая атака — решаем сразу, не дожидаясь такта.
@@ -95,7 +100,8 @@ namespace PutMastera.AI
             if (--framesToNextDecision <= 0)
             {
                 var me = FighterSnapshot.Capture(self, frame);
-                LastDecision = brain.Decide(me, perceived, self.Style != null ? self.Style.moves : null, self.Stats.dodgeStaminaCost);
+                LastDecision = brain.Decide(me, perceived, self.Style != null ? self.Style.moves : null, self.Stats.dodgeStaminaCost,
+                    self.Stats.parryWindowStart, self.Stats.parryWindowEnd);
                 framesToNextDecision = profile.decisionIntervalFrames + brain.RollInt(profile.decisionJitterFrames);
                 Begin(LastDecision);
 
@@ -121,11 +127,12 @@ namespace PutMastera.AI
                     break;
 
                 case AiAction.Parry:
-                    scriptedFrames.Enqueue(new FighterInputFrame(0f, FighterButtons.Parry, FighterButtons.Parry));
-                    break;
-
                 case AiAction.ParryLow:
-                    scriptedFrames.Enqueue(new FighterInputFrame(0f, FighterButtons.Parry | FighterButtons.Down, FighterButtons.Parry));
+                    // Выжидаем момент удара, затем нажимаем парирование.
+                    for (var i = 0; i < decision.DelayFrames; i++)
+                        scriptedFrames.Enqueue(FighterInputFrame.Neutral);
+                    var parryHeld = decision.Action == AiAction.ParryLow ? FighterButtons.Parry | FighterButtons.Down : FighterButtons.Parry;
+                    scriptedFrames.Enqueue(new FighterInputFrame(0f, parryHeld, FighterButtons.Parry));
                     break;
 
                 case AiAction.Attack when decision.Move != null:
@@ -151,6 +158,45 @@ namespace PutMastera.AI
                     scriptedFrames.Enqueue(new FighterInputFrame(forward, FighterButtons.None, FighterButtons.None));
                     break;
             }
+        }
+
+        /// <summary>
+        /// Свой удар попал и окно отмены открыто — с шансом comboChance «нажать» следующий удар серии.
+        /// Это собственное состояние ИИ (не чтение соперника), поэтому без задержки реакции.
+        /// Решение принимается один раз на звено серии.
+        /// </summary>
+        private bool TryContinueCombo(out FighterInputFrame frame)
+        {
+            frame = default;
+            if (!(self.StateMachine.Current is AttackState attack) || !attack.CanChainNow)
+                return false;
+
+            var key = (attack.Move, attack.ChainLength);
+            if (decidedChainLink.Equals(key))
+                return false;
+            decidedChainLink = key;
+
+            // В контратаке после парирования сцепляется любой приём стиля.
+            var targets = attack.Move.cancelInto != null && attack.Move.cancelInto.Length > 0
+                ? attack.Move.cancelInto
+                : attack.IsCounterAttack && self.Style != null ? self.Style.moves : null;
+            if (targets == null || targets.Length == 0 || brain.Roll() >= profile.comboChance)
+                return false;
+
+            var next = targets[brain.RollInt(targets.Length - 1)];
+            if (next == null || self.Resources.Stamina - next.staminaCost < profile.staminaReserve)
+                return false;
+
+            var held = next.button;
+            if (next.stance == MoveStance.Crouching)
+                held |= FighterButtons.Down;
+            var forward = self.Motor.Facing;
+            var moveX = next.direction == MoveDirection.Forward ? forward
+                : next.direction == MoveDirection.Back ? -forward
+                : 0;
+            frame = new FighterInputFrame(moveX, held, next.button);
+            LastDecision = new AiDecision(AiAction.Attack, "продолжает серию", next);
+            return true;
         }
 
         private FighterInputFrame HeldFrame()

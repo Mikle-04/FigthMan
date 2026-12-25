@@ -48,10 +48,14 @@ namespace PutMastera.Data
         [Tooltip("На сколько отлетает противник при попадании, м.")]
         [Min(0f)] public float hitPushback = 0.3f;
 
-        [Header("Окно отмены (cancel) от начала приёма — этап 7")]
-        [Tooltip("С какого кадра этот приём можно прервать следующим. -1 — нельзя.")]
+        [Header("Серии: отмена в следующий приём (кадры от начала приёма)")]
+        [Tooltip("С какого кадра этот приём можно прервать следующим. -1 — нельзя (приём завершает серию).")]
         public int cancelWindowStart = -1;
         public int cancelWindowEnd = -1;
+        [Tooltip("В какие приёмы можно перейти в окне отмены.")]
+        public MoveData[] cancelInto;
+        [Tooltip("Можно отменять и при промахе. Обычно — только если удар попал или ушёл в блок.")]
+        public bool cancelOnWhiff;
 
         public int TotalFrames => startupFrames + activeFrames + recoveryFrames;
 
@@ -63,6 +67,19 @@ namespace PutMastera.Data
 
         public bool IsInCancelWindow(int frame) =>
             cancelWindowStart >= 0 && frame >= cancelWindowStart && frame <= cancelWindowEnd;
+
+        public bool CanCancelInto(MoveData next)
+        {
+            if (next == null || cancelInto == null)
+                return false;
+            foreach (var move in cancelInto)
+            {
+                if (move == next)
+                    return true;
+            }
+
+            return false;
+        }
 
         /// <summary>Хитбокс в мировых координатах плоскости боя для бойца в позиции position, смотрящего в facing.</summary>
         public CombatBox HitboxAt(Vector3 position, int facing) =>

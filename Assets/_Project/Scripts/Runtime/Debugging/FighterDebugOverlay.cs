@@ -27,6 +27,44 @@ namespace PutMastera.Debugging
 
         private GUIStyle style;
         private GUIStyle bannerStyle;
+        private GUIStyle callStyle;
+        private string callout;
+        private float calloutUntil;
+
+        private void OnEnable()
+        {
+            if (simulation != null)
+                simulation.HitLanded += OnHit;
+        }
+
+        private void OnDisable()
+        {
+            if (simulation != null)
+                simulation.HitLanded -= OnHit;
+        }
+
+        /// <summary>Крупная надпись о важном событии (временно, до настоящего интерфейса).</summary>
+        private void OnHit(HitInfo hit)
+        {
+            string text = null;
+            if (hit.Outcome == Combat.DefenseOutcome.Parried)
+                text = "<color=#FFD54A>ПАРИРОВАНИЕ</color>";
+            else if (hit.Outcome == Combat.DefenseOutcome.GuardBreak)
+                text = "<color=#FF5A4A>БЛОК ПРОБИТ</color>";
+            else if (hit.ParryCounter)
+                text = $"<color=#FFD54A>КОНТРАТАКА</color>{(hit.ComboNumber > 1 ? $"  ×{hit.ComboNumber}" : "")}";
+            else if (hit.CounterHit)
+                text = "<color=#7FDBFF>КОНТРУДАР!</color>";
+            else if (hit.ComboBroken)
+                text = "<color=#FF9F43>СЕРИЯ ПРЕРВАНА</color>";
+            else if (hit.ComboNumber >= 2)
+                text = $"СЕРИЯ ×{hit.ComboNumber}";
+
+            if (text == null)
+                return;
+            callout = text;
+            calloutUntil = Time.unscaledTime + 1.1f;
+        }
 
         private void Update()
         {
@@ -127,9 +165,12 @@ namespace PutMastera.Debugging
                     var frame = attack.FramesInState;
                     var phase = move.IsStartup(frame) ? "замах" : move.IsActive(frame) ? "<color=#FF5050>активно</color>" : "восстановление";
                     var hit = attack.HasHit ? ", попал" : "";
-                    return $" — {move.displayName}: {phase} {frame + 1}/{move.TotalFrames}{hit}";
+                    var chain = attack.ChainLength > 1 ? $", звено {attack.ChainLength}" : "";
+                    var counter = attack.IsCounterAttack ? " <color=#FFD54A>[контратака]</color>" : "";
+                    var canChain = attack.CanChainNow ? " <color=#7CFC00>можно продолжить</color>" : "";
+                    return $" — {move.displayName}: {phase} {frame + 1}/{move.TotalFrames}{hit}{chain}{counter}{canChain}";
                 case StunState stun:
-                    return $" — осталось {stun.RemainingFrames} кадр.";
+                    return $" — осталось {Mathf.Max(0, stun.RemainingFrames)} кадр.";
                 case ParryState parry:
                     return parry.IsWindowOpen ? " — <color=#FFD54A>окно открыто</color>" : " — окно закрыто";
                 case BlockState _:
@@ -156,6 +197,7 @@ namespace PutMastera.Debugging
                 return;
 
             DrawResultBanner();
+            DrawCallout();
 
             if (!visible)
                 return;
@@ -190,6 +232,10 @@ namespace PutMastera.Debugging
                 var res = fighter.Resources;
                 var pos = fighter.Motor.Position;
                 var invulnerable = fighter.IsInvulnerable ? "   <color=#7CFC00><b>НЕУЯЗВИМ</b></color>" : "";
+                if (fighter.IsParryCounterOpen)
+                    invulnerable += $"   <color=#FFD54A>окно контратаки {fighter.ParryCounterFramesLeft}</color>";
+                if (state is HitstunState && fighter.Combo.HitCount >= 2)
+                    invulnerable += $"   <color=#FF9F43>получает серию ×{fighter.Combo.HitCount} ({fighter.Combo.TotalDamage:0} урона)</color>";
                 var text =
                     $"<b>{fighter.Stats.displayName}</b>\n" +
                     $"Состояние: {state.Id}{StateDetails(state)}{invulnerable}\n" +
@@ -201,6 +247,21 @@ namespace PutMastera.Debugging
             }
 
             GUI.Box(new Rect(10, y, width, lineBox), "F1 панель  F2 тряска  F5 заново  F6 ИИ  F7 сложность  F8 автобой  F9 капсулы", style);
+        }
+
+        private void DrawCallout()
+        {
+            if (callout == null || Time.unscaledTime > calloutUntil)
+                return;
+
+            callStyle ??= new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = 34,
+                fontStyle = FontStyle.Bold,
+                richText = true,
+            };
+            GUI.Label(new Rect(0, Screen.height * 0.12f, Screen.width, 60), callout, callStyle);
         }
 
         /// <summary>Временный итог боя (настоящий экран — этап 11–12). Игрок — боец с PlayerInputSource.</summary>

@@ -72,6 +72,8 @@ namespace PutMastera.Data
         [Min(1)] public int parryStaggerFrames = 34;
         [Tooltip("Сколько выносливости возвращает удачное парирование.")]
         [Min(0f)] public float parryStaminaReward = 10f;
+        [Tooltip("Окно контратаки после удачного парирования, кадры: удар, начатый в нём, — контратака.")]
+        [Min(0)] public int parryCounterWindowFrames = 30;
 
         [Header("Тело")]
         [Tooltip("Половина ширины тела для расталкивания бойцов, м.")]

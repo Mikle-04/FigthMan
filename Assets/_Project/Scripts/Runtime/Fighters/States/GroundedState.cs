@@ -76,7 +76,7 @@ namespace PutMastera.Fighters.States
                 if (move == null || !Fighter.Resources.TrySpendStamina(move.staminaCost))
                     return false;
 
-                Machine.Get<AttackState>().Setup(move);
+                Machine.Get<AttackState>().Setup(move, counterAttack: Fighter.IsParryCounterOpen);
                 Machine.ChangeState(FighterStateId.Attack);
                 return true;
             }

@@ -144,10 +144,24 @@ namespace PutMastera.Tests
         }
 
         [Test]
-        public void SeesIncomingAttack_Parries()
+        public void Parry_WaitsForTheStrike_SoItLandsMidWindow()
         {
-            var d = Decide(Profile(aggression: 0f, parryShare: 1f), Snap(0f), Snap(0.9f, FighterStateId.Attack, Jab(), moveFrame: 2), Thrust());
+            var p = Profile(aggression: 0f, parryShare: 1f);
+            p.reactionFrames = 0;
+            // Выпад: опасен с кадра 12. Видим кадр 0 → удар через 12 кадров; окно парирования 2..8, середина 5 → ждать 7.
+            var d = Decide(p, Snap(0f), Snap(1.8f, FighterStateId.Attack, Thrust(), moveFrame: 0), Thrust());
             Assert.AreEqual(AiAction.Parry, d.Action);
+            Assert.AreEqual(7, d.DelayFrames);
+        }
+
+        [Test]
+        public void Parry_TooLate_FallsBackToBlock()
+        {
+            var p = Profile(aggression: 0f, parryShare: 1f);
+            p.reactionFrames = 16;
+            // Джеб опасен с кадра 5; видим кадр 2 + 16 кадров реакции — удар уже прошёл бы, парировать поздно.
+            var d = Decide(p, Snap(0f), Snap(0.9f, FighterStateId.Attack, Jab(), moveFrame: 2), Thrust());
+            Assert.AreEqual(AiAction.Block, d.Action);
         }
 
         [Test]

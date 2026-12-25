@@ -23,5 +23,11 @@ MonoBehaviour:
   punishChance: 0.6
   defenseChance: 0.45
   mistakeChance: 0.12
+  blockShare: 0.6
+  parryShare: 0.1
+  guardChance: 0.15
+  threatRangeGuess: 1.7
+  mixupChance: 0.7
+  comboChance: 0.5
   staminaReserve: 12
   seed: 0

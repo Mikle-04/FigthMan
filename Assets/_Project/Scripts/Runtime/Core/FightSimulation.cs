@@ -15,14 +15,26 @@ namespace PutMastera.Core
         public readonly MoveData Move;
         public readonly DefenseOutcome Outcome;
         public readonly bool Defeated;
+        /// <summary>Номер удара в серии (1 — первый). 0 — не попадание (блок, парирование).</summary>
+        public readonly int ComboNumber;
+        public readonly float Damage;
+        public readonly bool CounterHit;
+        public readonly bool ParryCounter;
+        public readonly bool ComboBroken;
 
-        public HitInfo(Fighter attacker, Fighter defender, MoveData move, DefenseOutcome outcome, bool defeated)
+        public HitInfo(Fighter attacker, Fighter defender, MoveData move, DefenseOutcome outcome, bool defeated,
+            ComboHit combo = default, HitContext context = default)
         {
             Attacker = attacker;
             Defender = defender;
             Move = move;
             Outcome = outcome;
             Defeated = defeated;
+            ComboNumber = combo.Number;
+            Damage = combo.Damage;
+            CounterHit = context.CounterHit;
+            ParryCounter = context.ParryCounter;
+            ComboBroken = combo.Broken;
         }
     }
 
@@ -113,11 +125,13 @@ namespace PutMastera.Core
                 attackA != null, attackA?.Move.weight ?? AttackWeight.Light,
                 attackB != null, attackB?.Move.weight ?? AttackWeight.Light);
 
-            // Ходы запоминаем до применения: ReceiveHit меняет состояние бойца.
+            // Всё запоминаем до применения: ReceiveHit меняет состояние бойцов.
             var moveA = attackA?.Move;
             var moveB = attackB?.Move;
             var facingA = a.Motor.Facing;
             var facingB = b.Motor.Facing;
+            var contextA = aHits ? ContextFor(attackA, b) : default;
+            var contextB = bHits ? ContextFor(attackB, a) : default;
 
             if (aHits)
                 attackA.RegisterHit();
@@ -125,18 +139,28 @@ namespace PutMastera.Core
                 attackB.RegisterHit();
 
             if (aHits)
-                ApplyHit(a, b, moveA, facingA);
+                ApplyHit(a, b, moveA, facingA, contextA);
             if (bHits)
-                ApplyHit(b, a, moveB, facingB);
+                ApplyHit(b, a, moveB, facingB, contextB);
         }
 
-        private void ApplyHit(Fighter attacker, Fighter defender, MoveData move, int attackerFacing)
+        /// <summary>Контрудар — защитник в замахе своего удара; контратака — удар из окна после парирования.</summary>
+        private static HitContext ContextFor(AttackState attack, Fighter defender)
+        {
+            var counterHit = defender.StateMachine.Current is AttackState defenderAttack
+                             && defenderAttack.Move != null
+                             && defenderAttack.Move.IsStartup(defenderAttack.FramesInState);
+            return new HitContext(counterHit, attack.IsCounterAttack);
+        }
+
+        private void ApplyHit(Fighter attacker, Fighter defender, MoveData move, int attackerFacing, HitContext context)
         {
             var blockCost = move.damage * defender.Stats.blockStaminaMultiplier;
             var outcome = DefenseResolver.Resolve(defender.CurrentGuard, move.height, IsInFront(attacker, defender),
                 defender.Resources.Stamina, blockCost);
 
             int hitstop;
+            ComboHit combo = default;
             switch (outcome)
             {
                 case DefenseOutcome.Blocked:
@@ -153,13 +177,13 @@ namespace PutMastera.Core
                     hitstop = parryHitstop;
                     break;
                 default:
-                    defender.ReceiveHit(move, attackerFacing);
-                    hitstop = move.hitstopFrames;
+                    combo = defender.ReceiveHit(move, attackerFacing, context);
+                    hitstop = move.hitstopFrames + (context.CounterHit || context.ParryCounter ? 2 : 0);
                     break;
             }
 
             hitstopFramesLeft = Mathf.Max(hitstopFramesLeft, hitstop);
-            HitLanded?.Invoke(new HitInfo(attacker, defender, move, outcome, defender.IsDefeated));
+            HitLanded?.Invoke(new HitInfo(attacker, defender, move, outcome, defender.IsDefeated, combo, context));
         }
 
         /// <summary>Атакующий перед защитником (защита работает только от удара спереди).</summary>

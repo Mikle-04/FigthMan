@@ -24,12 +24,15 @@ namespace PutMastera.AI
         public readonly AiAction Action;
         public readonly MoveData Move;
         public readonly string Reason;
+        /// <summary>Сколько кадров выждать перед действием (парирование «в момент удара»).</summary>
+        public readonly int DelayFrames;
 
-        public AiDecision(AiAction action, string reason, MoveData move = null)
+        public AiDecision(AiAction action, string reason, MoveData move = null, int delayFrames = 0)
         {
             Action = action;
             Reason = reason;
             Move = move;
+            DelayFrames = delayFrames;
         }
 
         public override string ToString() =>

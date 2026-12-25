@@ -30,6 +30,12 @@ namespace PutMastera.Cameras
         [Tooltip("Сколько метров за краем арены ещё можно показать.")]
         [SerializeField] private float edgeMargin = 1.2f;
 
+        [Header("Наезд на спецприёмах (ограниченный)")]
+        [Tooltip("Насколько максимум приблизиться, доля дистанции.")]
+        [Range(0f, 0.5f)] [SerializeField] private float maxFocusZoom = 0.25f;
+        [Tooltip("Ближе этой дистанции наезд не подводит — бой должен оставаться читаемым.")]
+        [SerializeField] private float minFocusDistance = 4.5f;
+
         [Header("Плавность, сек")]
         [SerializeField] private float followSmoothTime = 0.15f;
         [SerializeField] private float zoomSmoothTime = 0.35f;
@@ -38,6 +44,9 @@ namespace PutMastera.Cameras
         private float centerX, centerXVelocity;
         private float height, heightVelocity;
         private float distance, distanceVelocity;
+
+        private float focusStrength;
+        private float focusTimeLeft;
 
         private float shakeAmplitude;
         private float shakeDuration;
@@ -70,10 +79,34 @@ namespace PutMastera.Cameras
             shakeTimeLeft = shakeDuration;
         }
 
+        /// <summary>
+        /// Наезд на спецприёме: strength 0..1 от максимального (maxFocusZoom), держится seconds секунд
+        /// реального времени (работает и при замедлении). Более сильный наезд перекрывает слабый.
+        /// </summary>
+        public void Focus(float strength, float seconds)
+        {
+            strength = Mathf.Clamp01(strength);
+            if (focusTimeLeft > 0f && strength < focusStrength)
+            {
+                focusTimeLeft = Mathf.Max(focusTimeLeft, seconds);
+                return;
+            }
+
+            focusStrength = strength;
+            focusTimeLeft = Mathf.Max(focusTimeLeft, seconds);
+        }
+
         private void LateUpdate()
         {
             if (!TryComputeTarget(out var targetX, out var targetHeight, out var targetDistance))
                 return;
+
+            if (focusTimeLeft > 0f)
+            {
+                focusTimeLeft -= Time.unscaledDeltaTime;
+                var focused = Mathf.Max(Mathf.Min(minFocusDistance, targetDistance), targetDistance * (1f - maxFocusZoom * focusStrength));
+                targetDistance = focused;
+            }
 
             distance = Mathf.SmoothDamp(distance, targetDistance, ref distanceVelocity, zoomSmoothTime);
             centerX = Mathf.SmoothDamp(centerX, targetX, ref centerXVelocity, followSmoothTime);

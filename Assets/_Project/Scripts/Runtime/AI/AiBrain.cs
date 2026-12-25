@@ -19,6 +19,8 @@ namespace PutMastera.AI
         private readonly Random random;
         private readonly List<MoveData> candidates = new List<MoveData>();
         private readonly List<MoveData> mixups = new List<MoveData>();
+        private int parryWindowStart = 2;
+        private int parryWindowEnd = 9;
 
         public AiBrain(AiProfile profile, int seed)
         {
@@ -31,8 +33,14 @@ namespace PutMastera.AI
 
         public int RollInt(int maxInclusive) => random.Next(maxInclusive + 1);
 
-        public AiDecision Decide(in FighterSnapshot self, in FighterSnapshot opponent, MoveData[] moves, float dodgeStaminaCost)
+        /// <param name="parryWindowStart">С какого кадра своё парирование ловит удар (FighterStats).</param>
+        /// <param name="parryWindowEnd">До какого кадра (не включая).</param>
+        public AiDecision Decide(in FighterSnapshot self, in FighterSnapshot opponent, MoveData[] moves, float dodgeStaminaCost,
+            int parryWindowStart = 2, int parryWindowEnd = 9)
         {
+            this.parryWindowStart = parryWindowStart;
+            this.parryWindowEnd = parryWindowEnd;
+
             if (self.IsDefeated || opponent.IsDefeated)
                 return new AiDecision(AiAction.Idle, "бой окончен");
             if (!self.CanAct)
@@ -45,7 +53,7 @@ namespace PutMastera.AI
             // 1. Защита: видна атака, которая может достать.
             if (opponent.IsAttackThreat && distance <= MoveReach.Max(opponent.Move, self.HurtboxHalfWidth) + ThreatMargin
                 && !mistake && Roll() < profile.defenseChance)
-                return Defend(self, opponent.Move.height, dodgeStaminaCost);
+                return Defend(self, opponent, dodgeStaminaCost);
 
             // 2. Наказание: соперник открылся.
             if (opponent.IsVulnerable && candidates.Count > 0 && Roll() < profile.punishChance)
@@ -77,13 +85,28 @@ namespace PutMastera.AI
             return new AiDecision(AiAction.Idle, "выжидает");
         }
 
-        private AiDecision Defend(in FighterSnapshot self, AttackHeight height, float dodgeStaminaCost)
+        private AiDecision Defend(in FighterSnapshot self, in FighterSnapshot opponent, float dodgeStaminaCost)
         {
-            var low = height == AttackHeight.Low;
+            var move = opponent.Move;
+            var low = move.height == AttackHeight.Low;
             var roll = Roll();
 
             if (roll < profile.parryShare)
-                return new AiDecision(low ? AiAction.ParryLow : AiAction.Parry, "парирует");
+            {
+                // Парировать надо в момент удара, а не в момент замаха: окно короткое.
+                // Видимый кадр замаха + своя задержка реакции = сколько кадров удару осталось до опасной фазы.
+                var framesUntilActive = move.startupFrames - (opponent.MoveFrame + profile.reactionFrames);
+                var target = (parryWindowStart + parryWindowEnd - 1) / 2;
+                if (framesUntilActive >= parryWindowStart)
+                {
+                    var delay = Math.Max(0, framesUntilActive - target);
+                    return new AiDecision(low ? AiAction.ParryLow : AiAction.Parry,
+                        delay > 0 ? $"ловит момент для парирования ({delay} кадр.)" : "парирует", delayFrames: delay);
+                }
+                // Не успевает поймать удар парированием — защищается блоком.
+                return new AiDecision(low ? AiAction.BlockLow : AiAction.Block, "поздно парировать — блок");
+            }
+
             if (roll < profile.parryShare + profile.blockShare)
                 return new AiDecision(low ? AiAction.BlockLow : AiAction.Block, low ? "блокирует низ" : "блокирует");
 

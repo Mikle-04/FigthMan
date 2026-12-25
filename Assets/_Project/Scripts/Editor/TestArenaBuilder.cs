@@ -510,6 +510,13 @@ namespace PutMastera.EditorTools
                 m.hitstunFrames = 20; m.blockstunFrames = 12; m.hitstopFrames = 6; m.hitPushback = 0.5f;
             });
 
+            // Серии (этап 7Б). Окна посчитаны так, чтобы следующий удар успевал до конца оглушения:
+            // джеб попадает на кадре 5 и оглушает на 15, кросс из окна 6 попадает на ~кадре 15.
+            SetRoutes(jab, 6, 12, jab, cross, frontKick, leadKick, lowKick, crouchPunch);
+            SetRoutes(cross, 9, 16, frontKick, leadKick, lowKick);
+            SetRoutes(crouchPunch, 7, 13, crouchPunch, lowKick, jab, cross);
+            // Кики и лоу-кик завершают серию.
+
             var all = new[] { jab, cross, frontKick, leadKick, crouchPunch, lowKick };
             var path = $"{StylesFolder}/ST_Hero_Basics.asset";
             var existing = AssetDatabase.LoadAssetAtPath<MartialArtStyle>(path);
@@ -575,6 +582,8 @@ namespace PutMastera.EditorTools
                 m.damage = 9f; m.staminaCost = 9f;
                 m.hitstunFrames = 20; m.blockstunFrames = 12; m.hitstopFrames = 6; m.hitPushback = 0.5f;
             });
+            // Серия посоха: выпад (попал на 12, оглушение 18) → размах или подсечка из окна 13–20.
+            SetRoutes(thrust, 13, 20, swing, sweep);
 
             var path = $"{StylesFolder}/ST_Staff_Basics.asset";
             var existing = AssetDatabase.LoadAssetAtPath<MartialArtStyle>(path);
@@ -600,6 +609,17 @@ namespace PutMastera.EditorTools
             setup(profile);
             AssetDatabase.CreateAsset(profile, path);
             return profile;
+        }
+
+        /// <summary>Маршрут серии: окно отмены и в какие приёмы можно перейти. Уже заданный маршрут не трогаем.</summary>
+        private static void SetRoutes(MoveData move, int windowStart, int windowEnd, params MoveData[] targets)
+        {
+            if (move.cancelInto != null && move.cancelInto.Length > 0)
+                return;
+            move.cancelWindowStart = windowStart;
+            move.cancelWindowEnd = windowEnd;
+            move.cancelInto = targets;
+            EditorUtility.SetDirty(move);
         }
 
         private static MoveData GetOrCreateMove(string assetName, string displayName, System.Action<MoveData> setup)
