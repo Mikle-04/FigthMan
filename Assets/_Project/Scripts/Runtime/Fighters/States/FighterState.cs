@@ -21,8 +21,11 @@ namespace PutMastera.Fighters.States
         /// <summary>Неуязвимость (кадры уклонения). Будет учитываться попаданиями с этапа 4.</summary>
         public virtual bool IsInvulnerable => false;
 
-        /// <summary>Сколько кадров симуляции боец уже в этом состоянии (0 в первом Tick).</summary>
+        /// <summary>Номер текущего кадра в этом состоянии: 0 в первом Tick. До первого Tick — -1.</summary>
         public int FramesInState { get; internal set; }
+
+        /// <summary>Низкая стойка (присед): тело ниже, высокие удары проходят сверху.</summary>
+        public virtual bool IsLowProfile => false;
 
         protected FighterStateMachine Machine => Fighter.StateMachine;
 

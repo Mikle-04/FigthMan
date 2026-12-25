@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aa8198375219cb94185231f004f3d422, type: 3}
+  m_Name: MV_Hero_FrontKick
+  m_EditorClassIdentifier: PutMastera.Runtime::PutMastera.Data.MoveData
+  displayName: "\u0424\u0440\u043E\u043D\u0442-\u043A\u0438\u043A"
+  button: 8
+  stance: 0
+  height: 1
+  weight: 1
+  startupFrames: 9
+  activeFrames: 4
+  recoveryFrames: 16
+  hitboxOffset: {x: 1, y: 1}
+  hitboxSize: {x: 0.6, y: 0.3}
+  forwardMovement: 0.15
+  damage: 9
+  staminaCost: 8
+  hitstunFrames: 20
+  blockstunFrames: 12
+  hitstopFrames: 6
+  hitPushback: 0.5
+  cancelWindowStart: -1
+  cancelWindowEnd: -1

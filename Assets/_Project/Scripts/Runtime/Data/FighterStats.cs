@@ -55,6 +55,12 @@ namespace PutMastera.Data
         [Header("Тело")]
         [Tooltip("Половина ширины тела для расталкивания бойцов, м.")]
         [Min(0.05f)] public float pushboxHalfWidth = 0.35f;
+        [Tooltip("Половина ширины зоны, по которой можно попасть (hurtbox), м.")]
+        [Min(0.05f)] public float hurtboxHalfWidth = 0.3f;
+        [Tooltip("Рост стоя, м.")]
+        [Min(0.5f)] public float standingHeight = 1.8f;
+        [Tooltip("Рост в приседе, м. Высокие удары выше этого проходят сверху.")]
+        [Min(0.3f)] public float crouchingHeight = 1.15f;
 
         [Header("Визуал")]
         [Tooltip("Скорость разворота модели к сопернику, градусов в секунду. Логика поворачивается сразу, модель — плавно.")]

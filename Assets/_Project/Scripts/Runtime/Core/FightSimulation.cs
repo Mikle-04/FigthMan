@@ -1,12 +1,33 @@
+using System;
+using PutMastera.Combat;
+using PutMastera.Data;
 using PutMastera.Fighters;
+using PutMastera.Fighters.States;
 using UnityEngine;
 
 namespace PutMastera.Core
 {
+    /// <summary>Попадание: кто, кого, каким приёмом, и стал ли удар победным.</summary>
+    public readonly struct HitInfo
+    {
+        public readonly Fighter Attacker;
+        public readonly Fighter Defender;
+        public readonly MoveData Move;
+        public readonly bool Defeated;
+
+        public HitInfo(Fighter attacker, Fighter defender, MoveData move, bool defeated)
+        {
+            Attacker = attacker;
+            Defender = defender;
+            Move = move;
+            Defeated = defeated;
+        }
+    }
+
     /// <summary>
     /// Единственный источник времени боя: 60 кадров симуляции в секунду.
-    /// Тикает бойцов строго по порядку массива, затем разрешает столкновения тел.
-    /// Здесь же позже появится hitstop (пропуск тиков).
+    /// Порядок кадра: тик бойцов → расталкивание тел → попадания.
+    /// Hitstop — кадры, в которые симуляция стоит целиком (ввод при этом копится).
     /// </summary>
     [DefaultExecutionOrder(-100)]
     public sealed class FightSimulation : MonoBehaviour
@@ -19,10 +40,16 @@ namespace PutMastera.Core
         [Tooltip("Если один боец выше другого больше чем на это значение, тела не расталкиваются (перепрыгивание).")]
         [SerializeField] private float pushboxHeight = 1.5f;
 
-        /// <summary>Номер текущего кадра симуляции с начала боя.</summary>
+        private int hitstopFramesLeft;
+
+        /// <summary>Номер текущего кадра симуляции с начала боя (во время hitstop не растёт).</summary>
         public int Frame { get; private set; }
 
         public Fighter[] Fighters => fighters;
+
+        public bool IsInHitstop => hitstopFramesLeft > 0;
+
+        public event Action<HitInfo> HitLanded;
 
         private void Awake()
         {
@@ -31,6 +58,17 @@ namespace PutMastera.Core
 
         private void FixedUpdate()
         {
+            if (hitstopFramesLeft > 0)
+            {
+                hitstopFramesLeft--;
+                foreach (var fighter in fighters)
+                {
+                    if (fighter != null)
+                        fighter.Motor.HoldStill();
+                }
+                return;
+            }
+
             Frame++;
             var deltaTime = Time.fixedDeltaTime;
             foreach (var fighter in fighters)
@@ -40,7 +78,55 @@ namespace PutMastera.Core
             }
 
             if (fighters.Length >= 2 && fighters[0] != null && fighters[1] != null)
+            {
                 ResolveBodies(fighters[0], fighters[1]);
+                ResolveHits(fighters[0], fighters[1]);
+            }
+        }
+
+        private void ResolveHits(Fighter a, Fighter b)
+        {
+            var attackA = ConnectingAttack(a, b);
+            var attackB = ConnectingAttack(b, a);
+            if (attackA == null && attackB == null)
+                return;
+
+            var (aHits, bHits) = HitResolution.ResolveTrade(
+                attackA != null, attackA?.Move.weight ?? AttackWeight.Light,
+                attackB != null, attackB?.Move.weight ?? AttackWeight.Light);
+
+            // Ходы запоминаем до применения: ReceiveHit меняет состояние бойца.
+            var moveA = attackA?.Move;
+            var moveB = attackB?.Move;
+            var facingA = a.Motor.Facing;
+            var facingB = b.Motor.Facing;
+
+            if (aHits)
+                attackA.RegisterHit();
+            if (bHits)
+                attackB.RegisterHit();
+
+            if (aHits)
+                ApplyHit(a, b, moveA, facingA);
+            if (bHits)
+                ApplyHit(b, a, moveB, facingB);
+        }
+
+        private void ApplyHit(Fighter attacker, Fighter defender, MoveData move, int attackerFacing)
+        {
+            defender.ReceiveHit(move, attackerFacing);
+            hitstopFramesLeft = Mathf.Max(hitstopFramesLeft, move.hitstopFrames);
+            HitLanded?.Invoke(new HitInfo(attacker, defender, move, defender.IsDefeated));
+        }
+
+        /// <summary>Атака attacker, которая в этом кадре достаёт defender, или null.</summary>
+        private static AttackState ConnectingAttack(Fighter attacker, Fighter defender)
+        {
+            if (!(attacker.StateMachine.Current is AttackState attack) || !attack.IsActive)
+                return null;
+            if (defender.IsDefeated || defender.IsInvulnerable)
+                return null;
+            return attack.Hitbox.Overlaps(defender.Hurtbox) ? attack : null;
         }
 
         private void ResolveBodies(Fighter a, Fighter b)

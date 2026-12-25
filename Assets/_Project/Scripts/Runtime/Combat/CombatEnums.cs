@@ -11,6 +11,15 @@ namespace PutMastera.Combat
         Low,
     }
 
+    /// <summary>Из какой стойки выполняется приём.</summary>
+    public enum MoveStance
+    {
+        Standing,
+        Crouching,
+        /// <summary>В прыжке — воздушные атаки, этап 13.</summary>
+        Airborne,
+    }
+
     /// <summary>Вес атаки. При одновременном попадании побеждает более тяжёлая.</summary>
     public enum AttackWeight
     {

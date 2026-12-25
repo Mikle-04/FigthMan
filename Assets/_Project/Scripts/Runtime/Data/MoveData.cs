@@ -7,7 +7,6 @@ namespace PutMastera.Data
     /// <summary>
     /// Один приём. Все тайминги — в кадрах симуляции (60 в секунду).
     /// Кадры отсчитываются от начала приёма: [0, startup) — замах, затем active, затем recovery.
-    /// Используется начиная с этапа 4.
     /// </summary>
     [CreateAssetMenu(fileName = "Move", menuName = "Путь мастера/Move Data")]
     public sealed class MoveData : ScriptableObject
@@ -16,6 +15,9 @@ namespace PutMastera.Data
         public string displayName = "Приём";
         [Tooltip("Кнопка, которой выполняется приём.")]
         public FighterButtons button = FighterButtons.Punch;
+        [Tooltip("Стоя или из приседа (S + кнопка).")]
+        public MoveStance stance = MoveStance.Standing;
+        [Tooltip("Справочно: какой блок его остановит (этап 6). Попадание определяется геометрией хитбокса.")]
         public AttackHeight height = AttackHeight.Mid;
         public AttackWeight weight = AttackWeight.Light;
 
@@ -24,6 +26,16 @@ namespace PutMastera.Data
         [Min(1)] public int activeFrames = 3;
         [Min(0)] public int recoveryFrames = 12;
 
+        [Header("Хитбокс (зона удара), м")]
+        [Tooltip("Центр зоны: X — вперёд от центра бойца, Y — высота от пола.")]
+        public Vector2 hitboxOffset = new Vector2(0.75f, 1.4f);
+        [Tooltip("Ширина и высота зоны.")]
+        public Vector2 hitboxSize = new Vector2(0.4f, 0.25f);
+
+        [Header("Движение")]
+        [Tooltip("Шаг вперёд за замах и активную фазу (перенос веса), м.")]
+        [Min(0f)] public float forwardMovement = 0.05f;
+
         [Header("Попадание")]
         [Min(0f)] public float damage = 6f;
         [Min(0f)] public float staminaCost = 6f;
@@ -31,15 +43,17 @@ namespace PutMastera.Data
         [Min(0)] public int blockstunFrames = 10;
         [Tooltip("Заморозка обоих бойцов при попадании — ощущение веса удара.")]
         [Min(0)] public int hitstopFrames = 4;
+        [Tooltip("На сколько отлетает противник при попадании, м.")]
+        [Min(0f)] public float hitPushback = 0.3f;
 
-        [Header("Окно отмены (cancel) от начала приёма")]
+        [Header("Окно отмены (cancel) от начала приёма — этап 7")]
         [Tooltip("С какого кадра этот приём можно прервать следующим. -1 — нельзя.")]
         public int cancelWindowStart = -1;
         public int cancelWindowEnd = -1;
 
         public int TotalFrames => startupFrames + activeFrames + recoveryFrames;
 
-        public bool IsStartup(int frame) => frame < startupFrames;
+        public bool IsStartup(int frame) => frame >= 0 && frame < startupFrames;
 
         public bool IsActive(int frame) => frame >= startupFrames && frame < startupFrames + activeFrames;
 
@@ -47,6 +61,12 @@ namespace PutMastera.Data
 
         public bool IsInCancelWindow(int frame) =>
             cancelWindowStart >= 0 && frame >= cancelWindowStart && frame <= cancelWindowEnd;
+
+        /// <summary>Хитбокс в мировых координатах плоскости боя для бойца в позиции position, смотрящего в facing.</summary>
+        public CombatBox HitboxAt(Vector3 position, int facing) =>
+            new CombatBox(
+                new Vector2(position.x + facing * hitboxOffset.x, position.y + hitboxOffset.y),
+                hitboxSize * 0.5f);
 
         private void OnValidate()
         {

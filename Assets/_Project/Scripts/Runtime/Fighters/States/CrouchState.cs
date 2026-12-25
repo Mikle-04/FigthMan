@@ -8,6 +8,8 @@ namespace PutMastera.Fighters.States
 
         public override FighterStateId Id => FighterStateId.Crouch;
 
+        public override bool IsLowProfile => true;
+
         public override void Tick()
         {
             Fighter.Motor.VelocityX = 0f;

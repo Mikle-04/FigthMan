@@ -1,9 +1,11 @@
 using System.Linq;
 using PutMastera.Cameras;
+using PutMastera.Combat;
 using PutMastera.Controls;
 using PutMastera.Core;
 using PutMastera.Data;
 using PutMastera.Debugging;
+using PutMastera.Effects;
 using PutMastera.Fighters;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -26,6 +28,8 @@ namespace PutMastera.EditorTools
         private const string ScenePath = Root + "/Scenes/TestArena.unity";
         private const string MaterialsFolder = Root + "/Art/Materials";
         private const string FighterDataFolder = Root + "/Data/Fighters";
+        private const string MovesFolder = Root + "/Data/Moves";
+        private const string StylesFolder = Root + "/Data/Styles";
         private const string ControlsPath = Root + "/Input/FighterControls.inputactions";
 
         private const float ArenaHalfWidth = 9f;
@@ -50,6 +54,8 @@ namespace PutMastera.EditorTools
             EnsureFolder(Root + "/Scenes");
             EnsureFolder(MaterialsFolder);
             EnsureFolder(FighterDataFolder);
+            EnsureFolder(MovesFolder);
+            EnsureFolder(StylesFolder);
 
             var floorMat = GetOrCreateMaterial("M_ArenaFloor", new Color(0.52f, 0.44f, 0.34f));
             var wallMat = GetOrCreateMaterial("M_ArenaWall", new Color(0.30f, 0.27f, 0.25f));
@@ -58,6 +64,9 @@ namespace PutMastera.EditorTools
             var enemyMat = GetOrCreateMaterial("M_StaffFighter", new Color(0.20f, 0.24f, 0.35f));
             var accentMat = GetOrCreateMaterial("M_Accent", new Color(0.08f, 0.08f, 0.08f));
             var staffMat = GetOrCreateMaterial("M_Staff", new Color(0.55f, 0.38f, 0.20f));
+            var limbActiveMat = GetOrCreateMaterial("M_LimbActive", new Color(0.85f, 0.12f, 0.10f));
+
+            var heroStyle = GetOrCreateHeroStyle();
 
             var heroStats = GetOrCreateStats("FS_Hero", "Мастер", s => { });
             var staffStats = GetOrCreateStats("FS_StaffFighter", "Боец с посохом", s =>
@@ -70,11 +79,12 @@ namespace PutMastera.EditorTools
             CreateEnvironment(floorMat, wallMat, pillarMat);
             var fightCamera = CreateLightAndCamera();
 
-            var hero = CreateFighter("Hero", -2f, heroStats, heroMat, accentMat, null, null);
+            var hero = CreateFighter("Hero", -2f, heroStats, heroStyle, heroMat, accentMat, null, limbActiveMat, null);
             hero.gameObject.AddComponent<PlayerInputSource>();
             SetReference(hero.GetComponent<PlayerInputSource>(), "actions", controls);
 
-            var enemy = CreateFighter("StaffFighter", 2f, staffStats, enemyMat, accentMat, staffMat, hero);
+            // Соперник пока без приёмов и без ИИ — манекен (этап 5).
+            var enemy = CreateFighter("StaffFighter", 2f, staffStats, null, enemyMat, accentMat, staffMat, limbActiveMat, hero);
             enemy.gameObject.AddComponent<NeutralInputSource>();
             SetReference(hero, "opponent", enemy);
 
@@ -84,6 +94,9 @@ namespace PutMastera.EditorTools
             var overlay = systems.AddComponent<FighterDebugOverlay>();
             SetReference(overlay, "simulation", simulation);
             SetReference(overlay, "fightCamera", fightCamera);
+            var hitFeedback = systems.AddComponent<HitFeedback>();
+            SetReference(hitFeedback, "simulation", simulation);
+            SetReference(hitFeedback, "fightCamera", fightCamera);
 
             SetReferenceArray(fightCamera, "targets", hero, enemy);
             SetFloat(fightCamera, "arenaHalfWidth", ArenaHalfWidth);
@@ -143,8 +156,8 @@ namespace PutMastera.EditorTools
             return camGo.AddComponent<FightCamera>();
         }
 
-        private static Fighter CreateFighter(string name, float x, FighterStats stats, Material bodyMat,
-            Material accentMat, Material staffMat, Fighter opponent)
+        private static Fighter CreateFighter(string name, float x, FighterStats stats, MartialArtStyle style,
+            Material bodyMat, Material accentMat, Material staffMat, Material limbActiveMat, Fighter opponent)
         {
             var root = new GameObject(name);
             root.transform.position = new Vector3(x, 0f, 0f);
@@ -153,39 +166,137 @@ namespace PutMastera.EditorTools
             var visual = new GameObject("Visual");
             visual.transform.SetParent(root.transform, false);
 
-            var body = CreatePrimitive(PrimitiveType.Capsule, "Body", visual.transform, bodyMat, keepCollider: false);
+            // Torso: вся фигура, опора в ногах — её наклоняет PlaceholderPoseView (оглушение, падение).
+            var torso = new GameObject("Torso");
+            torso.transform.SetParent(visual.transform, false);
+
+            var body = CreatePrimitive(PrimitiveType.Capsule, "Body", torso.transform, bodyMat, keepCollider: false);
             body.transform.localPosition = new Vector3(0f, 0.9f, 0f);
             body.transform.localScale = new Vector3(0.6f, 0.9f, 0.6f);
 
             // «Нос» показывает, куда смотрит боец.
-            var nose = CreatePrimitive(PrimitiveType.Cube, "FacingMarker", visual.transform, accentMat, keepCollider: false);
+            var nose = CreatePrimitive(PrimitiveType.Cube, "FacingMarker", torso.transform, accentMat, keepCollider: false);
             nose.transform.localPosition = new Vector3(0f, 1.5f, 0.3f);
             nose.transform.localScale = new Vector3(0.18f, 0.1f, 0.15f);
 
-            var belt = CreatePrimitive(PrimitiveType.Cylinder, "Belt", visual.transform, accentMat, keepCollider: false);
+            var belt = CreatePrimitive(PrimitiveType.Cylinder, "Belt", torso.transform, accentMat, keepCollider: false);
             belt.transform.localPosition = new Vector3(0f, 0.95f, 0f);
             belt.transform.localScale = new Vector3(0.62f, 0.04f, 0.62f);
 
             if (staffMat != null)
             {
-                var staff = CreatePrimitive(PrimitiveType.Cylinder, "Staff", visual.transform, staffMat, keepCollider: false);
+                var staff = CreatePrimitive(PrimitiveType.Cylinder, "Staff", torso.transform, staffMat, keepCollider: false);
                 staff.transform.localPosition = new Vector3(0.38f, 1.0f, 0.15f);
                 staff.transform.localRotation = Quaternion.Euler(18f, 0f, 0f);
                 staff.transform.localScale = new Vector3(0.05f, 0.95f, 0.05f);
             }
+
+            // Временная «конечность» для ударов: её выдвигает PlaceholderAttackView.
+            var limb = CreatePrimitive(PrimitiveType.Cube, "Limb", visual.transform, accentMat, keepCollider: false);
+            limb.SetActive(false);
 
             var fighter = root.AddComponent<Fighter>();
             var motor = root.GetComponent<FighterMotor>();
             SetReference(motor, "visualRoot", visual.transform);
             SetFloat(motor, "arenaHalfWidth", ArenaHalfWidth);
             SetReference(fighter, "stats", stats);
+            if (style != null)
+                SetReference(fighter, "style", style);
             if (opponent != null)
                 SetReference(fighter, "opponent", opponent);
 
             var pose = visual.AddComponent<PlaceholderPoseView>();
             SetReference(pose, "fighter", fighter);
+            SetReference(pose, "torso", torso.transform);
+            SetReference(pose, "bodyRenderer", body.GetComponent<Renderer>());
+
+            var attackView = visual.AddComponent<PlaceholderAttackView>();
+            SetReference(attackView, "fighter", fighter);
+            SetReference(attackView, "limb", limb.transform);
+            SetReference(attackView, "limbRenderer", limb.GetComponent<Renderer>());
+            SetReference(attackView, "idleMaterial", accentMat);
+            SetReference(attackView, "activeMaterial", limbActiveMat);
 
             return fighter;
+        }
+
+        /// <summary>Базовые удары героя (этап 4). Существующие ассеты не перезаписываются.</summary>
+        private static MartialArtStyle GetOrCreateHeroStyle()
+        {
+            var jab = GetOrCreateMove("MV_Hero_Jab", "Джеб", m =>
+            {
+                m.button = FighterButtons.Punch;
+                m.stance = MoveStance.Standing;
+                m.height = AttackHeight.High;
+                m.weight = AttackWeight.Light;
+                m.startupFrames = 5; m.activeFrames = 3; m.recoveryFrames = 10;
+                m.hitboxOffset = new Vector2(0.75f, 1.45f); m.hitboxSize = new Vector2(0.4f, 0.25f);
+                m.forwardMovement = 0.05f;
+                m.damage = 5f; m.staminaCost = 4f;
+                m.hitstunFrames = 15; m.blockstunFrames = 9; m.hitstopFrames = 4; m.hitPushback = 0.25f;
+            });
+            var frontKick = GetOrCreateMove("MV_Hero_FrontKick", "Фронт-кик", m =>
+            {
+                m.button = FighterButtons.Kick;
+                m.stance = MoveStance.Standing;
+                m.height = AttackHeight.Mid;
+                m.weight = AttackWeight.Medium;
+                m.startupFrames = 9; m.activeFrames = 4; m.recoveryFrames = 16;
+                m.hitboxOffset = new Vector2(1.0f, 1.0f); m.hitboxSize = new Vector2(0.6f, 0.3f);
+                m.forwardMovement = 0.15f;
+                m.damage = 9f; m.staminaCost = 8f;
+                m.hitstunFrames = 20; m.blockstunFrames = 12; m.hitstopFrames = 6; m.hitPushback = 0.5f;
+            });
+            var crouchPunch = GetOrCreateMove("MV_Hero_CrouchPunch", "Удар из приседа", m =>
+            {
+                m.button = FighterButtons.Punch;
+                m.stance = MoveStance.Crouching;
+                m.height = AttackHeight.Mid;
+                m.weight = AttackWeight.Light;
+                m.startupFrames = 6; m.activeFrames = 3; m.recoveryFrames = 12;
+                m.hitboxOffset = new Vector2(0.7f, 0.75f); m.hitboxSize = new Vector2(0.4f, 0.25f);
+                m.forwardMovement = 0.03f;
+                m.damage = 5f; m.staminaCost = 4f;
+                m.hitstunFrames = 15; m.blockstunFrames = 9; m.hitstopFrames = 4; m.hitPushback = 0.25f;
+            });
+            var lowKick = GetOrCreateMove("MV_Hero_LowKick", "Лоу-кик", m =>
+            {
+                m.button = FighterButtons.Kick;
+                m.stance = MoveStance.Crouching;
+                m.height = AttackHeight.Low;
+                m.weight = AttackWeight.Medium;
+                m.startupFrames = 8; m.activeFrames = 4; m.recoveryFrames = 18;
+                m.hitboxOffset = new Vector2(0.95f, 0.2f); m.hitboxSize = new Vector2(0.7f, 0.25f);
+                m.forwardMovement = 0.1f;
+                m.damage = 7f; m.staminaCost = 7f;
+                m.hitstunFrames = 18; m.blockstunFrames = 11; m.hitstopFrames = 5; m.hitPushback = 0.4f;
+            });
+
+            var path = $"{StylesFolder}/ST_Hero_Basics.asset";
+            var existing = AssetDatabase.LoadAssetAtPath<MartialArtStyle>(path);
+            if (existing != null)
+                return existing;
+
+            var style = ScriptableObject.CreateInstance<MartialArtStyle>();
+            style.displayName = "Основы";
+            style.description = "Базовые удары мастера: джеб, фронт-кик, удар из приседа, лоу-кик.";
+            style.moves = new[] { jab, frontKick, crouchPunch, lowKick };
+            AssetDatabase.CreateAsset(style, path);
+            return style;
+        }
+
+        private static MoveData GetOrCreateMove(string assetName, string displayName, System.Action<MoveData> setup)
+        {
+            var path = $"{MovesFolder}/{assetName}.asset";
+            var existing = AssetDatabase.LoadAssetAtPath<MoveData>(path);
+            if (existing != null)
+                return existing;
+
+            var move = ScriptableObject.CreateInstance<MoveData>();
+            move.displayName = displayName;
+            setup(move);
+            AssetDatabase.CreateAsset(move, path);
+            return move;
         }
 
         private static GameObject CreatePrimitive(PrimitiveType type, string name, Transform parent, Material mat, bool keepCollider)

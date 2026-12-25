@@ -9,8 +9,8 @@ namespace PutMastera.Fighters.States
         Jump,       // реализовано
         Dash,       // реализовано
         Dodge,      // реализовано
-        Attack,     // этап 4
-        Hitstun,    // этап 4
+        Attack,     // реализовано
+        Hitstun,    // реализовано
         Block,      // этап 6
         Blockstun,  // этап 6
         Parry,      // этап 6
@@ -18,6 +18,6 @@ namespace PutMastera.Fighters.States
         Thrown,     // этап 8
         Knockdown,  // этап 8
         GetUp,      // этап 8
-        Defeated,   // этап 5
+        Defeated,   // реализовано (упал и лежит)
     }
 }

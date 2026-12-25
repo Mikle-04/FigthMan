@@ -17,6 +17,17 @@ namespace PutMastera.Fighters.States
             states[state.Id] = state;
         }
 
+        public T Get<T>() where T : FighterState
+        {
+            foreach (var state in states.Values)
+            {
+                if (state is T typed)
+                    return typed;
+            }
+
+            return null;
+        }
+
         public void ChangeState(FighterStateId id)
         {
             if (!states.TryGetValue(id, out var next))
@@ -25,20 +36,22 @@ namespace PutMastera.Fighters.States
             var previous = Current;
             previous?.Exit();
             Current = next;
-            Current.FramesInState = 0;
+            // -1: первый Tick нового состояния увидит кадр 0.
+            Current.FramesInState = -1;
             Current.Enter();
 
             if (previous != null)
                 StateChanged?.Invoke(previous.Id, id);
         }
 
+        /// <summary>
+        /// Номер кадра увеличивается ДО Tick, поэтому и в Tick, и в проверках после него
+        /// (попадания, неуязвимость) FramesInState — номер текущего кадра.
+        /// </summary>
         public void Tick()
         {
-            var state = Current;
-            state.Tick();
-            // Если Tick сменил состояние, новое начинает счёт с нуля.
-            if (Current == state)
-                state.FramesInState++;
+            Current.FramesInState++;
+            Current.Tick();
         }
     }
 }
