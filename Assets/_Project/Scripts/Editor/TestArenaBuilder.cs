@@ -71,13 +71,13 @@ namespace PutMastera.EditorTools
 
             var heroStyle = GetOrCreateHeroStyle();
             var staffStyle = GetOrCreateStaffStyle();
-            GetOrCreateAiProfile("AI_Staff_Easy", p =>
+            var staffAiEasy = GetOrCreateAiProfile("AI_Staff_Easy", p =>
             {
                 p.reactionFrames = 24; p.decisionIntervalFrames = 12; p.decisionJitterFrames = 6;
                 p.aggression = 0.35f; p.punishChance = 0.35f; p.defenseChance = 0.2f; p.mistakeChance = 0.25f;
             });
             var staffAi = GetOrCreateAiProfile("AI_Staff_Normal", p => { });
-            GetOrCreateAiProfile("AI_Staff_Hard", p =>
+            var staffAiHard = GetOrCreateAiProfile("AI_Staff_Hard", p =>
             {
                 p.reactionFrames = 11; p.decisionIntervalFrames = 5; p.decisionJitterFrames = 3;
                 p.aggression = 0.65f; p.punishChance = 0.85f; p.defenseChance = 0.7f; p.mistakeChance = 0.05f;
@@ -110,6 +110,7 @@ namespace PutMastera.EditorTools
             var overlay = systems.AddComponent<FighterDebugOverlay>();
             SetReference(overlay, "simulation", simulation);
             SetReference(overlay, "fightCamera", fightCamera);
+            SetReferenceArray(overlay, "difficulties", staffAiEasy, staffAi, staffAiHard);
             var hitFeedback = systems.AddComponent<HitFeedback>();
             SetReference(hitFeedback, "simulation", simulation);
             SetReference(hitFeedback, "fightCamera", fightCamera);

@@ -48,6 +48,21 @@ namespace PutMastera.AI
             brain = new AiBrain(profile, profile.seed);
         }
 
+        /// <summary>Сменить сложность прямо в бою (F7 на отладочной панели).</summary>
+        public void SetProfile(AiProfile newProfile)
+        {
+            if (newProfile == null)
+                return;
+
+            profile = newProfile;
+            brain = new AiBrain(profile, profile.seed);
+            opponentHistory.Clear();
+            scriptedFrames.Clear();
+            heldAction = AiAction.Idle;
+            framesToNextDecision = 0;
+            LastDecision = new AiDecision(AiAction.Idle, $"сложность: {profile.name}");
+        }
+
         public FighterInputFrame Sample()
         {
             var opponent = self.Opponent;

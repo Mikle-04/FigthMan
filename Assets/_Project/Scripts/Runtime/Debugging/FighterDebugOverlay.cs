@@ -12,13 +12,16 @@ namespace PutMastera.Debugging
 {
     /// <summary>
     /// Отладочная панель: состояние, ресурсы, ввод и решения ИИ каждого бойца, итог боя.
-    /// F1 — показать/скрыть, F2 — проверочная тряска камеры, F5 — начать бой заново, F6 — ИИ вкл/выкл.
+    /// F1 — показать/скрыть, F2 — проверочная тряска камеры, F5 — начать бой заново, F6 — ИИ вкл/выкл,
+    /// F7 — следующая сложность ИИ.
     /// </summary>
     public sealed class FighterDebugOverlay : MonoBehaviour
     {
         [SerializeField] private FightSimulation simulation;
         [SerializeField] private FightCamera fightCamera;
         [SerializeField] private bool visible = true;
+        [Tooltip("Профили ИИ, между которыми переключает F7 (по кругу).")]
+        [SerializeField] private AiProfile[] difficulties;
 
         private GUIStyle style;
         private GUIStyle bannerStyle;
@@ -37,6 +40,22 @@ namespace PutMastera.Debugging
                 SceneManager.LoadScene(SceneManager.GetActiveScene().name);
             if (keyboard.f6Key.wasPressedThisFrame)
                 ToggleAi();
+            if (keyboard.f7Key.wasPressedThisFrame)
+                CycleDifficulty();
+        }
+
+        private void CycleDifficulty()
+        {
+            if (simulation == null || difficulties == null || difficulties.Length == 0)
+                return;
+            foreach (var fighter in simulation.Fighters)
+            {
+                var ai = fighter != null ? fighter.GetComponent<AiInputSource>() : null;
+                if (ai == null)
+                    continue;
+                var index = System.Array.IndexOf(difficulties, ai.Profile);
+                ai.SetProfile(difficulties[(index + 1) % difficulties.Length]);
+            }
         }
 
         private void ToggleAi()
@@ -130,7 +149,7 @@ namespace PutMastera.Debugging
                 y += 118f;
             }
 
-            GUI.Box(new Rect(10, y, width, lineBox), "F1 — панель   F2 — тряска   F5 — заново   F6 — ИИ вкл/выкл", style);
+            GUI.Box(new Rect(10, y, width, lineBox), "F1 — панель   F2 — тряска   F5 — заново   F6 — ИИ вкл/выкл   F7 — сложность", style);
         }
 
         /// <summary>Временный итог боя (настоящий экран — этап 11–12). Игрок — боец с PlayerInputSource.</summary>
