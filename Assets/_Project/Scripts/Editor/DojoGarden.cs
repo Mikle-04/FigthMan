@@ -101,18 +101,12 @@ namespace PutMastera.EditorTools
             Prop(env, "Bush_B", new Vector3(8.1f, 0f, -3.5f), 1.1f, 60f);
             Prop(env, "Rock_A", new Vector3(-5.2f, 0f, -3.9f), 0.7f, 120f);
 
-            // Задник над крышей: дальняя зелень (крупные облачка кустов), уходит в дымку.
-            var rng = new System.Random(5);
-            for (var i = 0; i < 9; i++)
+            // Задник над крышей: дальняя линия деревьев из карточек листвы, уходит в дымку, тень не бросает.
+            var treeLine = Prop(env, "TreeLine", new Vector3(0f, 4.6f, 13f), 1.3f, 0f);
+            foreach (var r in treeLine != null ? treeLine.GetComponentsInChildren<Renderer>() : new Renderer[0])
             {
-                var far = Prop(env, rng.NextDouble() < 0.5 ? "Bush_A" : "Bush_B",
-                    new Vector3(-20f + i * 5f + (float)rng.NextDouble() * 2f, 3.4f + (float)rng.NextDouble() * 1.2f, 12f + (float)rng.NextDouble() * 3f),
-                    4.5f + (float)rng.NextDouble() * 2f, (float)rng.NextDouble() * 360f);
-                foreach (var r in far != null ? far.GetComponentsInChildren<Renderer>() : new Renderer[0])
-                {
-                    r.sharedMaterial = farGreen;
-                    r.shadowCastingMode = ShadowCastingMode.Off;
-                }
+                r.sharedMaterials = r.sharedMaterials.Select(_ => farGreen).ToArray();
+                r.shadowCastingMode = ShadowCastingMode.Off;
             }
         }
 
@@ -233,7 +227,6 @@ namespace PutMastera.EditorTools
             if (Built.TryGetValue(name, out var cached))
                 return cached;
 
-            var leaves = LeafTextures();
             var m = name switch
             {
                 "Sand" => Rake(Mat(name, new Color(1.08f, 1.07f, 1.05f), PolyHaven("stadium_limestone_gravel_floor", "2k"), 0.5f, 0.8f)),
@@ -247,15 +240,43 @@ namespace PutMastera.EditorTools
                 "CarvedStone" => Mat(name, new Color(0.8f, 0.82f, 0.84f), PolyHaven("rock_boulder_dry"), 1.6f, 0.8f),
                 "Foundation" => Mat(name, new Color(0.95f, 0.95f, 0.95f), PolyHaven("japanese_stone_wall"), 0.53f, 1.2f),
                 "Bamboo" => Mat(name, new Color(0.95f, 0.9f, 0.68f), PolyHaven("bamboo_veneer"), 1f, 0.8f),
-                "MapleRed" => Mat(name, new Color(0.86f, 0.24f, 0.13f), leaves, 1.6f, 1f),
-                "MapleOrange" => Mat(name, new Color(0.98f, 0.52f, 0.18f), leaves, 1.6f, 1f),
-                "Bush" => Mat(name, new Color(0.32f, 0.47f, 0.26f), leaves, 2.2f, 1f),
-                "FarGreen" => Mat(name, new Color(0.44f, 0.56f, 0.44f), leaves, 0.5f, 0.5f),
+                "MapleLeaves" => Foliage(name, Color.white, LeafCards("Maple", MaplePalette, 31)),
+                "BushLeaves" => Foliage(name, Color.white, LeafCards("Bush", BushPalette, 47)),
+                "FarGreen" => Foliage(name, new Color(0.78f, 0.86f, 0.9f), LeafCards("Bush", BushPalette, 47)),
                 "ShojiPaper" => Mat(name, new Color(0.99f, 0.97f, 0.92f), (WashiTexture(), null), 0.8f, 0f),
                 _ => Mat(name, fallback == default ? Color.gray : fallback, (null, null), 1f, 0f),
             };
             Built[name] = m;
             return m;
+        }
+
+        private static readonly Color[] MaplePalette =
+        {
+            new(0.72f, 0.1f, 0.07f), new(0.84f, 0.18f, 0.08f), new(0.92f, 0.32f, 0.1f),
+            new(0.96f, 0.5f, 0.14f), new(0.98f, 0.68f, 0.22f),
+        };
+
+        private static readonly Color[] BushPalette =
+        {
+            new(0.17f, 0.32f, 0.16f), new(0.24f, 0.42f, 0.2f), new(0.33f, 0.52f, 0.24f), new(0.45f, 0.6f, 0.3f),
+        };
+
+        /// <summary>Листва карточками: прозрачность по листьям, обе стороны, нормали кроны из модели, тень от листьев.</summary>
+        private static Material Foliage(string name, Color tint, Texture2D cards)
+        {
+            var mat = Mat(name, tint, (null, null), 1f, 0f);
+            mat.SetTexture("_BaseMap", cards);
+            mat.SetTextureScale("_BaseMap", Vector2.one);
+            mat.SetFloat("_Cutoff", 0.5f);
+            mat.SetFloat("_Cull", 0f);
+            SetKeyword(mat, "_ALPHATEST_ON", "_AlphaClip", true);
+            SetKeyword(mat, "_FOLIAGE", "_Foliage", true);
+            mat.renderQueue = (int)RenderQueue.AlphaTest;
+            mat.SetColor("_ShadowTint", new Color(0.46f, 0.42f, 0.72f));
+            mat.SetColor("_MidTint", new Color(0.86f, 0.78f, 0.9f));
+            mat.SetFloat("_StepSoftness", 0.22f); // крона — мягкий переход
+            mat.SetFloat("_RimStrength", 0.25f);  // просвет по краю кроны
+            return mat;
         }
 
         /// <summary>Тун-материал двора: создаётся или обновляется при каждой сборке (настройки задаёт генератор).</summary>
@@ -336,67 +357,63 @@ namespace PutMastera.EditorTools
         // ---------------------------------------------------------------- процедурные текстуры
 
         /// <summary>
-        /// Листва: плотный слой мелких пятипалых листьев разной яркости (оттенок даёт материал) и рельеф по ним.
-        /// Бесшовная (листья переносятся через край), зерно генератора фиксировано.
+        /// Карточка листвы: пучок пятипалых листьев с прозрачностью между ними (бесшовность не нужна — карточка целиком).
+        /// Цвет листа — из палитры, к центру пучка темнее (самозатенение), светлая жилка.
         /// </summary>
-        private static (Texture2D, Texture2D) LeafTextures()
+        private static Texture2D LeafCards(string name, Color[] palette, int seed)
         {
             const int size = 512;
-            const int count = 1500;
-            var albedoPath = $"{Root}/Textures/T_Dojo_Leaves.png";
-            var normalPath = $"{Root}/Textures/T_Dojo_Leaves_N.png";
-            var existingAlbedo = AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath);
-            var existingNormal = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
-            if (existingAlbedo != null && existingNormal != null)
-                return (existingAlbedo, existingNormal);
+            var path = $"{Root}/Textures/T_Dojo_{name}Cards.png";
+            var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (existing != null)
+                return existing;
 
-            var rng = new System.Random(12);
-            var tone = Enumerable.Repeat(0.42f, size * size).ToArray(); // просветы между листьями — тёмные
-            var height = new float[size * size];
-            for (var leaf = 0; leaf < count; leaf++)
+            var rng = new System.Random(seed);
+            var pixels = new Color[size * size]; // прозрачный фон
+            const float c = size / 2f;
+            for (var leaf = 0; leaf < 70; leaf++)
             {
-                float cx = (float)rng.NextDouble() * size, cy = (float)rng.NextDouble() * size;
-                var radius = 9f + (float)rng.NextDouble() * 9f;
+                var a = (float)rng.NextDouble() * Mathf.PI * 2f;
+                var r = Mathf.Sqrt((float)rng.NextDouble()) * size * 0.36f;
+                float cx = c + Mathf.Cos(a) * r, cy = c + Mathf.Sin(a) * r;
+                var radius = size * (0.05f + (float)rng.NextDouble() * 0.035f);
                 var turn = (float)rng.NextDouble() * Mathf.PI * 2f;
-                var brightness = 0.7f + (float)rng.NextDouble() * 0.3f;
-                var r = Mathf.CeilToInt(radius);
-                for (var dy = -r; dy <= r; dy++)
+                var colour = palette[rng.Next(palette.Length)];
+                var depth = 0.72f + 0.28f * (r / (size * 0.36f)); // ближе к центру пучка — темнее
+                var e = Mathf.CeilToInt(radius);
+                for (var dy = -e; dy <= e; dy++)
                 {
-                    for (var dx = -r; dx <= r; dx++)
+                    for (var dx = -e; dx <= e; dx++)
                     {
+                        int x = (int)cx + dx, y = (int)cy + dy;
+                        if (x < 0 || y < 0 || x >= size || y >= size)
+                            continue;
                         var d = Mathf.Sqrt(dx * dx + dy * dy) / radius;
                         var angle = Mathf.Atan2(dy, dx) + turn;
-                        // Пять долей клёна: радиус края зависит от угла.
-                        var edge = 0.55f + 0.45f * Mathf.Pow(Mathf.Abs(Mathf.Cos(angle * 2.5f)), 0.6f);
+                        // Пять острых долей клёна.
+                        var edge = 0.45f + 0.55f * Mathf.Pow(Mathf.Abs(Mathf.Cos(angle * 2.5f)), 2f);
                         if (d > edge)
                             continue;
-                        var x = ((int)cx + dx + size) % size;
-                        var y = ((int)cy + dy + size) % size;
-                        var i = y * size + x;
-                        var vein = Mathf.Abs(Mathf.Sin(angle * 2.5f)) < 0.06f ? 0.9f : 1f;
-                        tone[i] = brightness * (0.85f + 0.15f * (1f - d / edge)) * vein;
-                        height[i] = leaf / (float)count * 0.4f + (1f - d / edge) * 0.6f; // поздний лист — сверху
+                        var vein = Mathf.Abs(Mathf.Sin(angle * 2.5f)) < 0.07f && d < edge * 0.85f ? 1.12f : 1f;
+                        var shade = depth * (0.9f + 0.1f * (1f - d / edge)) * vein;
+                        pixels[y * size + x] = new Color(colour.r * shade, colour.g * shade, colour.b * shade, 1f);
                     }
                 }
             }
 
-            var albedo = SavePng(new Texture2D(size, size, TextureFormat.RGB24, false),
-                tone.Select(v => new Color(v, v, v)).ToArray(), albedoPath, TextureWrapMode.Repeat, false);
-
-            var normals = new Color[size * size];
-            for (var y = 0; y < size; y++)
-            {
-                for (var x = 0; x < size; x++)
-                {
-                    var hx = height[y * size + (x + 1) % size] - height[y * size + (x + size - 1) % size];
-                    var hy = height[(y + 1) % size * size + x] - height[(y + size - 1) % size * size + x];
-                    var n = new Vector3(-hx * 3f, -hy * 3f, 1f).normalized;
-                    normals[y * size + x] = new Color(n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f);
-                }
-            }
-
-            var normal = SavePng(new Texture2D(size, size, TextureFormat.RGB24, false), normals, normalPath, TextureWrapMode.Repeat, true);
-            return (albedo, normal);
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, true);
+            tex.SetPixels(pixels);
+            tex.Apply();
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(path);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.alphaIsTransparency = true;
+            importer.mipMapsPreserveCoverage = true; // листья не «тают» вдали
+            importer.alphaTestReferenceValue = 0.5f;
+            importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
         /// <summary>Бороздки грабель: 8 желобков на тайл (тайл 0,5 м), лёгкая волна вдоль — бесшовно.</summary>

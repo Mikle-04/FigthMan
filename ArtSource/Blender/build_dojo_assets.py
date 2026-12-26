@@ -80,52 +80,101 @@ def blob(bm, center, radius, rng, squash=0.7, subdiv=2, rough=0.18):
     return list({f for v in res["verts"] for f in v.link_faces})
 
 
+# ---------------------------------------------------------------- листва карточками
+
+def add_card(bm, center, size, rng, faces):
+    """Квадратная карточка листвы (UV 0..1 — вся текстура кластера листьев) в случайной ориентации."""
+    q = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))).normalized().to_track_quat('Z', 'Y')
+    q = q @ Matrix.Rotation(rng.uniform(0, math.tau), 3, 'Z').to_quaternion()
+    h = size / 2
+    corners = [Vector((-h, -h, 0)), Vector((h, -h, 0)), Vector((h, h, 0)), Vector((-h, h, 0))]
+    verts = [bm.verts.new(center + q @ c) for c in corners]
+    face = bm.faces.new(verts)
+    uv = bm.loops.layers.uv.verify()
+    for loop, coord in zip(face.loops, [(0, 0), (1, 0), (1, 1), (0, 1)]):
+        loop[uv].uv = coord
+    faces.append(face)
+    return face
+
+
+def finish_with_foliage_normals(obj, leaf_material_index, crown_center, stretch=Vector((1, 1, 1.25))):
+    """Нормали карточек — от центра кроны: свет ложится на крону как на цельный пушистый объём."""
+    mesh = obj.data
+    normals = []
+    for poly in mesh.polygons:
+        for li in poly.loop_indices:
+            if poly.material_index == leaf_material_index:
+                v = mesh.vertices[mesh.loops[li].vertex_index].co
+                d = v - crown_center
+                n = Vector((d.x / stretch.x, d.y / stretch.y, d.z / stretch.z)).normalized()
+                normals.append((n + Vector((0, 0, 0.25))).normalized())
+            else:
+                normals.append(mesh.corner_normals[li].vector.copy())
+    mesh.normals_split_custom_set(normals)
+
+
 # ---------------------------------------------------------------- клён
 
 def maple(name, seed, height=3.2):
+    """Японский клён: изогнутый ствол с расширением у корня, раскидистые ветви, крона из карточек листвы."""
     rng = random.Random(seed)
     bm = bmesh.new()
     bark_faces, leaf_faces = [], []
-    tips = []
-    nodes = []
+    tips, nodes = [], []
+
+    def bent_segment(start, direction, length, r1, r2, segs, pieces=3):
+        """Ветвь из нескольких кусков с изгибом — не прямая палка."""
+        p, d = start, direction.normalized()
+        for k in range(pieces):
+            d = (d + Vector((rng.uniform(-0.25, 0.25), rng.uniform(-0.25, 0.25), rng.uniform(-0.1, 0.15)))).normalized()
+            q = p + d * (length / pieces)
+            ra = r1 + (r2 - r1) * k / pieces
+            rb = r1 + (r2 - r1) * (k + 1) / pieces
+            bark_faces.extend(segment(bm, p, q, ra, rb, segs))
+            joint = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=ra * 1.02)
+            bmesh.ops.translate(bm, vec=p, verts=joint["verts"])
+            bark_faces.extend({f for v in joint["verts"] for f in v.link_faces})
+            p = q
+        return p, d
 
     def grow(start, direction, length, radius, depth):
-        end = start + direction.normalized() * length
-        bark_faces.extend(segment(bm, start, end, radius, radius * 0.72, 10 if depth < 2 else 6))
-        # Сустав в начале ветви: без него на стыке сегментов видна ступенька.
-        joint = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=radius * 1.02)
-        bmesh.ops.translate(bm, vec=start, verts=joint["verts"])
-        bark_faces.extend({f for v in joint["verts"] for f in v.link_faces})
+        end, d = bent_segment(start, direction, length, radius, radius * 0.7, 10 if depth < 2 else 6, 3 if depth < 3 else 2)
         if depth >= 2:
-            nodes.append(end)  # листва и вдоль ветвей — крона ярусная, не «шапка»
-        if depth >= 4 or length < 0.28:
+            nodes.append(end)
+        if depth >= 4 or length < 0.25:
             tips.append(end)
             return
         children = rng.randint(2, 3)
-        for i in range(children):
-            angle = rng.uniform(35, 62)
-            spin = (360 / children) * i + rng.uniform(-30, 30)
-            axis = direction.orthogonal().normalized()
-            rot = Matrix.Rotation(math.radians(spin), 3, direction.normalized()) @ Matrix.Rotation(math.radians(angle), 3, axis)
-            child = rot @ direction
-            child.z = max(child.z, 0.08)  # клён раскидистый, но ветви не уходят вниз
-            grow(end, child, length * rng.uniform(0.62, 0.76), radius * 0.68, depth + 1)
+        for c in range(children):
+            angle = rng.uniform(30, 58)
+            spin = (360 / children) * c + rng.uniform(-35, 35)
+            axis = d.orthogonal().normalized()
+            rot = Matrix.Rotation(math.radians(spin), 3, d) @ Matrix.Rotation(math.radians(angle), 3, axis)
+            child = rot @ d
+            child.z = max(child.z, 0.1)  # клён раскидистый, ветви не уходят вниз
+            grow(end, child, length * rng.uniform(0.64, 0.78), radius * 0.66, depth + 1)
 
-    # Низкое ветвление и наклонённый ствол — силуэт японского клёна.
-    trunk_top = Vector((rng.uniform(-0.35, 0.35), rng.uniform(-0.1, 0.1), height * 0.3))
-    bark_faces.extend(segment(bm, Vector((0, 0, 0)), trunk_top, 0.17, 0.12, 12))
-    grow(trunk_top, Vector((rng.uniform(-0.4, 0.4), rng.uniform(-0.2, 0.2), 1)), height * 0.32, 0.12, 0)
+    # Расширение у корня и наклонённый изогнутый ствол с низким ветвлением.
+    flare = bmesh.ops.create_cone(bm, cap_ends=True, segments=12, radius1=0.32, radius2=0.17, depth=0.35)
+    bmesh.ops.translate(bm, vec=Vector((0, 0, 0.17)), verts=flare["verts"])
+    bark_faces.extend({f for v in flare["verts"] for f in v.link_faces})
+    lean = Vector((rng.uniform(-0.45, 0.45), rng.uniform(-0.15, 0.15), 1))
+    trunk_top, trunk_dir = bent_segment(Vector((0, 0, 0.3)), lean, height * 0.32, 0.17, 0.12, 12, 4)
+    grow(trunk_top, trunk_dir, height * 0.3, 0.12, 0)
 
-    leaves_red, leaves_orange = [], []
-    for point, radius in [(t, (0.3, 0.46)) for t in tips] + [(n, (0.24, 0.36)) for n in nodes]:
-        c = point + Vector((rng.uniform(-0.2, 0.2), rng.uniform(-0.2, 0.2), rng.uniform(-0.05, 0.15)))
-        faces = blob(bm, c, rng.uniform(*radius), rng, squash=0.6)
-        (leaves_red if rng.random() < 0.6 else leaves_orange).extend(faces)
+    # Крона: плотные пучки карточек на концах ветвей и реже — вдоль ветвей.
+    for point, count, spread in [(t, 6, 0.42) for t in tips] + [(n, 2, 0.3) for n in nodes]:
+        for _ in range(count):
+            offset = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.6, 0.9))) * spread
+            add_card(bm, point + offset, rng.uniform(0.6, 0.9), rng, leaf_faces)
 
     tag_faces(bm, bark_faces, 0)
-    tag_faces(bm, leaves_red, 1)
-    tag_faces(bm, leaves_orange, 2)
-    return new_object(name, bm, [MAT["Bark"], MAT["MapleRed"], MAT["MapleOrange"]])
+    tag_faces(bm, leaf_faces, 1)
+    crown = sum(tips, Vector()) / max(len(tips), 1)
+    crown.z -= 0.25
+    obj = new_object(name, bm, [MAT["Bark"], MAT["MapleLeaves"]])
+    finish_with_foliage_normals(obj, 1, crown)
+    return obj
 
 
 # ---------------------------------------------------------------- фонарь, камни, кусты, ограда
@@ -156,11 +205,47 @@ def rock(name, seed, size):
 
 
 def bush(name, seed):
+    """Низкий куст: купол из карточек листвы, нормали — от центра купола."""
     rng = random.Random(seed)
     bm = bmesh.new()
-    for _ in range(4):
-        blob(bm, Vector((rng.uniform(-0.5, 0.5), rng.uniform(-0.25, 0.25), rng.uniform(0.25, 0.4))), rng.uniform(0.3, 0.45), rng, 0.75)
-    return new_object(name, bm, [MAT["Bush"]])
+    faces = []
+    for _ in range(46):
+        a = rng.uniform(0, math.tau)
+        r = math.sqrt(rng.random())
+        p = Vector((math.cos(a) * r * 0.75, math.sin(a) * r * 0.4, 0.18 + rng.uniform(0, 0.42) * (1 - r * 0.6)))
+        add_card(bm, p, rng.uniform(0.35, 0.55), rng, faces)
+    obj = new_object(name, bm, [MAT["BushLeaves"]])
+    finish_with_foliage_normals(obj, 0, Vector((0, 0, -0.1)), Vector((1.4, 1, 0.9)))
+    return obj
+
+
+def tree_line(length=52.0):
+    """Дальняя линия деревьев за крышей: купола крон из карточек, без стволов (их закрывает постройка)."""
+    rng = random.Random(77)
+    bm = bmesh.new()
+    faces = []
+    domes = []
+    x = -length / 2
+    while x < length / 2:
+        c = Vector((x, rng.uniform(-1.2, 1.2), rng.uniform(1.0, 2.6)))
+        r = rng.uniform(2.0, 3.2)
+        domes.append((c, r))
+        x += r * rng.uniform(1.0, 1.4)
+    for c, r in domes:
+        for _ in range(int(55 * r)):
+            d = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.3, 1))).normalized()
+            add_card(bm, c + d * r * rng.uniform(0.55, 1.0), rng.uniform(0.9, 1.3), rng, faces)
+    obj = new_object("TreeLine", bm, [MAT["BushLeaves"]])
+    # Нормали — от центра ближайшего купола: каждый купол освещён своим объёмом.
+    mesh = obj.data
+    normals = []
+    for poly in mesh.polygons:
+        for li in poly.loop_indices:
+            v = mesh.vertices[mesh.loops[li].vertex_index].co
+            c, _ = min(domes, key=lambda dr: (dr[0] - v).length / dr[1])
+            normals.append(((v - c).normalized() + Vector((0, 0, 0.3))).normalized())
+    mesh.normals_split_custom_set(normals)
+    return obj
 
 
 def bamboo_fence(width=2.4):
@@ -210,23 +295,22 @@ def export(objects, path):
         o.select_set(True)
     bpy.context.view_layer.objects.active = objects[0]
     bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={'MESH'}, axis_forward='-Z', axis_up='Y',
-                             apply_scale_options='FBX_SCALE_ALL', mesh_smooth_type='FACE', path_mode='STRIP')
+                             apply_scale_options='FBX_SCALE_ALL', mesh_smooth_type='OFF', path_mode='STRIP')
     print("FBX:", path)
 
 
 clear()
 MAT = {
     "Bark": material("Bark", (0.24, 0.16, 0.11)),
-    "MapleRed": material("MapleRed", (0.72, 0.18, 0.1)),
-    "MapleOrange": material("MapleOrange", (0.86, 0.42, 0.14)),
+    "MapleLeaves": material("MapleLeaves", (0.8, 0.25, 0.1)),
     "Stone": material("Stone", (0.55, 0.54, 0.5)),
     "CarvedStone": material("CarvedStone", (0.6, 0.6, 0.58)),
-    "Bush": material("Bush", (0.24, 0.36, 0.2)),
+    "BushLeaves": material("BushLeaves", (0.24, 0.36, 0.2)),
     "Bamboo": material("Bamboo", (0.63, 0.6, 0.38)),
     "DarkWood": material("DarkWood", (0.22, 0.16, 0.12)),
 }
 objs = [maple("Maple_A", 11), maple("Maple_B", 23, 2.6), lantern(), rock("Rock_A", 3, 0.45), rock("Rock_B", 5, 0.3),
-        rock("Rock_C", 9, 0.6), bush("Bush_A", 4), bush("Bush_B", 8), bamboo_fence()]
+        rock("Rock_C", 9, 0.6), bush("Bush_A", 4), bush("Bush_B", 8), bamboo_fence(), tree_line()]
 print("OBJECTS:", [(o.name, len(o.data.vertices)) for o in objs])
 if PREVIEW:
     preview(objs, PREVIEW)

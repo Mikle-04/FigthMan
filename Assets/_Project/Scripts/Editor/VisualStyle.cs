@@ -27,6 +27,9 @@ namespace PutMastera.EditorTools
             Debug.Log("Визуальный стиль применён к материалам и теням. Свет и постобработка — при создании арены.");
         }
 
+        /// <summary>Материалы окружения (Art/Environment) настраивает генератор арены — здесь их не трогаем.</summary>
+        private const string EnvironmentFolder = "Assets/_Project/Art/Environment";
+
         /// <summary>Все материалы бойцов и арены — на мягкий тун (имена свойств как у URP Lit: текстуры и цвета сохраняются).</summary>
         public static int ApplyMaterials()
         {
@@ -41,8 +44,10 @@ namespace PutMastera.EditorTools
             foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { "Assets/_Project/Art" }))
             {
                 var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (path.StartsWith(EnvironmentFolder))
+                    continue;
                 var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
-                if (mat == null || IsDebugMaterial(mat.name))
+                if (mat == null || IsDebugMaterial(mat.name) || !(mat.HasProperty("_BaseColor") || mat.HasProperty("_Color")))
                     continue;
 
                 if (mat.shader != shader)

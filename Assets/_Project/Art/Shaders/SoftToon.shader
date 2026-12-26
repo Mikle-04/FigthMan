@@ -37,6 +37,7 @@ Shader "PutMastera/SoftToon"
         [Toggle(_ALPHATEST_ON)] _AlphaClip ("Alpha clip (волосы, ресницы, глаза)", Float) = 0
         _Cutoff ("Порог альфы", Range(0, 1)) = 0.5
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Отсечение сторон", Float) = 2
+        [Toggle(_FOLIAGE)] _Foliage ("Листва (нормали кроны, без разворота на изнанке)", Float) = 0
     }
 
     SubShader
@@ -98,6 +99,7 @@ Shader "PutMastera/SoftToon"
             #pragma shader_feature_local _NORMALMAP
             #pragma shader_feature_local _TRIPLANAR
             #pragma shader_feature_local _DETAIL
+            #pragma shader_feature_local _FOLIAGE
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
@@ -198,7 +200,11 @@ Shader "PutMastera/SoftToon"
             half4 Frag(Varyings input, half facing : VFACE) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
-                half3 geomNormal = normalize(input.normalWS) * (facing < 0 ? -1 : 1);
+                #if defined(_FOLIAGE)
+                    half3 geomNormal = normalize(input.normalWS); // нормаль кроны одинакова с обеих сторон карточки
+                #else
+                    half3 geomNormal = normalize(input.normalWS) * (facing < 0 ? -1 : 1);
+                #endif
                 half4 baseColor;
                 half3 normalWS;
                 #if defined(_TRIPLANAR)

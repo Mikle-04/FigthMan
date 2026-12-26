@@ -47,10 +47,11 @@ Material:
     - _Detail: 0
     - _DetailBumpScale: 1
     - _DetailScale: 2
+    - _Foliage: 0
     - _RimPower: 3.5
-    - _RimStrength: 0.08
+    - _RimStrength: 0.04
     - _Smoothness: 0.25
-    - _SpecStrength: 0.06
+    - _SpecStrength: 0.03
     - _Step1: 0.02
     - _Step2: 0.42
     - _StepSoftness: 0.12
@@ -58,8 +59,8 @@ Material:
     - _TriplanarScale: 1.6
     m_Colors:
     - _BaseColor: {r: 0.8, g: 0.82, b: 0.84, a: 1}
-    - _MidTint: {r: 0.86, g: 0.84, b: 0.86, a: 1}
+    - _MidTint: {r: 0.84, g: 0.8, b: 0.92, a: 1}
     - _RimColor: {r: 1, g: 0.96, b: 0.9, a: 1}
-    - _ShadowTint: {r: 0.62, g: 0.6, b: 0.68, a: 1}
+    - _ShadowTint: {r: 0.5, g: 0.5, b: 0.78, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
