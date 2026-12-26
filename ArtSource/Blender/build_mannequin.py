@@ -450,57 +450,6 @@ def _arms(rig, upper, fore, hand=None):
             aim(rig, f"hand_fk.{s}", hand(sx))
 
 
-def thrower(rig, phase, behind=False):
-    """Бросающий: reach — тянется к сопернику, load — подсаживает на бедро/разворачивается, throw — бросает, finish — довод."""
-    stance(rig)
-    side = 1 if behind else -1  # через бедро — разворот спиной к сопернику; за спину — в другую сторону
-    if phase == "reach":
-        shift(rig, "torso", FORWARD * 0.12)
-        _arms(rig, lambda sx: v(0.15 * sx, 1, 0.2), lambda sx: v(-0.1 * sx, 1, 0.3), lambda sx: v(-0.1 * sx, 1, 0.1))
-    elif phase == "load":
-        shift(rig, "torso", FORWARD * 0.2 + UP * -0.12)
-        turn(rig, "torso", UP, 55 * side)
-        _legs(rig, v(0.18, 0.2, -1), v(0.08, -0.25, -1), v(-0.18, 0.2, -1), v(-0.08, -0.25, -1))
-        _arms(rig, lambda sx: v(0.35 * sx, 0.5, -0.3), lambda sx: v(-0.7 * sx, 0.3, 0.4))
-    elif phase in ("throw", "finish"):
-        bend = 35 if phase == "throw" else 50
-        shift(rig, "torso", FORWARD * 0.22 + UP * -0.16)
-        turn(rig, "torso", UP, (85 if not behind else 140) * side)
-        turn(rig, "chest", LEFT, bend)
-        _legs(rig, v(0.2, 0.15, -1), v(0.1, -0.3, -1), v(-0.2, 0.15, -1), v(-0.1, -0.3, -1))
-        if behind:
-            _arms(rig, lambda sx: v(0.2 * sx, -0.5, 0.8), lambda sx: v(-0.3 * sx, -0.7, 0.6))
-        else:
-            _arms(rig, lambda sx: v(0.2 * sx, 0.6, -0.75), lambda sx: v(-0.2 * sx, 0.4, -0.9))
-    elif phase == "recover":
-        turn(rig, "torso", UP, 25 * side)
-        turn(rig, "chest", LEFT, 15)
-
-
-def thrown(rig, phase, behind=False):
-    """Брошенный: pulled — тянут вперёд, lifted — отрывается, over — переворачивается, flat — горизонтально на спине."""
-    stance(rig)
-    spin = (lambda k: turn(rig, "torso", UP, 180 * k)) if behind else (lambda k: None)
-    if phase == "pulled":
-        turn(rig, "torso", LEFT, 22)
-        _arms(rig, lambda sx: v(0.4 * sx, 0.6, 0.5), lambda sx: v(0.2 * sx, 0.6, 0.6))
-    elif phase == "lifted":
-        turn(rig, "torso", LEFT, -35)
-        spin(0.33)
-        _legs(rig, v(0.12, 0.8, 0.3), v(0.1, 0.5, -0.4), v(-0.12, 0.6, 0.2), v(-0.1, 0.3, -0.6))
-        _arms(rig, lambda sx: v(0.9 * sx, 0.2, 0.4), lambda sx: v(0.9 * sx, 0.1, 0.6))
-    elif phase == "over":
-        turn(rig, "torso", LEFT, -75)
-        spin(0.66)
-        _legs(rig, v(0.12, 0.4, 0.9), v(0.1, 0.7, 0.5), v(-0.12, 0.3, 0.95), v(-0.1, 0.6, 0.6))
-        _arms(rig, lambda sx: v(0.85 * sx, -0.3, 0.5), lambda sx: v(0.7 * sx, -0.5, 0.6))
-    elif phase == "flat":
-        turn(rig, "torso", LEFT, -100)
-        spin(1.0)
-        _legs(rig, v(0.12, 0.3, 0.95), v(0.1, 0.6, 0.8), v(-0.12, 0.2, 1), v(-0.1, 0.5, 0.85))
-        _arms(rig, lambda sx: v(0.8 * sx, -0.2, 0.5), lambda sx: v(0.7 * sx, -0.4, 0.4))
-
-
 # ---------------------------------------------------------------- посох (этап 9Б)
 # Посох — отдельный меш, жёстко привязанный к DEF-hand.R: в Unity он лежит в руке так же, как здесь.
 # Правая рука держит посох, левая берётся за него (аналитический IK к точке хвата).
@@ -976,6 +925,192 @@ def build_combat_actions(rig):
     ]
 
 
+# ---------------------------------------------------------------- реалистичные броски (боевая система)
+# Бросок вперёд — задняя подножка (о-сото-гари): соперник остаётся спереди и падает на спину, подъём не нужен.
+# Бросок назад — через бедро (о-гоши): разворот спиной (его делает корень в Unity — ThrowData.attackerTurns),
+# подсед, наклон; соперник переворачивается ВПЕРЁД через бедро и приземляется на спину за бросающим.
+# Тайминг — как у ThrowData: бросающий throwFrames + attackerRecoveryFrames, брошенный — до releaseFrame.
+# В конце клипа брошенный уже лежит у пола (корпус опущен) — клип лежания продолжает без скачка.
+
+def reaper(rig, phase):
+    """Бросающий, задняя подножка: grip — хват, step — шаг сбоку и выведение из равновесия, swing — мах ногой вперёд,
+    reap — подбив назад с наклоном корпуса, follow — довод, recover — нога на пол."""
+    stance(rig)
+    if phase == "grip":
+        shift(rig, "torso", FORWARD * 0.10)
+        aim(rig, "upper_arm_fk.L", v(0.15, 1, 0.25))
+        aim(rig, "forearm_fk.L", v(-0.1, 1, 0.35))
+        aim(rig, "upper_arm_fk.R", v(-0.2, 0.9, -0.2))
+        aim(rig, "forearm_fk.R", v(0.1, 1, 0.1))
+        return
+    if phase == "recover":
+        shift(rig, "torso", FORWARD * 0.08)
+        turn(rig, "torso", LEFT, 18)
+        return
+    # Руки: левая толкает ворот вверх-назад, правая тянет рукав вниз к себе.
+    aim(rig, "upper_arm_fk.L", v(0.15, 0.9, 0.45))
+    aim(rig, "forearm_fk.L", v(-0.15, 0.8, 0.6))
+    aim(rig, "upper_arm_fk.R", v(-0.3, 0.3, -0.9))
+    aim(rig, "forearm_fk.R", v(0.1, 0.9, -0.3))
+    if phase == "step":
+        shift(rig, "torso", FORWARD * 0.14 + UP * -0.04)
+        turn(rig, "torso", LEFT, 8)
+        _leg(rig, "L", v(0.18, 0.75, -1), v(0.08, -0.15, -1))
+        _leg(rig, "R", v(-0.12, -0.55, -1), v(-0.06, -0.8, -0.9))
+    elif phase == "swing":
+        shift(rig, "torso", FORWARD * 0.16 + UP * -0.02)
+        turn(rig, "torso", LEFT, 12)
+        _leg(rig, "L", v(0.18, 0.55, -1), v(0.08, 0.05, -1))
+        _leg(rig, "R", v(-0.1, 0.85, -0.45), v(-0.08, 0.5, -0.85))
+    elif phase in ("reap", "follow"):
+        bend = 50 if phase == "reap" else 58
+        shift(rig, "torso", FORWARD * 0.18 + UP * -0.03)
+        turn(rig, "torso", LEFT, bend)
+        _leg(rig, "L", v(0.18, 0.45, -1), v(0.08, 0.1, -1))
+        _leg(rig, "R", v(-0.1, -0.75, -0.55), v(-0.1, -0.85, -0.3), v(-0.2, -0.6, -0.8))
+        aim(rig, "upper_arm_fk.L", v(0.2, 0.8, -0.5))
+        aim(rig, "forearm_fk.L", v(0, 0.9, -0.45))
+        aim(rig, "upper_arm_fk.R", v(-0.25, 0.6, -0.75))
+        aim(rig, "forearm_fk.R", v(0.05, 0.8, -0.6))
+
+
+def reaped(rig, phase):
+    """Брошенный задней подножкой: held — в захвате, off — завален на пятки, swept — ноги выбиты, falling — падает, flat — на спине."""
+    stance(rig)
+    if phase == "held":
+        turn(rig, "torso", LEFT, -4)
+        _arms(rig, lambda sx: v(0.3 * sx, 0.8, 0.1), lambda sx: v(0.0, 0.8, 0.6))
+    elif phase == "off":
+        shift(rig, "torso", FORWARD * -0.08)
+        turn(rig, "torso", LEFT, -18)
+        _leg(rig, "L", v(0.1, 0.45, -1), v(0.06, 0.25, -1))
+        _arms(rig, lambda sx: v(0.5 * sx, 0.4, 0.3), lambda sx: v(0.3 * sx, 0.6, 0.6))
+    elif phase == "swept":
+        shift(rig, "torso", FORWARD * -0.10 + UP * -0.25)
+        turn(rig, "torso", LEFT, -55)
+        _leg(rig, "L", v(0.12, 0.9, 0.1), v(0.1, 0.9, -0.2))
+        _leg(rig, "R", v(-0.12, 0.5, -0.7), v(-0.1, 0.1, -1))
+        _arms(rig, lambda sx: v(0.9 * sx, 0.1, 0.4), lambda sx: v(0.8 * sx, 0.3, 0.5))
+    elif phase == "falling":
+        shift(rig, "torso", FORWARD * -0.10 + UP * -0.55)
+        turn(rig, "torso", LEFT, -82)
+        _leg(rig, "L", v(0.12, 0.6, 0.8), v(0.1, 0.9, 0.3))
+        _leg(rig, "R", v(-0.12, 0.7, 0.5), v(-0.1, 0.6, -0.5))
+        _arms(rig, lambda sx: v(0.9 * sx, -0.2, 0.0), lambda sx: v(0.9 * sx, 0.2, 0.1))
+    elif phase == "flat":
+        shift(rig, "torso", FORWARD * -0.10 + UP * -0.80)
+        turn(rig, "torso", LEFT, -92)
+        turn(rig, "head", LEFT, 18)  # подбородок к груди — затылок не бьётся о пол
+        _leg(rig, "L", v(0.14, 1, 0.12), v(0.12, 1, -0.1))
+        _leg(rig, "R", v(-0.14, 1, 0.3), v(-0.12, 0.6, -0.6))
+        _arms(rig, lambda sx: v(0.95 * sx, -0.1, -0.25), lambda sx: v(0.9 * sx, 0.3, -0.2))  # руки хлопают о пол
+
+
+def hip_thrower(rig, phase):
+    """Бросающий через бедро (уже развёрнут спиной — поворот делает корень): turn — подсед спиной к сопернику,
+    load — соперник на пояснице, kake — ноги выпрямляются, корпус складывается, release — довод вниз, recover."""
+    stance(rig)
+    turn(rig, "torso", UP, 20)  # стойка — боком (−20°); в броске бёдра ровно
+    if phase == "grip":
+        shift(rig, "torso", FORWARD * 0.12)
+        _arms(rig, lambda sx: v(0.15 * sx, 1, 0.2), lambda sx: v(-0.1 * sx, 1, 0.3), lambda sx: v(-0.1 * sx, 1, 0.1))
+        return
+    if phase == "recover":
+        shift(rig, "torso", UP * -0.04)
+        turn(rig, "torso", LEFT, 20)
+        return
+    parallel = lambda bent: _legs(rig, v(0.2, 0.25 if bent else 0.08, -1), v(0.08, -0.45 if bent else -0.15, -1),
+                                  v(-0.2, 0.25 if bent else 0.08, -1), v(-0.08, -0.45 if bent else -0.15, -1))
+    if phase == "turn":
+        shift(rig, "torso", FORWARD * -0.12 + UP * -0.20)
+        turn(rig, "torso", LEFT, 10)
+        parallel(True)
+        aim(rig, "upper_arm_fk.R", v(-0.6, -0.5, -0.3))   # правая — назад, вокруг пояса соперника
+        aim(rig, "forearm_fk.R", v(0.3, -0.8, 0.1))
+        aim(rig, "upper_arm_fk.L", v(0.4, 0.5, 0.1))      # левая тянет руку соперника через грудь
+        aim(rig, "forearm_fk.L", v(-0.5, 0.5, 0.2))
+    elif phase == "load":
+        shift(rig, "torso", FORWARD * -0.10 + UP * -0.22)
+        turn(rig, "torso", LEFT, 30)
+        parallel(True)
+        aim(rig, "upper_arm_fk.R", v(-0.6, -0.4, -0.4))
+        aim(rig, "forearm_fk.R", v(0.3, -0.7, 0.0))
+        aim(rig, "upper_arm_fk.L", v(0.4, 0.6, -0.1))
+        aim(rig, "forearm_fk.L", v(-0.5, 0.6, 0.0))
+    elif phase in ("kake", "release"):
+        bend = 70 if phase == "kake" else 82
+        shift(rig, "torso", UP * (-0.06 if phase == "kake" else -0.10))
+        turn(rig, "torso", LEFT, bend)
+        turn(rig, "chest", UP, 25)
+        parallel(False)
+        if phase == "kake":
+            aim(rig, "upper_arm_fk.L", v(0.3, 0.7, -0.6))
+            aim(rig, "forearm_fk.L", v(-0.2, 0.8, -0.5))
+            aim(rig, "upper_arm_fk.R", v(-0.3, 0.4, -0.8))
+            aim(rig, "forearm_fk.R", v(0.1, 0.9, -0.4))
+        else:
+            _arms(rig, lambda sx: v(0.2 * sx, 0.6, -0.8), lambda sx: v(0.0, 0.8, -0.6))
+
+
+def hip_thrown(rig, phase):
+    """Брошенный через бедро: переворот ВПЕРЁД (0 → 270°) с разворотом на 180° — приземление на спину за бросающим."""
+    stance(rig)
+    pitch, spin, drop = {"pulled": (20, 0.0, 0.0), "loaded": (60, 0.2, 0.0), "over": (125, 0.5, -0.05),
+                         "inverted": (195, 0.8, -0.30), "landing": (245, 1.0, -0.58), "flat": (270, 1.0, -0.80)}[phase]
+    if drop:
+        shift(rig, "torso", UP * drop)
+    turn(rig, "torso", LEFT, pitch)
+    if spin:
+        turn(rig, "torso", UP, 180 * spin)
+    if phase == "pulled":
+        _arms(rig, lambda sx: v(0.4 * sx, 0.6, 0.5), lambda sx: v(0.2 * sx, 0.6, 0.6))
+    elif phase == "flat":
+        turn(rig, "head", LEFT, 18)
+    # Конечности задаются в пространстве арматуры — поворачиваем их вместе с корпусом.
+    if phase in ("loaded", "over", "inverted", "landing", "flat"):
+        body = Matrix.Rotation(math.radians(180 * spin), 3, 'Z') @ Matrix.Rotation(math.radians(pitch), 3, 'X')
+        d = lambda x, y, z: (body @ v(x, y, z)).normalized()
+        tuck = {"loaded": 0.2, "over": 0.7, "inverted": 0.9, "landing": 0.5, "flat": 0.15}[phase]
+        # ноги: от прямых (0) к сгруппированным (1); локально: −z — вдоль тела вниз, y — вперёд
+        aim(rig, "thigh_fk.L", d(0.12, 0.9 * tuck, -1 + 0.6 * tuck))
+        aim(rig, "shin_fk.L", d(0.1, -0.5 * tuck, -1))
+        aim(rig, "thigh_fk.R", d(-0.12, 0.6 * tuck, -1 + 0.4 * tuck))
+        aim(rig, "shin_fk.R", d(-0.1, -0.7 * tuck, -1))
+        out = 0.9 if phase in ("landing", "flat") else 0.5
+        for s, sx in (("L", 1), ("R", -1)):
+            aim(rig, f"upper_arm_fk.{s}", d(out * sx, 0.4, 0.3 if phase != "flat" else -0.1))
+            aim(rig, f"forearm_fk.{s}", d(out * sx, 0.5, 0.4 if phase != "flat" else 0.0))
+
+
+def build_throw_actions(rig):
+    return [
+        # Лежит на спине после броска (та же поза, что в конце клипов брошенного): ногами к сопернику.
+        make_action(rig, "LyingBack", [(0, reaped, {"phase": "flat"}), (30, reaped, {"phase": "flat"})]),
+        # Задняя подножка: 36 кадров броска (отпускание 28) + 12 восстановления = 48.
+        make_action(rig, "HipThrow", [
+            (0, stance, {}), (5, reaper, {"phase": "grip"}), (12, reaper, {"phase": "step"}),
+            (18, reaper, {"phase": "swing"}), (23, reaper, {"phase": "reap"}), (28, reaper, {"phase": "follow"}),
+            (38, reaper, {"phase": "recover"}), (48, stance, {}),
+        ]),
+        make_action(rig, "HipThrown", [
+            (0, reaped, {"phase": "held"}), (10, reaped, {"phase": "off"}), (18, reaped, {"phase": "swept"}),
+            (23, reaped, {"phase": "falling"}), (28, reaped, {"phase": "flat"}),
+        ]),
+        # Через бедро: 40 кадров броска (отпускание 32) + 12 = 52. Разворот спиной — корень (Unity), кадры 5–13.
+        # Соперник отрывается от пола, когда бросающий уже подсел (кадр 17), и идёт через бедро на кадрах 18–30.
+        make_action(rig, "BackThrow", [
+            (0, stance, {}), (6, hip_thrower, {"phase": "grip"}), (12, hip_thrower, {"phase": "turn"}),
+            (17, hip_thrower, {"phase": "load"}), (23, hip_thrower, {"phase": "kake"}), (30, hip_thrower, {"phase": "release"}),
+            (42, hip_thrower, {"phase": "recover"}), (52, stance, {}),
+        ]),
+        make_action(rig, "BackThrown", [
+            (0, hip_thrown, {"phase": "pulled"}), (12, hip_thrown, {"phase": "pulled"}), (18, hip_thrown, {"phase": "loaded"}),
+            (23, hip_thrown, {"phase": "over"}), (27, hip_thrown, {"phase": "inverted"}), (30, hip_thrown, {"phase": "landing"}),
+            (32, hip_thrown, {"phase": "flat"}),
+        ]),
+    ]
+
+
 def key_pose(rig, frame):
     for bone in controls(rig):
         bone.keyframe_insert("location", frame=frame)
@@ -991,9 +1126,20 @@ def make_action(rig, name, keys):
     action.use_fake_user = True
     rig.animation_data_create()
     rig.animation_data.action = action
+    previous = {}
     for frame, pose, kwargs in keys:
         reset_pose(rig)
         pose(rig, **kwargs)
+        # Соседние ключи — в одной полусфере кватернионов: иначе большой поворот (переворот в броске)
+        # интерполируется «длинной дорогой» через обратное вращение.
+        for bone in controls(rig):
+            if bone.rotation_mode != 'QUATERNION':
+                continue
+            q = bone.rotation_quaternion.copy()
+            if bone.name in previous and q.dot(previous[bone.name]) < 0:
+                q.negate()
+                bone.rotation_quaternion = q
+            previous[bone.name] = q
         key_pose(rig, frame)
     return action
 
@@ -1023,42 +1169,7 @@ def build_actions(rig):
             (21, kick_chamber, {}),
             (29, stance, {}),
         ]),
-        # Бросок через бедро: 36 кадров броска (отпускание 28) + 12 восстановления = 48.
-        make_action(rig, "HipThrow", [
-            (0, stance, {}),
-            (6, thrower, {"phase": "reach"}),
-            (14, thrower, {"phase": "load"}),
-            (22, thrower, {"phase": "throw"}),
-            (28, thrower, {"phase": "finish"}),
-            (38, thrower, {"phase": "recover"}),
-            (48, stance, {}),
-        ]),
-        # Брошенный через бедро: до отпускания, 28 кадров.
-        make_action(rig, "HipThrown", [
-            (0, thrown, {"phase": "pulled"}),
-            (8, thrown, {"phase": "lifted"}),
-            (16, thrown, {"phase": "over"}),
-            (24, thrown, {"phase": "flat"}),
-            (28, thrown, {"phase": "flat"}),
-        ]),
-        # Бросок за спину: 40 кадров (отпускание 32) + 12 = 52.
-        make_action(rig, "BackThrow", [
-            (0, stance, {}),
-            (6, thrower, {"phase": "reach", "behind": True}),
-            (16, thrower, {"phase": "load", "behind": True}),
-            (26, thrower, {"phase": "throw", "behind": True}),
-            (32, thrower, {"phase": "finish", "behind": True}),
-            (42, thrower, {"phase": "recover", "behind": True}),
-            (52, stance, {}),
-        ]),
-        # Брошенный за спину: 32 кадра, переворот с разворотом на 180°.
-        make_action(rig, "BackThrown", [
-            (0, thrown, {"phase": "pulled", "behind": True}),
-            (10, thrown, {"phase": "lifted", "behind": True}),
-            (18, thrown, {"phase": "over", "behind": True}),
-            (26, thrown, {"phase": "flat", "behind": True}),
-            (32, thrown, {"phase": "flat", "behind": True}),
-        ]),
+        # Броски (задняя подножка, через бедро) — build_throw_actions.
         # Посох. Длины = кадры приёмов (замах + активные + восстановление): выпад 12+4+20, размах 16+6+26, подсечка 14+5+24.
         make_action(rig, "StaffIdle", [
             (0, staff_stance, {}),
@@ -1225,7 +1336,7 @@ def main():
     broken = fix_def_hierarchy(rig)
     mannequin = build_mannequin(rig)
     staff = build_staff(rig)
-    actions = build_actions(rig) + build_combat_actions(rig)
+    actions = build_actions(rig) + build_combat_actions(rig) + build_throw_actions(rig)
     print("ACTIONS:", [(a.name, tuple(a.frame_range)) for a in actions])
     print("RESULT deform bones:", sum(1 for b in rig.data.bones if b.use_deform), "broken:", broken)
 

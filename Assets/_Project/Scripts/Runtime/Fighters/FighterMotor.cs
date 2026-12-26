@@ -23,6 +23,35 @@ namespace PutMastera.Fighters
         /// <summary>+1 — смотрит вправо, -1 — влево.</summary>
         public int Facing { get; private set; } = 1;
 
+        private float visualYawOffset, previousVisualYawOffset;
+
+        /// <summary>
+        /// Доворот модели вокруг вертикали поверх направления взгляда, градусы (разворот спиной в броске через бедро).
+        /// Только визуал: симуляция его не видит. Задаётся каждый кадр симуляции; 0 — обычное поведение.
+        /// </summary>
+        public float VisualYawOffset
+        {
+            get => visualYawOffset;
+            set
+            {
+                previousVisualYawOffset = visualYawOffset;
+                visualYawOffset = value;
+            }
+        }
+
+        /// <summary>Снять доворот: если модель уже развернулась больше чем наполовину — боец теперь смотрит в ту сторону.</summary>
+        public void ReleaseVisualYaw()
+        {
+            if (Mathf.Abs(visualYawOffset) > 90f)
+            {
+                Facing = -Facing;
+                if (visualRoot != null)
+                    visualRoot.rotation = FacingRotation(); // тот же поворот, без рывка
+            }
+
+            visualYawOffset = previousVisualYawOffset = 0f;
+        }
+
         /// <summary>Скорость по X в м/с. Задаётся состояниями каждый кадр симуляции.</summary>
         public float VelocityX { get; set; }
 
@@ -118,6 +147,7 @@ namespace PutMastera.Fighters
         public void HoldStill()
         {
             previousSimPosition = simPosition;
+            previousVisualYawOffset = visualYawOffset;
         }
 
         /// <summary>
@@ -143,6 +173,14 @@ namespace PutMastera.Fighters
                 ? Mathf.Clamp01((Time.time - Time.fixedTime) / Time.fixedDeltaTime)
                 : 1f;
             visualRoot.position = Vector3.Lerp(previousSimPosition, simPosition, alpha);
+            if (visualYawOffset != 0f || previousVisualYawOffset != 0f)
+            {
+                // Доворот ведёт состояние по кадрам боя — интерполируем так же, как позицию.
+                var yaw = Mathf.Lerp(previousVisualYawOffset, visualYawOffset, alpha);
+                visualRoot.rotation = FacingRotation() * Quaternion.Euler(0f, yaw, 0f);
+                return;
+            }
+
             visualRoot.rotation = Quaternion.RotateTowards(visualRoot.rotation, FacingRotation(), visualTurnSpeed * Time.deltaTime);
         }
 

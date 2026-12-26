@@ -194,6 +194,7 @@ namespace PutMastera.EditorTools
 
             // Реалистичный темп (вариант B): приёмы созданы с базовыми кадрами и маршрутами — перевод по таблице MoveRetiming.
             MoveRetiming.Apply();
+            ThrowTuning.Apply();
 
             // Визуальный стиль (этап 10Е): мягкий тун, свет, атмосфера неба, постобработка, тени.
             VisualStyle.ApplyMaterials();

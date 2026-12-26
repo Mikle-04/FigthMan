@@ -152,6 +152,9 @@ namespace PutMastera.EditorTools
                     set.dashBack = lungeBack;
                 if (own.TryGetValue("DodgeBack", out var dodge))
                     set.dodgeBack = dodge;
+                // После броска — лежит так же, как заканчивается клип брошенного (Mixamo «Lying» смещён от корня на 1,2 м).
+                if (own.TryGetValue("LyingBack", out var lying))
+                    set.knockdown = lying;
             }
 
             OwnMovement(hero);

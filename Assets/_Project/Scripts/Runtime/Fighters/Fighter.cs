@@ -328,6 +328,13 @@ namespace PutMastera.Fighters
 
             var damage = data.damage * (counter ? 1.5f : 1f);
             var defeated = Resources.ApplyDamage(damage);
+            if (data.throwsBehind && thrower != null)
+            {
+                // Перелетел за спину бросающему: сразу лежит ногами к нему (клип брошенного заканчивается именно так).
+                // Поворот — мгновенно вместе с моделью, иначе тело проворачивалось бы на полу при подъёме.
+                Motor.SetFacing(thrower.Motor.Position.x >= Motor.Position.x ? 1 : -1);
+                Motor.SnapVisual();
+            }
             var graph = thrower != null && thrower.Style != null ? thrower.Style.contextGraph : null;
             if (!defeated && data.leadsToGround && graph != null && PairSession.Begin(graph, thrower, this, ContextNode.GroundSide))
             {

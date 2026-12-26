@@ -113,6 +113,7 @@ namespace PutMastera.Animation
         private PoseInertializer inertializer;
         private bool wasSmooth;
         private bool hadUpper;
+        private float lastRootYaw;
 
         private FighterState lastState;
         private int lastFramesInState;
@@ -200,6 +201,12 @@ namespace PutMastera.Animation
                 lastBlendFrame = renderFrame;
 
                 graph.Evaluate(0f);
+                // Модель мгновенно развернули (после броска за спину): поза меняется вместе с корнем,
+                // инерционная поправка в локальных осях костей дала бы оборот тела на месте — не гасим.
+                var rootYaw = transform.eulerAngles.y;
+                if (Mathf.Abs(Mathf.DeltaAngle(rootYaw, lastRootYaw)) > 60f)
+                    inertializer.Reset();
+                lastRootYaw = rootYaw;
                 inertializer.Apply(renderFrame, switched, blend);
                 return;
             }

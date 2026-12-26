@@ -52,11 +52,19 @@ namespace PutMastera.Fighters.States
         {
             Fighter.InputBuffer.BeginContext(); // нажатия до/во время броска не «просачиваются» дальше
             Fighter.Motor.Kinematic = false;
+            Fighter.Motor.ReleaseVisualYaw(); // развернулся спиной в броске — остаётся лицом к упавшему
         }
 
         public override void Tick()
         {
             var frame = FramesInState;
+
+            if (Throw.attackerTurns)
+            {
+                // Разворот спиной к сопернику (через бедро): модель плавно поворачивается, симуляция — нет.
+                var turn = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(Throw.attackerTurnSpan.x, Throw.attackerTurnSpan.y, Throw.Progress(frame)));
+                Fighter.Motor.VisualYawOffset = 180f * turn;
+            }
 
             if (!Released)
             {
