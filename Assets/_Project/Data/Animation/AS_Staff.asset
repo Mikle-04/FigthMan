@@ -21,10 +21,10 @@ MonoBehaviour:
   dash: {fileID: 0}
   dodgeBack: {fileID: -203655887218126122, guid: c573d2d8bbef65947b45db2f903d8eab, type: 3}
   dodgeForward: {fileID: 0}
-  block: {fileID: 4061839508520268033, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
+  block: {fileID: 7273580365789089205, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
   crouchBlock: {fileID: -203655887218126122, guid: e67888d482f9a7541abadc10563e6a81, type: 3}
-  blockHit: {fileID: -2061910772549006292, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
-  parry: {fileID: 4061839508520268033, guid: 474c207a3b731294080e198518e38521, type: 3}
+  blockHit: {fileID: 465341254812965728, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
+  parry: {fileID: -5967518897226245462, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
   hitHigh: {fileID: -203655887218126122, guid: 85c679453dd5b1b419815ba4ffc0b84f, type: 3}
   hitLow: {fileID: -203655887218126122, guid: 032251560cfc6f84392f64a76cc3cfc0, type: 3}
   hitBody: {fileID: -203655887218126122, guid: 032251560cfc6f84392f64a76cc3cfc0, type: 3}

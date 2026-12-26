@@ -56,20 +56,38 @@ MonoBehaviour:
     - serializedVersion: 3
       time: 0
       value: 0.7
-      inSlope: 0
-      outSlope: 0
+      inSlope: -1.1666666
+      outSlope: -1.1666666
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
-      outWeight: 0
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 0.3
+      value: 0.35
+      inSlope: -0.33333328
+      outSlope: -0.33333328
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 0.7
+      value: 0.55
+      inSlope: 1.3333334
+      outSlope: 1.3333334
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
     - serializedVersion: 3
       time: 1
-      value: 1.4
-      inSlope: 0
-      outSlope: 0
+      value: 1.2
+      inSlope: 2.1666667
+      outSlope: 2.1666667
       tangentMode: 0
       weightedMode: 0
-      inWeight: 0
+      inWeight: 0.33333334
       outWeight: 0
     m_PreInfinity: 2
     m_PostInfinity: 2

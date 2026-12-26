@@ -24,8 +24,8 @@ MonoBehaviour:
   techWindowFrames: 0
   damage: 16
   knockdownFrames: 54
-  attackerClip: {fileID: -7754000622063614085, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
-  defenderClip: {fileID: -8440340790261280928, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
+  attackerClip: {fileID: -5553560696843900070, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
+  defenderClip: {fileID: 473062961204599162, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
   attackerForward:
     serializedVersion: 2
     m_Curve:

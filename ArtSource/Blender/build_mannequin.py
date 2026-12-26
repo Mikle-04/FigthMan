@@ -672,6 +672,79 @@ def staff_sweep(rig, phase):
         staff_arms(rig, v(0.2, 0.8, -0.5), v(0.1, 0.95, -0.3), v(0.8, 0.6, -0.25))
 
 
+def staff_block(rig, phase="hold"):
+    """Блок посохом: посох почти вертикально перед корпусом, руки разведены по древку."""
+    stance(rig)
+    if phase == "hit":  # удар в блок: корпус и посох откидывает назад
+        turn(rig, "torso", LEFT, -8)
+        staff_arms(rig, v(-0.3, 0.15, -0.9), v(0.65, 0.55, 0.25), v(0.1, -0.15, 1))
+    else:
+        turn(rig, "chest", UP, 10)
+        staff_arms(rig, v(-0.3, 0.3, -0.9), v(0.6, 0.7, 0.2), v(0.1, 0.25, 1))
+
+
+def staff_parry(rig, phase):
+    """Парирование посохом: рабочий конец отводит удар наружу, затем возвращается в стойку."""
+    stance(rig)
+    if phase == "out":
+        turn(rig, "torso", UP, -15)
+        staff_arms(rig, v(-0.4, 0.2, -0.85), v(0.5, 0.8, 0.2), v(-0.55, 0.55, 0.6))
+    else:  # across
+        turn(rig, "torso", UP, 20)
+        staff_arms(rig, v(-0.1, 0.6, -0.75), v(0.75, 0.55, 0.1), v(0.65, 0.65, 0.35))
+
+
+# ---------------------------------------------------------------- айкидо: перенаправление (этап 9Б)
+# Мастер принимает руку соперника, уводит её по кругу и разворачивается; соперника тянет вперёд,
+# он переворачивается через голову и падает за спину мастера. Кадры = TH_Hero_Redirect
+# (бросок 30, отпускание 22, восстановление 12 → клип мастера 42, клип соперника 22).
+
+def redirect(rig, phase):
+    stance(rig)
+    if phase == "receive":  # встречает руку: передняя рука вперёд-вверх, задняя к локтю соперника
+        turn(rig, "torso", UP, 10)
+        _arms(rig, lambda sx: v(0.2 * sx, 0.8, -0.2), lambda sx: v(0.0, 1, 0.3), lambda sx: v(0.0, 1, 0.1))
+    elif phase == "pivot":  # разворот на опорной ноге, руки ведут по кругу
+        shift(rig, "torso", UP * -0.06)
+        turn(rig, "torso", UP, 70)
+        _legs(rig, v(0.16, 0.2, -1), v(0.06, -0.2, -1), v(-0.16, -0.25, -1), v(-0.06, -0.45, -1))
+        _arms(rig, lambda sx: v(0.6 * sx, 0.6, -0.3), lambda sx: v(0.5 * sx, 0.8, -0.1), lambda sx: v(0.5 * sx, 0.8, -0.2))
+    elif phase == "cut":  # «срез» вниз: руки уходят вниз-назад, корпус наклоняется
+        shift(rig, "torso", UP * -0.12)
+        turn(rig, "torso", UP, 140)
+        turn(rig, "chest", LEFT, 30)
+        _legs(rig, v(0.2, 0.25, -1), v(0.08, -0.3, -1), v(-0.2, -0.1, -1), v(-0.08, -0.4, -1))
+        _arms(rig, lambda sx: v(0.3 * sx, 0.6, -0.8), lambda sx: v(0.2 * sx, 0.5, -0.9), lambda sx: v(0.1 * sx, 0.5, -0.9))
+    elif phase == "recover":
+        turn(rig, "torso", UP, 40)
+        turn(rig, "chest", LEFT, 10)
+
+
+def redirected(rig, phase):
+    """Соперник: тянут вперёд за руку, теряет равновесие, кувырок через голову вперёд на спину."""
+    stance(rig)
+    if phase == "pulled":
+        turn(rig, "torso", LEFT, 25)
+        _arms(rig, lambda sx: v(0.2 * sx, 1, 0.1) if sx > 0 else v(-0.3, 0.3, -0.9),
+              lambda sx: v(0.1 * sx, 1, 0.0) if sx > 0 else v(-0.3, 0.6, 0.7))
+    elif phase == "off":
+        turn(rig, "torso", LEFT, 70)
+        _legs(rig, v(0.12, 0.3, -1), v(0.06, -0.2, -1), v(-0.12, -0.7, -0.6), v(-0.06, -0.9, -0.2))
+        _arms(rig, lambda sx: v(0.3 * sx, 0.8, -0.4), lambda sx: v(0.2 * sx, 0.7, -0.6))
+    elif phase == "flip":
+        turn(rig, "torso", LEFT, 125)
+        _legs(rig, v(0.12, 0.2, -1), v(0.1, 0.6, -0.7), v(-0.12, 0.1, -1), v(-0.1, 0.6, -0.7))
+        _arms(rig, lambda sx: v(0.6 * sx, 0.3, -0.7), lambda sx: v(0.5 * sx, 0.2, -0.8))
+    elif phase == "over":  # вниз головой, ноги перелетают
+        turn(rig, "torso", LEFT, 200)
+        _legs(rig, v(0.12, -0.5, 0.85), v(0.1, -0.7, 0.6), v(-0.12, -0.4, 0.9), v(-0.1, -0.6, 0.7))
+        _arms(rig, lambda sx: v(0.7 * sx, 0.2, -0.6), lambda sx: v(0.6 * sx, 0.1, -0.7))
+    elif phase == "flat":  # +260° вперёд = на спине, как в конце броска через бедро
+        turn(rig, "torso", LEFT, 260)
+        _legs(rig, v(0.12, 0.3, 0.95), v(0.1, 0.6, 0.8), v(-0.12, 0.2, 1), v(-0.1, 0.5, 0.85))
+        _arms(rig, lambda sx: v(0.8 * sx, -0.2, 0.5), lambda sx: v(0.7 * sx, -0.4, 0.4))
+
+
 def key_pose(rig, frame):
     for bone in controls(rig):
         bone.keyframe_insert("location", frame=frame)
@@ -787,6 +860,41 @@ def build_actions(rig):
             (30, staff_stance, {"crouched": True}),
             (43, staff_stance, {"crouched": True}),
         ]),
+        # Защита посохом (этап 9Б): блок держится на последнем кадре, удар в блок, парирование = parryTotalFrames (24).
+        make_action(rig, "StaffBlock", [
+            (0, staff_stance, {}),
+            (6, staff_block, {}),
+            (12, staff_block, {}),
+        ]),
+        make_action(rig, "StaffBlockHit", [
+            (0, staff_block, {}),
+            (4, staff_block, {"phase": "hit"}),
+            (12, staff_block, {}),
+        ]),
+        make_action(rig, "StaffParry", [
+            (0, staff_stance, {}),
+            (5, staff_parry, {"phase": "out"}),
+            (11, staff_parry, {"phase": "across"}),
+            (18, staff_stance, {}),
+            (24, staff_stance, {}),
+        ]),
+        # Айкидо: перенаправление после парирования.
+        make_action(rig, "Redirect", [
+            (0, stance, {}),
+            (4, redirect, {"phase": "receive"}),
+            (11, redirect, {"phase": "pivot"}),
+            (18, redirect, {"phase": "cut"}),
+            (22, redirect, {"phase": "cut"}),
+            (32, redirect, {"phase": "recover"}),
+            (42, stance, {}),
+        ]),
+        make_action(rig, "Redirected", [
+            (0, redirected, {"phase": "pulled"}),
+            (7, redirected, {"phase": "off"}),
+            (14, redirected, {"phase": "flip"}),
+            (18, redirected, {"phase": "over"}),
+            (22, redirected, {"phase": "flat"}),
+        ]),
     ]
     return actions
 
@@ -811,7 +919,9 @@ def render_previews(rig, folder):
              ("HipThrow", 14), ("HipThrow", 22), ("HipThrown", 8), ("HipThrown", 16), ("HipThrown", 24),
              ("BackThrow", 26), ("BackThrown", 18),
              ("StaffIdle", 0), ("StaffThrust", 8), ("StaffThrust", 12), ("StaffSwing", 10), ("StaffSwing", 16),
-             ("StaffSwing", 22), ("StaffSweep", 8), ("StaffSweep", 14), ("StaffSweep", 19)]
+             ("StaffSwing", 22), ("StaffSweep", 8), ("StaffSweep", 14), ("StaffSweep", 19),
+             ("StaffBlock", 12), ("StaffBlockHit", 4), ("StaffParry", 5), ("StaffParry", 11),
+             ("Redirect", 4), ("Redirect", 11), ("Redirect", 18), ("Redirected", 7), ("Redirected", 14), ("Redirected", 18), ("Redirected", 22)]
     views = {"side": Vector((3.4, -0.3, 1.0)), "front34": Vector((2.2, -2.6, 1.2))}
     for action_name, frame in shots:
         rig.animation_data.action = bpy.data.actions[action_name] if action_name else None

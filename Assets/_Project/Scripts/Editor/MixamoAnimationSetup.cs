@@ -131,6 +131,11 @@ namespace PutMastera.EditorTools
                 return entry;
             }
 
+            // Защита посохом (этап 9Б): блок (и в приседе — верхним слоем), удар в блок, парирование.
+            staff.block = Model("StaffBlock") ?? staff.block;
+            staff.blockHit = Model("StaffBlockHit") ?? staff.blockHit;
+            staff.parry = Model("StaffParry") ?? staff.parry;
+
             if (Model("StaffIdle") is { } staffIdle)
             {
                 staff.idle = staffIdle;

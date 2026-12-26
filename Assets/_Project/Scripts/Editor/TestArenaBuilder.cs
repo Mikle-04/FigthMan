@@ -372,6 +372,8 @@ namespace PutMastera.EditorTools
             SetReference(instance.AddComponent<LookAtOpponent>(), "fighter", fighter);
             if (look.Staff != null && staffMesh != null)
                 SetReference(instance.AddComponent<StaffGrip>(), "fighter", fighter);
+            else
+                SetReference(instance.AddComponent<ThrowGrip>(), "fighter", fighter); // руки держат соперника в броске
             SetReference(instance.AddComponent<FootGrounding>(), "fighter", fighter);
             return instance;
         }
@@ -617,7 +619,8 @@ namespace PutMastera.EditorTools
             var hipThrow = GetOrCreateThrow("TH_Hero_HipThrow", "Бросок через бедро", t =>
             {
                 t.throwFrames = 36; t.releaseFrame = 28; t.damage = 14f; t.knockdownFrames = 46;
-                t.defenderForward = AnimationCurve.EaseInOut(0f, 0.7f, 1f, 1.4f);
+                // Сначала притянуть на бедро (0,35 м), затем перекинуть — падает впереди.
+                t.defenderForward = Curve((0f, 0.7f), (0.3f, 0.35f), (0.7f, 0.55f), (1f, 1.2f));
                 t.defenderHeight = Curve((0f, 0f), (0.4f, 0.55f), (0.75f, 0.3f), (1f, 0.05f));
             });
             var backThrow = GetOrCreateThrow("TH_Hero_BackThrow", "Бросок за спину", t =>
@@ -663,7 +666,10 @@ namespace PutMastera.EditorTools
             // Парные клипы бросков (этап 8Б) — из манекена, ArtSource/Blender/build_mannequin.py.
             AssignThrowClips(hipThrow, "HipThrow", "HipThrown");
             AssignThrowClips(backThrow, "BackThrow", "BackThrown");
-            AssignThrowClips(redirect, "BackThrow", "BackThrown");
+            // Перенаправление — своя пара айкидо (раньше временно была пара броска за спину).
+            if (redirect.attackerClip != null && redirect.attackerClip.name == "BackThrow")
+                redirect.attackerClip = redirect.defenderClip = null;
+            AssignThrowClips(redirect, "Redirect", "Redirected");
             return style;
         }
 
