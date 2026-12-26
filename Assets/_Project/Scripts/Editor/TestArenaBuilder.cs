@@ -179,6 +179,11 @@ namespace PutMastera.EditorTools
             foreach (var driver in Object.FindObjectsByType<FighterAnimationDriver>(FindObjectsInactive.Include))
                 SetReference(driver, "simulation", simulation);
 
+            // Визуальный стиль (этап 10Е): мягкий тун, свет, атмосфера неба, постобработка, тени.
+            VisualStyle.ApplyMaterials();
+            VisualStyle.ApplyShadows();
+            VisualStyle.ApplySceneLighting(Object.FindAnyObjectByType<Light>(), fightCamera.GetComponent<Camera>());
+
             SetReferenceArray(fightCamera, "targets", hero, enemy);
             SetFloat(fightCamera, "arenaHalfWidth", ArenaHalfWidth);
 
