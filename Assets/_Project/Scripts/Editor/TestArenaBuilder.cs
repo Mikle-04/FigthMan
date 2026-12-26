@@ -199,6 +199,12 @@ namespace PutMastera.EditorTools
 
             SetReferenceArray(fightCamera, "targets", hero, enemy);
             SetFloat(fightCamera, "arenaHalfWidth", ArenaHalfWidth);
+            if (garden)
+            {
+                // Чуть ниже и почти горизонтально — кинематографичнее; оба бойца в кадре (кадрирование то же).
+                SetFloat(fightCamera, "baseHeight", 1.4f);
+                SetFloat(fightCamera, "pitch", 2.5f);
+            }
 
             EditorSceneManager.SaveScene(scene, scenePath);
             AddSceneToBuildSettings(scenePath, first: !garden);

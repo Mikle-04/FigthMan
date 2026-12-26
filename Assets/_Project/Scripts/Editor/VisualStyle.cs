@@ -96,7 +96,7 @@ namespace PutMastera.EditorTools
             }
 
             if (n.EndsWith("_Body"))
-                Set(new Color(0.78f, 0.58f, 0.56f), new Color(0.95f, 0.84f, 0.8f), 0.08f, 0.35f, 0.22f);
+                Set(new Color(0.78f, 0.58f, 0.56f), new Color(0.95f, 0.84f, 0.8f), 0.05f, 0.35f, 0.12f); // кожа — без пластикового блеска
             else if (n.EndsWith("_Hair") || n.EndsWith("_Eyebrows") || n.EndsWith("_Eyelashes"))
                 Set(new Color(0.55f, 0.52f, 0.6f), new Color(0.8f, 0.78f, 0.82f), 0.25f, 0.6f, 0.12f);
             else if (n.EndsWith("_Eyes"))
@@ -143,9 +143,10 @@ namespace PutMastera.EditorTools
                 foreach (var feature in data.rendererFeatures.Where(f => f != null && f.GetType().Name == "ScreenSpaceAmbientOcclusion"))
                 {
                     var so = new SerializedObject(feature);
-                    so.FindProperty("m_Settings.Intensity").floatValue = 1.1f;
-                    so.FindProperty("m_Settings.Radius").floatValue = 0.5f;
-                    so.FindProperty("m_Settings.DirectLightingStrength").floatValue = 0.2f;
+                    so.FindProperty("m_Settings.Intensity").floatValue = 1.2f;   // мягкое затенение + контакт у ступней
+                    so.FindProperty("m_Settings.Radius").floatValue = 0.35f;
+                    so.FindProperty("m_Settings.DirectLightingStrength").floatValue = 0.3f;
+                    so.FindProperty("m_Settings.BlurQuality").intValue = 0;
                     so.ApplyModifiedPropertiesWithoutUndo();
                 }
             }
@@ -197,25 +198,25 @@ namespace PutMastera.EditorTools
 
             Component<Tonemapping>(profile).mode.Override(TonemappingMode.Neutral);
             var bloom = Component<Bloom>(profile);
-            bloom.threshold.Override(0.95f);
-            bloom.intensity.Override(0.45f);
-            bloom.scatter.Override(0.7f);
+            bloom.threshold.Override(1.05f);
+            bloom.intensity.Override(0.28f);
+            bloom.scatter.Override(0.65f);
             var color = Component<ColorAdjustments>(profile);
-            color.contrast.Override(16f);
-            color.saturation.Override(20f);
+            color.contrast.Override(10f);
+            color.saturation.Override(4f);
             var split = Component<SplitToning>(profile);
-            split.shadows.Override(new Color(0.36f, 0.42f, 0.62f));
-            split.highlights.Override(new Color(1f, 0.86f, 0.7f));
-            split.balance.Override(-15f);
+            split.shadows.Override(new Color(0.45f, 0.5f, 0.6f));
+            split.highlights.Override(new Color(1f, 0.92f, 0.82f));
+            split.balance.Override(0f);
             // Лёгкое размытие дальнего плана (лес за стеной): глубина кадра, бойцы и зал — резкие.
             var dof = Component<DepthOfField>(profile);
             dof.mode.Override(DepthOfFieldMode.Gaussian);
-            dof.gaussianStart.Override(24f);
-            dof.gaussianEnd.Override(60f);
-            dof.gaussianMaxRadius.Override(1f);
+            dof.gaussianStart.Override(30f); // только задник; бойцы, кладка и зал всегда резкие
+            dof.gaussianEnd.Override(80f);
+            dof.gaussianMaxRadius.Override(0.6f);
             dof.highQualitySampling.Override(true);
             var vignette = Component<Vignette>(profile);
-            vignette.intensity.Override(0.2f);
+            vignette.intensity.Override(0.1f);
             vignette.smoothness.Override(0.5f);
             EditorUtility.SetDirty(profile);
             return profile;

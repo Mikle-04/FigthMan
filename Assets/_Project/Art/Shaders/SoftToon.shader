@@ -19,6 +19,19 @@ Shader "PutMastera/SoftToon"
         _DetailBumpScale ("Рельеф сверху: сила", Range(0, 3)) = 1
         _DetailScale ("Рельеф сверху: повторов на метр", Range(0.1, 8)) = 2
 
+        [Header(Wind and variation)]
+        [Toggle(_WIND)] _Wind ("Ветер (ветви, листва, трава)", Float) = 0
+        _WindStrength ("Ветер: размах, м", Range(0, 0.5)) = 0.08
+        _WindSpeed ("Ветер: скорость", Range(0, 4)) = 1.2
+        _WindFlutter ("Ветер: дрожь листьев, м", Range(0, 0.1)) = 0.015
+        _WindHeight ("Ветер: высота полного размаха, м", Range(0.1, 10)) = 4
+        [Enum(Tree,0,Grass,1)] _WindMode ("Ветер: режим (дерево — по высоте, трава — по развёртке)", Float) = 0
+        [Toggle(_MACRO)] _Macro ("Крупные вариации цвета и износ", Float) = 0
+        [NoScaleOffset] _MacroMap ("Маска вариаций", 2D) = "gray" {}
+        _MacroScale ("Маска: повторов на метр", Range(0.01, 1)) = 0.08
+        _MacroStrength ("Маска: сила", Range(0, 1)) = 0.3
+        _EnvReflection ("Отражение неба (по краям)", Range(0, 1)) = 0
+
         [Header(Light steps)]
         _ShadowTint ("Тень: оттенок", Color) = (0.62, 0.58, 0.66, 1)
         _MidTint ("Полутень: оттенок", Color) = (0.86, 0.82, 0.82, 1)
@@ -70,7 +83,18 @@ Shader "PutMastera/SoftToon"
             float _TriplanarScale;
             half _DetailBumpScale;
             float _DetailScale;
+            half _WindStrength;
+            half _WindSpeed;
+            half _WindFlutter;
+            half _WindHeight;
+            half _WindMode;
+            float _MacroScale;
+            half _MacroStrength;
+            half _EnvReflection;
         CBUFFER_END
+
+        // Общий множитель ветра (0 — выключен), задаёт компонент ArenaAtmosphere.
+        float _PM_WindGlobal;
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
@@ -78,6 +102,26 @@ Shader "PutMastera/SoftToon"
         SAMPLER(sampler_BumpMap);
         TEXTURE2D(_DetailBumpMap);
         SAMPLER(sampler_DetailBumpMap);
+        TEXTURE2D(_MacroMap);
+        SAMPLER(sampler_MacroMap);
+
+        // Ветер: покачивание по порывам и мелкая дрожь листьев. Дерево — размах растёт с высотой над основанием модели,
+        // трава — по развёртке (верх травинки качается, низ стоит). Одинаково во всех проходах — тени качаются вместе.
+        float3 ApplyWind(float3 positionWS, float2 uv)
+        {
+            #if defined(_WIND)
+                float3 origin = float3(UNITY_MATRIX_M._m03, UNITY_MATRIX_M._m13, UNITY_MATRIX_M._m23);
+                float weight = _WindMode > 0.5 ? uv.y : saturate((positionWS.y - origin.y) / _WindHeight);
+                weight *= weight * _PM_WindGlobal;
+                float t = _Time.y * _WindSpeed;
+                float phase = dot(positionWS.xz, float2(0.11, 0.07)) + dot(origin.xz, float2(0.37, 0.23));
+                float gust = sin(t + phase) * 0.6 + sin(t * 0.37 + phase * 1.7) * 0.4;
+                float flutter = sin(t * 4.1 + dot(positionWS, float3(3.1, 2.3, 2.7))) * _WindFlutter;
+                positionWS.xz += normalize(float2(1, 0.35)) * (gust * 0.7 + 0.3) * _WindStrength * weight;
+                positionWS += float3(flutter, flutter * 0.6, flutter * 0.8) * weight;
+            #endif
+            return positionWS;
+        }
 
         half4 SampleBase(float2 uv)
         {
@@ -100,10 +144,12 @@ Shader "PutMastera/SoftToon"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma shader_feature_local _ALPHATEST_ON
+            #pragma shader_feature_local_vertex _WIND
             #pragma shader_feature_local _NORMALMAP
             #pragma shader_feature_local _TRIPLANAR
             #pragma shader_feature_local _DETAIL
             #pragma shader_feature_local _FOLIAGE
+            #pragma shader_feature_local_fragment _MACRO
             #pragma shader_feature_local _VERTEX_AO
             #pragma shader_feature_local _ALPHA_TO_MASK
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
@@ -144,14 +190,14 @@ Shader "PutMastera/SoftToon"
                 Varyings o = (Varyings)0;
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_TRANSFER_INSTANCE_ID(input, o);
-                VertexPositionInputs pos = GetVertexPositionInputs(input.positionOS.xyz);
-                o.positionCS = pos.positionCS;
-                o.positionWS = pos.positionWS;
+                float3 positionWS = ApplyWind(TransformObjectToWorld(input.positionOS.xyz), input.uv);
+                o.positionCS = TransformWorldToHClip(positionWS);
+                o.positionWS = positionWS;
                 VertexNormalInputs nrm = GetVertexNormalInputs(input.normalOS, input.tangentOS);
                 o.normalWS = nrm.normalWS;
                 o.tangentWS = float4(nrm.tangentWS, input.tangentOS.w * GetOddNegativeScale());
                 o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
-                o.fog = ComputeFogFactor(pos.positionCS.z);
+                o.fog = ComputeFogFactor(o.positionCS.z);
                 o.color = input.color;
                 return o;
             }
@@ -237,6 +283,19 @@ Shader "PutMastera/SoftToon"
                 #if defined(_VERTEX_AO)
                     baseColor.rgb *= input.color.rgb; // самозатенение кроны (к центру и снизу темнее)
                 #endif
+                half variation = 1;
+                #if defined(_MACRO)
+                    // Крупные пятна цвета и «износ» (мировая проекция с трёх сторон): плитка, камень, дерево не повторяются узором,
+                    // блик меняется вместе с цветом — поверхность не выглядит пластиковой.
+                    half3 mw = pow(abs(geomNormal), 4);
+                    mw /= (mw.x + mw.y + mw.z);
+                    float3 mp = input.positionWS * _MacroScale;
+                    half macro = SAMPLE_TEXTURE2D(_MacroMap, sampler_MacroMap, mp.zy).r * mw.x
+                               + SAMPLE_TEXTURE2D(_MacroMap, sampler_MacroMap, mp.xz).r * mw.y
+                               + SAMPLE_TEXTURE2D(_MacroMap, sampler_MacroMap, mp.xy).r * mw.z;
+                    baseColor.rgb *= lerp(1, 0.62 + 0.76 * macro, _MacroStrength);
+                    variation = lerp(1, 0.3 + 1.4 * macro, _MacroStrength);
+                #endif
                 #if defined(_FOLIAGE) && defined(_ALPHA_TO_MASK) && defined(_ALPHATEST_ON)
                     // Нормаль кроны подменена, поэтому плоскость карточки — из производных позиции.
                     // Карточка, повёрнутая к камере ребром, плавно исчезает: нет острых полос-«лезвий».
@@ -254,7 +313,7 @@ Shader "PutMastera/SoftToon"
                     indirectAO = ao.indirectAmbientOcclusion;
                 #endif
                 half lit;
-                half3 color = Shade(mainLight, baseColor.rgb, normalWS, viewWS, lit);
+                half3 color = Shade(mainLight, baseColor.rgb, normalWS, viewWS, lit) * lerp(1, variation, 0.15);
 
                 #if defined(_ADDITIONAL_LIGHTS)
                     uint count = GetAdditionalLightsCount();
@@ -272,6 +331,10 @@ Shader "PutMastera/SoftToon"
 
                 // Свет неба (сферические гармоники URP) и ободок по силуэту — со стороны света сильнее.
                 color += baseColor.rgb * SampleSH(normalWS) * _AmbientStrength * 0.6 * indirectAO;
+                // Отражение неба по краям (Френель): материалы и бойцы «сидят» в окружении.
+                half fresnel = pow(1 - saturate(dot(normalWS, viewWS)), 4);
+                half3 envColor = GlossyEnvironmentReflection(reflect(-viewWS, normalWS), 1 - _Smoothness, indirectAO);
+                color += envColor * _EnvReflection * (0.2 + 0.8 * fresnel) * variation;
                 half rim = pow(saturate(1 - dot(geomNormal, viewWS)), _RimPower) * _RimStrength * (0.35 + 0.65 * lit);
                 color += _RimColor.rgb * rim * mainLight.color;
 
@@ -298,6 +361,7 @@ Shader "PutMastera/SoftToon"
             #pragma vertex ShadowVert
             #pragma fragment ShadowFrag
             #pragma shader_feature_local _ALPHATEST_ON
+            #pragma shader_feature_local_vertex _WIND
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
             #pragma multi_compile_instancing
 
@@ -324,7 +388,7 @@ Shader "PutMastera/SoftToon"
             {
                 Varyings o;
                 UNITY_SETUP_INSTANCE_ID(input);
-                float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                float3 positionWS = ApplyWind(TransformObjectToWorld(input.positionOS.xyz), input.uv);
                 float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
                 #if _CASTING_PUNCTUAL_LIGHT_SHADOW
                     float3 lightDirectionWS = normalize(_LightPosition - positionWS);
@@ -362,6 +426,7 @@ Shader "PutMastera/SoftToon"
             #pragma vertex DepthVert
             #pragma fragment DepthFrag
             #pragma shader_feature_local _ALPHATEST_ON
+            #pragma shader_feature_local_vertex _WIND
             #pragma multi_compile_instancing
 
             struct Attributes
@@ -381,7 +446,7 @@ Shader "PutMastera/SoftToon"
             {
                 Varyings o;
                 UNITY_SETUP_INSTANCE_ID(input);
-                o.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                o.positionCS = TransformWorldToHClip(ApplyWind(TransformObjectToWorld(input.positionOS.xyz), input.uv));
                 o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 return o;
             }
@@ -405,6 +470,7 @@ Shader "PutMastera/SoftToon"
             #pragma vertex NormalsVert
             #pragma fragment NormalsFrag
             #pragma shader_feature_local _ALPHATEST_ON
+            #pragma shader_feature_local_vertex _WIND
             #pragma multi_compile_instancing
 
             struct Attributes
@@ -426,7 +492,7 @@ Shader "PutMastera/SoftToon"
             {
                 Varyings o;
                 UNITY_SETUP_INSTANCE_ID(input);
-                o.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                o.positionCS = TransformWorldToHClip(ApplyWind(TransformObjectToWorld(input.positionOS.xyz), input.uv));
                 o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 o.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 return o;

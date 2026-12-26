@@ -2,7 +2,9 @@
     "name": "PutMastera.Runtime",
     "rootNamespace": "PutMastera",
     "references": [
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

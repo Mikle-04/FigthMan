@@ -416,7 +416,10 @@ MAT = {
 objs = [maple("Maple_A", 11, 4.2), maple("Maple_B", 23, 3.7), lantern(), rock("Rock_A", 3, 0.45), rock("Rock_B", 5, 0.3),
         rock("Rock_C", 9, 0.6), bush("Bush_A", 4), bush("Bush_B", 8), bamboo_fence(), grass_patch(), fallen_leaves(),
         # Деревья дальнего плана: тот же генератор, на уровень ветвления меньше и листья крупнее (вдали не видно).
-        maple("GreenTree_A", 41, 7.5, 4, 2.0, "GreenLeaf", 3), maple("GreenTree_B", 57, 6.5, 4, 2.0, "GreenLeaf", 3)]
+        maple("GreenTree_A", 41, 7.5, 4, 2.0, "GreenLeaf", 3), maple("GreenTree_B", 57, 6.5, 4, 2.0, "GreenLeaf", 3),
+        # LOD1 — то же «семя» (тот же силуэт), на уровень ветвления меньше, листья крупнее: для дальних расстояний.
+        maple("Maple_A_LOD1", 11, 4.2, 4, 1.7, "MapleLeaf"), maple("Maple_B_LOD1", 23, 3.7, 4, 1.7, "MapleLeaf"),
+        maple("GreenTree_A_LOD1", 41, 7.5, 3, 3.2, "GreenLeaf", 3), maple("GreenTree_B_LOD1", 57, 6.5, 3, 3.2, "GreenLeaf", 3)]
 print("OBJECTS:", [(o.name, len(o.data.vertices)) for o in objs])
 if PREVIEW:
     preview(objs, PREVIEW)

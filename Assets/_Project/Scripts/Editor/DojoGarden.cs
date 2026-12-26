@@ -6,6 +6,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using PutMastera.Effects;
 
 namespace PutMastera.EditorTools
 {
@@ -88,7 +89,7 @@ namespace PutMastera.EditorTools
                 {
                     var px = x + ((float)rng.NextDouble() - 0.5f) * 0.6f;
                     var pz = z + ((float)rng.NextDouble() - 0.5f) * 0.6f;
-                    var onPaving = Mathf.Abs(px) < pavingHalf + 1.1f && pz > pavingFront - 1.1f && pz < pavingBack + 1.1f;
+                    var onPaving = Mathf.Abs(px) < pavingHalf + 1.1f && pz > -4.2f && pz < pavingBack + 1.1f;
                     var onPath = Mathf.Abs(px) < 2.8f && pz < 4.5f;
                     var underHall = Mathf.Abs(px) < 7.8f && pz > 3.6f;
                     if (onPaving || onPath || underHall)
@@ -101,7 +102,7 @@ namespace PutMastera.EditorTools
 
             for (var i = 0; i < 70; i++)
             {
-                var edgeZ = i % 2 == 0 ? pavingFront - 0.45f : pavingBack + 0.45f;
+                var edgeZ = pavingBack + 0.45f; // только у дальнего края кладки: перед бойцами ничего высокого
                 var gx = ((float)rng.NextDouble() * 2f - 1f) * pavingHalf;
                 if (edgeZ > 0f && Mathf.Abs(gx) < 2f)
                     continue; // дорожка к залу
@@ -129,16 +130,17 @@ namespace PutMastera.EditorTools
             foreach (var side in new[] { -1f, 1f })
                 Prop(env, "BambooFence", new Vector3(side * (arenaHalfWidth + 0.9f), 0f, 0.2f), 1f, 90f);
 
-            // Передний план: низкие кусты по краям кадра — бойцов не заслоняют.
-            Prop(env, "Bush_A", new Vector3(-7.6f, 0f, -4.4f), 1.2f, 0f);
-            Prop(env, "Bush_B", new Vector3(8.1f, 0f, -4.7f), 1.1f, 60f);
+            // Кусты — у стены сада по бокам от зала (перед бойцами ничего: передний план не перекрывает персонажей).
+            Prop(env, "Bush_A", new Vector3(-9.5f, 0f, 7.6f), 1.2f, 0f);
+            Prop(env, "Bush_B", new Vector3(9.8f, 0f, 7.5f), 1.1f, 60f);
 
             // Задник: ряд зелёных деревьев за стеной (за залом — дальше), уходит в дымку, тень не бросает.
             for (var i = 0; i < 12; i++)
             {
                 var gx = -24f + i * 4.4f + ((float)rng.NextDouble() - 0.5f) * 1.6f;
                 var gz = (Mathf.Abs(gx) < 10.5f ? 17.5f : 13.5f) + (float)rng.NextDouble() * 2.5f;
-                var green = Prop(env, i % 2 == 0 ? "GreenTree_A" : "GreenTree_B", new Vector3(gx, 0f, gz),
+                // Фон за стеной камера близко не видит: сразу упрощённая модель (_LOD1) — на вид то же, треугольников втрое меньше.
+                var green = Prop(env, (i % 2 == 0 ? "GreenTree_A" : "GreenTree_B") + "_LOD1", new Vector3(gx, 0f, gz),
                     1.1f + (float)rng.NextDouble() * 0.35f, (float)rng.NextDouble() * 360f);
                 foreach (var r in green != null ? green.GetComponentsInChildren<Renderer>() : new Renderer[0])
                     r.shadowCastingMode = ShadowCastingMode.Off;
@@ -159,7 +161,29 @@ namespace PutMastera.EditorTools
             holder.localScale = new Vector3(1f, 1f, 0.6f);
             tree.transform.SetParent(holder, true);
             holder.gameObject.isStatic = true;
+            AddLod(holder.gameObject, tree, mesh, position, scale, yaw, 0.5f);
             return tree;
+        }
+
+        /// <summary>
+        /// LOD дерева: вблизи — полная модель; когда дерево занимает меньше switchHeight высоты экрана — упрощённая
+        /// (mesh_LOD1: тот же силуэт, меньше ветвей, листья крупнее); меньше 1,5 % — не рисуется.
+        /// </summary>
+        private static void AddLod(GameObject group, GameObject full, string mesh, Vector3 position, float scale, float yaw, float switchHeight)
+        {
+            var lod1 = Prop(group.transform.parent, mesh + "_LOD1", position, scale, yaw);
+            if (lod1 == null)
+                return;
+            lod1.transform.SetParent(group.transform, true);
+            foreach (var r in lod1.GetComponentsInChildren<Renderer>())
+                r.shadowCastingMode = full.GetComponentInChildren<Renderer>().shadowCastingMode;
+            var lods = group.AddComponent<LODGroup>();
+            lods.SetLODs(new[]
+            {
+                new LOD(switchHeight, full.GetComponentsInChildren<Renderer>()),
+                new LOD(0.015f, lod1.GetComponentsInChildren<Renderer>()),
+            });
+            lods.RecalculateBounds();
         }
 
         /// <summary>Проверка: кроны не должны входить в зал (крышу) — иначе предупреждение с именем дерева.</summary>
@@ -186,15 +210,17 @@ namespace PutMastera.EditorTools
             RenderSettings.ambientGroundColor = new Color(0.56f, 0.47f, 0.4f); // светлый песок подсвечивает снизу
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = new Color(0.8f, 0.85f, 0.93f);
-            RenderSettings.fogStartDistance = 26f;
-            RenderSettings.fogEndDistance = 60f;
+            RenderSettings.fogColor = new Color(0.79f, 0.85f, 0.92f); // цвет горизонта неба — дымка сливается с ним
+            RenderSettings.fogStartDistance = 22f;
+            RenderSettings.fogEndDistance = 85f;
 
             if (sun != null)
             {
                 sun.transform.rotation = Quaternion.Euler(36f, 28f, 0f); // ниже — длиннее тени, «вечерний» свет
                 sun.color = new Color(1f, 0.87f, 0.7f);
-                sun.intensity = 1.7f;
+                sun.intensity = 1.45f; // без пересвета белых стен и бумаги
+                sun.shadowBias = 0.03f;   // тень доходит до ступней (контактная)
+                sun.shadowNormalBias = 0.3f;
                 sun.cookie = null; // тени листвы дают сами кроны из карточек
             }
 
@@ -206,6 +232,8 @@ namespace PutMastera.EditorTools
                 if (camera.GetComponent<PutMastera.Effects.SkyDrift>() == null)
                     camera.gameObject.AddComponent<PutMastera.Effects.SkyDrift>();
             }
+
+            CreateAtmosphere();
         }
 
         private const string SkyHdri = "Assets/_Project/Art/Environment/Sky/kloofendal_48d_partly_cloudy_puresky_4k.hdr";
@@ -264,6 +292,400 @@ namespace PutMastera.EditorTools
             }
 
             return AssetDatabase.LoadAssetAtPath<Texture2D>(SkyHdri);
+        }
+
+        // ---------------------------------------------------------------- атмосфера (этап 10)
+
+        private const string AudioFolder = "Assets/_Project/Audio/Ambient";
+
+        /// <summary>
+        /// Атмосфера двора: свет под крышей, падающие листья, пылинки, пыль из-под ног, звуки — и общий пульт ArenaAtmosphere.
+        /// Всё визуальное, на симуляцию не влияет; настраивается на объекте «Атмосфера» в инспекторе.
+        /// </summary>
+        private static void CreateAtmosphere()
+        {
+            var root = new GameObject("Атмосфера").transform;
+            var atmosphere = root.gameObject.AddComponent<ArenaAtmosphere>();
+
+            // Отражённый от плит тёплый свет под свесом и в глубине зала (непрямое освещение; без теней — дёшево).
+            foreach (var x in new[] { -4.5f, 0f, 4.5f })
+                FillLight(root, $"Свет под свесом {x:0}", new Vector3(x, 3.0f, 5.6f), 4.5f, 0.7f);
+            FillLight(root, "Свет в зале", new Vector3(0f, 2.6f, 9.2f), 6f, 0.5f);
+
+            var leafMaterial = Surface("FallingLeaf");
+            var falling = FallingLeaves(root, leafMaterial);
+            var motes = DustMotes(root);
+            var dust = root.gameObject.AddComponent<GroundDust>();
+            var dustSystem = DustPuff(root);
+            var kicked = KickedLeaves(root, leafMaterial);
+            SetReference(dust, "dust", dustSystem);
+            SetReference(dust, "leaves", kicked);
+
+            var sound = root.gameObject.AddComponent<AmbientSoundscape>();
+            SetReference(sound, "wind", Clip("Wind_Loop"));
+            SetReference(sound, "rustle", Clip("Rustle_Loop"));
+            var so = new SerializedObject(sound);
+            var birds = so.FindProperty("birds");
+            var clips = Enumerable.Range(1, 6).Select(i => Clip($"Bird_{i:00}")).Where(c => c != null).ToArray();
+            birds.arraySize = clips.Length;
+            for (var i = 0; i < clips.Length; i++)
+                birds.GetArrayElementAtIndex(i).objectReferenceValue = clips[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            SetReference(atmosphere, "fallingLeaves", falling);
+            SetReference(atmosphere, "dustMotes", motes);
+            SetReference(atmosphere, "groundDust", dust);
+            SetReference(atmosphere, "sound", sound);
+            SetReference(atmosphere, "postVolume", Object.FindAnyObjectByType<Volume>());
+        }
+
+        private static void FillLight(Transform parent, string name, Vector3 position, float range, float intensity)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = position;
+            var light = go.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.range = range;
+            light.intensity = intensity;
+            light.color = new Color(1f, 0.86f, 0.7f);
+            light.shadows = LightShadows.None;
+        }
+
+        private static AudioClip Clip(string name) => AssetDatabase.LoadAssetAtPath<AudioClip>($"{AudioFolder}/{name}.wav");
+
+        /// <summary>Листья падают из крон, кувыркаются, их сносит ветром; коснувшись земли, ложатся и тают.</summary>
+        private static ParticleSystem FallingLeaves(Transform parent, Material material)
+        {
+            var ps = NewSystem(parent, "Падающие листья", new Vector3(0f, 4.6f, 4.5f));
+            var main = ps.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(9f, 13f);
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.11f, 0.16f);
+            main.startRotation3D = true;
+            main.startRotationX = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.startRotationY = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.startRotationZ = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.gravityModifier = 0.025f;
+            main.maxParticles = 140;
+            var emission = ps.emission;
+            emission.rateOverTime = 5f;
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(32f, 2f, 9f);
+            var velocity = ps.velocityOverLifetime;
+            velocity.enabled = true;
+            velocity.space = ParticleSystemSimulationSpace.World;
+            velocity.x = new ParticleSystem.MinMaxCurve(0.25f, 0.5f); // ветер
+            velocity.y = new ParticleSystem.MinMaxCurve(0f, 0f);
+            velocity.z = new ParticleSystem.MinMaxCurve(-0.1f, 0.05f);
+            var noise = ps.noise;
+            noise.enabled = true;
+            noise.strength = 0.45f;
+            noise.frequency = 0.35f;
+            noise.scrollSpeed = 0.2f;
+            var spin = ps.rotationOverLifetime;
+            spin.enabled = true;
+            spin.separateAxes = true;
+            spin.x = new ParticleSystem.MinMaxCurve(-2.5f, 2.5f);
+            spin.y = new ParticleSystem.MinMaxCurve(-2f, 2f);
+            spin.z = new ParticleSystem.MinMaxCurve(-2.5f, 2.5f);
+            LeafSheet(ps);
+            GroundCollision(ps, parent);
+            var size = ps.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(0.85f, 1f), new Keyframe(1f, 0f)));
+            LeafRenderer(ps, material);
+            return ps;
+        }
+
+        /// <summary>Пылинки в солнечном воздухе: мелкие, медленные, полупрозрачные.</summary>
+        private static ParticleSystem DustMotes(Transform parent)
+        {
+            var ps = NewSystem(parent, "Пылинки", new Vector3(0f, 2.2f, 1.5f));
+            var main = ps.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(10f, 14f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.01f, 0.04f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.014f, 0.032f);
+            main.startColor = new Color(1f, 0.95f, 0.84f, 0.55f);
+            main.maxParticles = 160;
+            var emission = ps.emission;
+            emission.rateOverTime = 11f;
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(24f, 3.6f, 9f);
+            var noise = ps.noise;
+            noise.enabled = true;
+            noise.strength = 0.08f;
+            noise.frequency = 0.2f;
+            FadeInOut(ps, 1f);
+            var renderer = ps.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = ParticleMaterial("FX_DustMote", additive: true);
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            return ps;
+        }
+
+        /// <summary>Облачко пыли из-под ног (по событиям GroundDust): растёт, поднимается и тает.</summary>
+        private static ParticleSystem DustPuff(Transform parent)
+        {
+            var ps = NewSystem(parent, "Пыль из-под ног", Vector3.zero);
+            var main = ps.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.7f, 1.3f);
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.22f, 0.42f);
+            main.startColor = new Color(0.8f, 0.74f, 0.64f, 0.5f);
+            main.gravityModifier = -0.02f;
+            main.maxParticles = 220;
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            var emission = ps.emission;
+            emission.rateOverTime = 0f;
+            var shape = ps.shape;
+            shape.enabled = false;
+            var drag = ps.limitVelocityOverLifetime;
+            drag.enabled = true;
+            drag.drag = 3f;
+            var size = ps.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.6f), new Keyframe(1f, 2.2f)));
+            FadeInOut(ps, 0.6f);
+            var renderer = ps.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = ParticleMaterial("FX_Dust", additive: false);
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            return ps;
+        }
+
+        /// <summary>Листья, взлетающие из-под ног при рывке и падении: подлетают, кувыркаются и снова ложатся.</summary>
+        private static ParticleSystem KickedLeaves(Transform parent, Material material)
+        {
+            var ps = NewSystem(parent, "Листья из-под ног", Vector3.zero);
+            var main = ps.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.6f, 2.6f);
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.1f, 0.14f);
+            main.startRotation3D = true;
+            main.startRotationX = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.startRotationY = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.startRotationZ = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.gravityModifier = 0.35f;
+            main.maxParticles = 60;
+            var emission = ps.emission;
+            emission.rateOverTime = 0f;
+            var shape = ps.shape;
+            shape.enabled = false;
+            var spin = ps.rotationOverLifetime;
+            spin.enabled = true;
+            spin.separateAxes = true;
+            spin.x = new ParticleSystem.MinMaxCurve(-6f, 6f);
+            spin.y = new ParticleSystem.MinMaxCurve(-4f, 4f);
+            spin.z = new ParticleSystem.MinMaxCurve(-6f, 6f);
+            LeafSheet(ps);
+            GroundCollision(ps, parent);
+            var size = ps.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(0.8f, 1f), new Keyframe(1f, 0f)));
+            LeafRenderer(ps, material);
+            return ps;
+        }
+
+        private static ParticleSystem NewSystem(Transform parent, string name, Vector3 position)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = position;
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.playOnAwake = true;
+            main.loop = true;
+            return ps;
+        }
+
+        /// <summary>Атлас одиночных листьев 4 × 4 — у каждого листа свой случайный кадр.</summary>
+        private static void LeafSheet(ParticleSystem ps)
+        {
+            var sheet = ps.textureSheetAnimation;
+            sheet.enabled = true;
+            sheet.numTilesX = 4;
+            sheet.numTilesY = 4;
+            sheet.animation = ParticleSystemAnimationType.WholeSheet;
+            sheet.frameOverTime = new ParticleSystem.MinMaxCurve(0f);
+            sheet.startFrame = new ParticleSystem.MinMaxCurve(0f, 15.99f);
+        }
+
+        /// <summary>Касание земли: лист останавливается и лежит (затем тает по размеру).</summary>
+        private static void GroundCollision(ParticleSystem ps, Transform parent)
+        {
+            var plane = parent.Find("Плоскость земли");
+            if (plane == null)
+            {
+                plane = new GameObject("Плоскость земли").transform;
+                plane.SetParent(parent, false);
+                plane.localPosition = new Vector3(0f, 0.035f, 0f);
+            }
+
+            var collision = ps.collision;
+            collision.enabled = true;
+            collision.type = ParticleSystemCollisionType.Planes;
+            collision.SetPlane(0, plane);
+            collision.dampen = 1f;
+            collision.bounce = 0f;
+            collision.lifetimeLoss = 0f;
+        }
+
+        private static void LeafRenderer(ParticleSystem ps, Material material)
+        {
+            var renderer = ps.GetComponent<ParticleSystemRenderer>();
+            renderer.renderMode = ParticleSystemRenderMode.Mesh;
+            renderer.mesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
+            renderer.alignment = ParticleSystemRenderSpace.World;
+            renderer.sharedMaterial = material;
+            renderer.enableGPUInstancing = true;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        private static void FadeInOut(ParticleSystem ps, float alpha)
+        {
+            var colour = ps.colorOverLifetime;
+            colour.enabled = true;
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(alpha, 0.2f), new GradientAlphaKey(alpha, 0.7f), new GradientAlphaKey(0f, 1f) });
+            colour.color = g;
+        }
+
+        /// <summary>Прозрачный материал частиц URP (мягкая точка): пыль — обычное смешивание, пылинки — светящиеся.</summary>
+        private static Material ParticleMaterial(string name, bool additive)
+        {
+            var path = $"{Root}/Materials/M_{name}.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+                AssetDatabase.CreateAsset(mat, path);
+            }
+
+            mat.SetTexture("_BaseMap", SoftDot());
+            mat.SetColor("_BaseColor", Color.white);
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", additive ? 2f : 0f);
+            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
+            mat.SetFloat("_ZWrite", 0f);
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)RenderQueue.Transparent;
+            mat.enableInstancing = true;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Texture2D SoftDot()
+        {
+            const int size = 64;
+            var path = $"{Root}/Textures/T_FX_SoftDot.png";
+            var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (existing != null)
+                return existing;
+            var pixels = new Color[size * size];
+            for (var y = 0; y < size; y++)
+            {
+                for (var x = 0; x < size; x++)
+                {
+                    var d = new Vector2(x - size / 2f + 0.5f, y - size / 2f + 0.5f).magnitude / (size / 2f);
+                    var a = Mathf.Pow(Mathf.Clamp01(1f - d), 2f);
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, a);
+                }
+            }
+
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, true);
+            tex.SetPixels(pixels);
+            tex.Apply();
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(path);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            importer.alphaIsTransparency = true;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        /// <summary>Маска крупных вариаций: бесшовный многооктавный шум (пятна цвета, износ), 256 × 256.</summary>
+        private static Texture2D MacroMask()
+        {
+            const int size = 256;
+            var path = $"{Root}/Textures/T_Dojo_Macro.png";
+            var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (existing != null)
+                return existing;
+
+            var rng = new System.Random(17);
+            float[,] Grid(int cells)
+            {
+                var g = new float[cells, cells];
+                for (var y = 0; y < cells; y++)
+                    for (var x = 0; x < cells; x++)
+                        g[x, y] = (float)rng.NextDouble();
+                return g;
+            }
+
+            float Sample(float[,] g, int cells, float u, float v)
+            {
+                float fx = u * cells, fy = v * cells;
+                int x0 = (int)fx, y0 = (int)fy;
+                float tx = Mathf.SmoothStep(0f, 1f, fx - x0), ty = Mathf.SmoothStep(0f, 1f, fy - y0);
+                int x1 = (x0 + 1) % cells, y1 = (y0 + 1) % cells;
+                x0 %= cells;
+                y0 %= cells;
+                return Mathf.Lerp(Mathf.Lerp(g[x0, y0], g[x1, y0], tx), Mathf.Lerp(g[x0, y1], g[x1, y1], tx), ty);
+            }
+
+            var octaves = new[] { (4, 0.5f), (8, 0.25f), (16, 0.15f), (32, 0.1f) }.Select(o => (o.Item1, o.Item2, Grid(o.Item1))).ToArray();
+            var pixels = new Color[size * size];
+            for (var y = 0; y < size; y++)
+            {
+                for (var x = 0; x < size; x++)
+                {
+                    float u = x / (float)size, v = y / (float)size, n = 0f;
+                    foreach (var (cells, weight, grid) in octaves)
+                        n += Sample(grid, cells, u, v) * weight;
+                    pixels[y * size + x] = new Color(n, n, n);
+                }
+            }
+
+            return SavePng(new Texture2D(size, size, TextureFormat.RGB24, true), pixels, path, TextureWrapMode.Repeat, false);
+        }
+
+        /// <summary>Крупные вариации цвета и износ (+ отражение неба по краям).</summary>
+        private static Material Vary(Material mat, float strength, float envReflection = 0f, float perMeter = 0.08f)
+        {
+            mat.SetTexture("_MacroMap", MacroMask());
+            mat.SetFloat("_MacroScale", perMeter);
+            mat.SetFloat("_MacroStrength", strength);
+            mat.SetFloat("_EnvReflection", envReflection);
+            SetKeyword(mat, "_MACRO", "_Macro", strength > 0f);
+            return mat;
+        }
+
+        /// <summary>Ветер: дерево — размах по высоте над основанием, трава — по развёртке.</summary>
+        private static Material Wind(Material mat, float strength, float height, float flutter, bool grass = false)
+        {
+            mat.SetFloat("_WindStrength", strength);
+            mat.SetFloat("_WindHeight", height);
+            mat.SetFloat("_WindFlutter", flutter);
+            mat.SetFloat("_WindMode", grass ? 1f : 0f);
+            mat.SetFloat("_WindSpeed", 1.2f);
+            SetKeyword(mat, "_WIND", "_Wind", true);
+            return mat;
+        }
+
+        private static void SetReference(Object target, string field, Object value)
+        {
+            var so = new SerializedObject(target);
+            so.FindProperty(field).objectReferenceValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         // ---------------------------------------------------------------- построение
@@ -366,6 +788,8 @@ namespace PutMastera.EditorTools
             mat.SetTexture("_BaseMap", albedo);
             mat.SetTexture("_BumpMap", normalMap);
             SetKeyword(mat, "_NORMALMAP", null, normalMap != null && !foliage);
+            if (foliage)
+                Wind(mat, 0.05f, 0.5f, 0.008f);
             mat.enableInstancing = true;
             Built[id] = mat;
             return mat;
@@ -382,28 +806,30 @@ namespace PutMastera.EditorTools
 
             var m = name switch
             {
-                "Lawn" => Mat(name, new Color(0.66f, 0.8f, 0.52f), PolyHaven("leafy_grass", "2k"), 0.5f, 1f),
-                "Paving" => Mat(name, new Color(1.02f, 1.02f, 1.04f), PolyHaven("large_grey_tiles", "2k"), 0.33f, 1.2f),
-                "RoofKawara" => Glazed(Mat(name, new Color(0.42f, 0.49f, 0.5f), (null, null), 1f, 0f)),
+                "Lawn" => Vary(Mat(name, new Color(0.66f, 0.8f, 0.52f), PolyHaven("leafy_grass", "2k"), 0.5f, 1f), 0.45f),
+                "Paving" => Vary(Mat(name, new Color(1.02f, 1.02f, 1.04f), PolyHaven("large_grey_tiles", "2k"), 0.33f, 1.2f), 0.6f, 0.05f, 0.11f),
+                "RoofKawara" => Vary(Glazed(Mat(name, new Color(0.42f, 0.49f, 0.5f), (null, null), 1f, 0f)), 0.3f, 0.22f, 0.12f),
                 "Interior" => Mat(name, new Color(0.13f, 0.1f, 0.08f), (null, null), 1f, 0f),
                 "Sand" => Rake(Mat(name, new Color(1.08f, 1.07f, 1.05f), PolyHaven("stadium_limestone_gravel_floor", "2k"), 0.5f, 0.8f)),
-                "Plaster" => Mat(name, new Color(1.02f, 1.0f, 0.97f), PolyHaven("white_stucco"), 0.5f, 0.7f),
-                "DarkWood" => Mat(name, new Color(0.62f, 0.55f, 0.5f), PolyHaven("dark_wooden_planks"), 0.5f, 1f),
-                "DeckWood" => Mat(name, new Color(0.85f, 0.74f, 0.62f), PolyHaven("hinoki_planks"), 0.53f, 1f),
+                "Plaster" => Vary(Mat(name, new Color(0.97f, 0.95f, 0.92f), PolyHaven("white_stucco"), 0.5f, 0.7f), 0.15f),
+                "DarkWood" => Vary(Mat(name, new Color(0.62f, 0.55f, 0.5f), PolyHaven("dark_wooden_planks"), 0.5f, 1f), 0.25f, 0.04f),
+                "DeckWood" => Vary(Mat(name, new Color(0.85f, 0.74f, 0.62f), PolyHaven("hinoki_planks"), 0.53f, 1f), 0.3f, 0.05f),
                 "RoofTile" => Mat(name, new Color(0.85f, 0.88f, 0.94f), PolyHaven("grey_roof_tiles_02"), 0.67f, 1.2f),
-                "Bark" => Mat(name, new Color(0.9f, 0.82f, 0.78f), PolyHaven("trident_maple_bark"), 0.56f, 1.2f),
-                "Stone" => Mat(name, new Color(0.95f, 0.94f, 0.9f), PolyHaven("rock_boulder_dry"), 0.56f, 1.2f),
+                "Bark" => Wind(Vary(Mat(name, new Color(0.9f, 0.82f, 0.78f), PolyHaven("trident_maple_bark"), 0.56f, 1.2f), 0.2f), 0.1f, 4.5f, 0f),
+                "Stone" => Vary(Mat(name, new Color(0.95f, 0.94f, 0.9f), PolyHaven("rock_boulder_dry"), 0.56f, 1.2f), 0.3f),
                 // Фонарь — тёсаный камень: та же фактура мельче и серее (без «мраморных» разводов).
-                "CarvedStone" => Mat(name, new Color(0.8f, 0.82f, 0.84f), PolyHaven("rock_boulder_dry"), 1.6f, 0.8f),
-                "Foundation" => Mat(name, new Color(0.95f, 0.95f, 0.95f), PolyHaven("japanese_stone_wall"), 0.53f, 1.2f),
-                "Bamboo" => Mat(name, new Color(0.95f, 0.9f, 0.68f), PolyHaven("bamboo_veneer"), 1f, 0.8f),
+                "CarvedStone" => Vary(Mat(name, new Color(0.8f, 0.82f, 0.84f), PolyHaven("rock_boulder_dry"), 1.6f, 0.8f), 0.3f),
+                "Foundation" => Vary(Mat(name, new Color(0.95f, 0.95f, 0.95f), PolyHaven("japanese_stone_wall"), 0.53f, 1.2f), 0.3f),
+                "Bamboo" => Vary(Mat(name, new Color(0.95f, 0.9f, 0.68f), PolyHaven("bamboo_veneer"), 1f, 0.8f), 0.2f),
                 "MapleLeaves" => Volume(VertexAO(Foliage(name, new Color(1.15f, 1.1f, 1.06f), LeafCards("Maple", MaplePalette, 31)))),
-                "BushLeaves" => Volume(VertexAO(Foliage(name, new Color(1.12f, 1.12f, 1.1f), LeafCards("Bush", BushPalette, 47)))),
-                "GrassBlades" => Foliage(name, new Color(0.72f, 0.8f, 0.66f), GrassBlades()),
+                "BushLeaves" => Wind(Volume(VertexAO(Foliage(name, new Color(1.12f, 1.12f, 1.1f), LeafCards("Bush", BushPalette, 47)))), 0.05f, 0.8f, 0.01f),
+                "GrassBlades" => Wind(Foliage(name, new Color(0.72f, 0.8f, 0.66f), GrassBlades()), 0.07f, 1f, 0.008f, grass: true),
                 "FallenLeaf" => Foliage(name, new Color(0.92f, 0.9f, 0.88f), LeafAtlas()),
                 // Отдельные листья клёна (атлас одиночных листьев): объём кроны — из нормалей и цвета вершин модели.
-                "MapleLeaf" => Volume(VertexAO(Foliage(name, new Color(1.08f, 1.04f, 1.0f), LeafAtlas()))),
-                "GreenLeaf" => Volume(VertexAO(Foliage(name, new Color(0.86f, 0.96f, 0.86f), LeafAtlas("Green", BushPalette, 6)))),
+                "MapleLeaf" => Wind(Volume(VertexAO(Foliage(name, new Color(1.02f, 0.98f, 0.95f), LeafAtlas()))), 0.1f, 4.5f, 0.02f),
+                "GreenLeaf" => Wind(Volume(VertexAO(Foliage(name, new Color(0.86f, 0.96f, 0.86f), LeafAtlas("Green", BushPalette, 6)))), 0.16f, 7f, 0.02f),
+                // Падающие и взлетающие листья (частицы): атлас целиком — кадр выбирает система частиц.
+                "FallingLeaf" => Foliage(name, new Color(1f, 0.96f, 0.92f), LeafAtlas()),
                 "ShojiPaper" => Mat(name, new Color(0.99f, 0.97f, 0.92f), (WashiTexture(), null), 0.8f, 0f),
                 _ => Mat(name, fallback == default ? Color.gray : fallback, (null, null), 1f, 0f),
             };
@@ -464,6 +890,7 @@ namespace PutMastera.EditorTools
             mat.SetColor("_MidTint", new Color(0.84f, 0.8f, 0.92f));
             mat.SetFloat("_SpecStrength", 0.03f);
             mat.SetFloat("_RimStrength", 0.04f);
+            mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -501,9 +928,9 @@ namespace PutMastera.EditorTools
         /// <summary>Глазурованная черепица: заметный мягкий блик на гребнях желобков.</summary>
         private static Material Glazed(Material mat)
         {
-            mat.SetFloat("_SpecStrength", 0.22f);
-            mat.SetFloat("_Smoothness", 0.55f);
-            mat.SetFloat("_RimStrength", 0.1f);
+            mat.SetFloat("_SpecStrength", 0.1f);  // глазурь — мягко, без пластика
+            mat.SetFloat("_Smoothness", 0.45f);
+            mat.SetFloat("_RimStrength", 0.05f);
             return mat;
         }
 
