@@ -13,7 +13,7 @@ namespace PutMastera.Debugging
     /// <summary>
     /// Отладочная панель: состояние, ресурсы, ввод и решения ИИ каждого бойца, итог боя.
     /// F1 — показать/скрыть, F2 — проверочная тряска камеры, F5 — начать бой заново, F6 — ИИ вкл/выкл,
-    /// F7 — следующая сложность ИИ, F8 — автобой (героем управляет ИИ), F9 — манекен ↔ капсулы.
+    /// F7 — следующая сложность ИИ, F8 — автобой (героем управляет ИИ), F9 — вид: человек → манекен → капсулы.
     /// </summary>
     public sealed class FighterDebugOverlay : MonoBehaviour
     {
@@ -108,7 +108,7 @@ namespace PutMastera.Debugging
                 ToggleCapsules();
         }
 
-        /// <summary>F9: манекен с анимациями ↔ отладочные капсулы (логика боя не меняется).</summary>
+        /// <summary>F9: вид по кругу — человек → манекен → отладочные капсулы (логика боя не меняется).</summary>
         public void ToggleCapsules()
         {
             if (simulation == null)
@@ -117,7 +117,7 @@ namespace PutMastera.Debugging
             {
                 var visualSwitch = fighter != null ? fighter.GetComponentInChildren<FighterVisualSwitch>(true) : null;
                 if (visualSwitch != null)
-                    visualSwitch.PreferCapsules = !visualSwitch.PreferCapsules;
+                    visualSwitch.Cycle();
             }
         }
 
@@ -275,7 +275,7 @@ namespace PutMastera.Debugging
                 y += 118f;
             }
 
-            GUI.Box(new Rect(10, y, width, lineBox), "F1 панель  F2 тряска  F5 заново  F6 ИИ  F7 сложность  F8 автобой  F9 капсулы", style);
+            GUI.Box(new Rect(10, y, width, lineBox), "F1 панель  F2 тряска  F5 заново  F6 ИИ  F7 сложность  F8 автобой  F9 вид", style);
         }
 
         private void DrawCallout()

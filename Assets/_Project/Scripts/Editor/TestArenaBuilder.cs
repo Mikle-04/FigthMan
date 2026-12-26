@@ -36,6 +36,8 @@ namespace PutMastera.EditorTools
         private const string AiFolder = Root + "/Data/AI";
         private const string AnimationSetsFolder = Root + "/Data/Animation";
         private const string ThrowsFolder = Root + "/Data/Throws";
+        private const string VisualFolder = Root + "/Data/Visual";
+        private const string CharactersFolder = Root + "/Art/Characters";
         private const string ControlsPath = Root + "/Input/FighterControls.inputactions";
 
         private const float ArenaHalfWidth = 9f;
@@ -65,6 +67,7 @@ namespace PutMastera.EditorTools
             EnsureFolder(AiFolder);
             EnsureFolder(AnimationSetsFolder);
             EnsureFolder(ThrowsFolder);
+            EnsureFolder(VisualFolder);
 
             var floorMat = GetOrCreateMaterial("M_ArenaFloor", new Color(0.52f, 0.44f, 0.34f));
             var wallMat = GetOrCreateMaterial("M_ArenaWall", new Color(0.30f, 0.27f, 0.25f));
@@ -117,15 +120,29 @@ namespace PutMastera.EditorTools
             else
                 Debug.LogWarning($"Манекен {MannequinSetup.ModelPath} не найден — бойцы будут капсулами.");
 
+            // Визуальные профили (этап 10А): человек — основной вид, манекен — диагностический (F9).
+            FighterVisualProfile mannequinHero = null, mannequinStaff = null;
+            if (mannequinModel != null)
+            {
+                mannequinHero = GetOrCreateVisualProfile("VP_Mannequin_Hero", mannequinModel, MannequinSetup.MannequinBodyMesh,
+                    hasStaff: false, debugGuardBar: true, (MannequinSetup.MannequinBodyMesh, heroMat));
+                mannequinStaff = GetOrCreateVisualProfile("VP_Mannequin_Staff", mannequinModel, MannequinSetup.MannequinBodyMesh,
+                    hasStaff: true, debugGuardBar: true, (MannequinSetup.MannequinBodyMesh, enemyMat), (StaffGrip.StaffMeshName, staffMat));
+            }
+            var humanHero = HumanProfile("VP_Hero", MannequinSetup.HeroModelPath, "Hero", new Color(0.16f, 0.16f, 0.17f), null);
+            var humanStaff = HumanProfile("VP_StaffFighter", MannequinSetup.EnemyModelPath, "Enemy", new Color(0.12f, 0.15f, 0.24f), staffMat);
+
             var heroLook = new FighterLook
             {
                 Body = heroMat, Accent = accentMat, LimbActive = limbActiveMat, Guard = guardMat, Parry = parryMat,
-                MannequinModel = mannequinModel, Animations = heroAnimations,
+                Primary = humanHero != null ? humanHero : mannequinHero, Alternate = humanHero != null ? mannequinHero : null,
+                Animations = heroAnimations,
             };
             var staffLook = new FighterLook
             {
                 Body = enemyMat, Accent = accentMat, Staff = staffMat, LimbActive = limbActiveMat, Guard = guardMat, Parry = parryMat,
-                MannequinModel = mannequinModel, Animations = staffAnimations,
+                Primary = humanStaff != null ? humanStaff : mannequinStaff, Alternate = humanStaff != null ? mannequinStaff : null,
+                Animations = staffAnimations,
             };
 
             CreateEnvironment(floorMat, wallMat, pillarMat);
@@ -214,11 +231,11 @@ namespace PutMastera.EditorTools
             return camGo.AddComponent<FightCamera>();
         }
 
-        /// <summary>Внешний вид бойца: материалы капсульного режима, манекен и его анимации.</summary>
+        /// <summary>Внешний вид бойца: материалы капсульного режима, модели (человек, манекен) и анимации.</summary>
         private sealed class FighterLook
         {
             public Material Body, Accent, Staff, LimbActive, Guard, Parry;
-            public GameObject MannequinModel;
+            public FighterVisualProfile Primary, Alternate;
             public FighterAnimationSet Animations;
         }
 
@@ -277,23 +294,26 @@ namespace PutMastera.EditorTools
             if (opponent != null)
                 SetReference(fighter, "opponent", opponent);
 
-            // Манекен (этап 7А): Humanoid-модель из Blender под тем же Visual.
-            var mannequin = CreateMannequin(visual.transform, fighter, look, out var mannequinRenderer, out var mannequinGuard);
+            // Модели (этап 7А / 10А): Humanoid на общем скелете под тем же Visual — человек и манекен (F9).
+            var primary = CreateModel(visual.transform, fighter, look.Primary, look.Animations, out var primaryBody, out var primaryGuard);
+            var alternate = CreateModel(visual.transform, fighter, look.Alternate, look.Animations, out var alternateBody, out var alternateGuard);
+            if (alternate != null)
+                alternate.SetActive(false);
 
             var visualSwitch = visual.AddComponent<FighterVisualSwitch>();
             SetReference(visualSwitch, "capsuleRoot", torso);
-            if (mannequin != null)
-                SetReference(visualSwitch, "mannequin", mannequin);
+            if (primary != null)
+                SetReference(visualSwitch, "mannequin", primary);
+            if (alternate != null)
+                SetReference(visualSwitch, "alternate", alternate);
 
             var pose = visual.AddComponent<PlaceholderPoseView>();
             SetReference(pose, "fighter", fighter);
             SetReference(pose, "torso", torso.transform);
-            SetReferenceArray(pose, "flashRenderers", mannequinRenderer != null
-                ? new Object[] { body.GetComponent<Renderer>(), mannequinRenderer }
-                : new Object[] { body.GetComponent<Renderer>() });
-            SetReferenceArray(pose, "guards", mannequinGuard != null
-                ? new Object[] { guardBar.GetComponent<Renderer>(), mannequinGuard }
-                : new Object[] { guardBar.GetComponent<Renderer>() });
+            SetReferenceArray(pose, "flashRenderers", new Object[] { body.GetComponent<Renderer>(), primaryBody, alternateBody }
+                .Where(r => r != null).ToArray());
+            SetReferenceArray(pose, "guards", new Object[] { guardBar.GetComponent<Renderer>(), primaryGuard, alternateGuard }
+                .Where(r => r != null).ToArray());
             SetReference(pose, "blockMaterial", look.Guard);
             SetReference(pose, "parryMaterial", look.Parry);
 
@@ -309,27 +329,27 @@ namespace PutMastera.EditorTools
         }
 
         /// <summary>
-        /// Экземпляр манекена под Visual: Animator (Humanoid) + FighterAnimationDriver, цвет бойца,
-        /// «руки» для блока на груди и посох в правой руке (если у бойца есть посох).
-        /// Модель в сцене стоит в позе из FBX (боевая стойка) — по ней и расставляем оружие.
+        /// Экземпляр модели под Visual по визуальному профилю: Animator (Humanoid) + FighterAnimationDriver,
+        /// материалы по мешам, посох (Staff_Mesh) только у бойца с посохом, отладочный щиток блока — только у манекена.
+        /// Без коллайдеров и Rigidbody; Root Motion выключен — позицию ведёт симуляция.
         /// </summary>
-        private static GameObject CreateMannequin(Transform visual, Fighter fighter, FighterLook look,
-            out Renderer meshRenderer, out Renderer guard)
+        private static GameObject CreateModel(Transform visual, Fighter fighter, FighterVisualProfile profile, FighterAnimationSet animations,
+            out Renderer bodyRenderer, out Renderer guard)
         {
-            meshRenderer = null;
+            bodyRenderer = null;
             guard = null;
-            if (look.MannequinModel == null || look.Animations == null)
+            if (profile == null || profile.model == null || animations == null)
                 return null;
 
-            var instance = (GameObject)PrefabUtility.InstantiatePrefab(look.MannequinModel, visual);
-            instance.name = "Mannequin";
+            var instance = (GameObject)PrefabUtility.InstantiatePrefab(profile.model, visual);
+            instance.name = profile.name.StartsWith("VP_Mannequin") ? "Mannequin" : "Human";
             instance.transform.localPosition = Vector3.zero;
             instance.transform.localRotation = Quaternion.identity;
 
             var animator = instance.GetComponent<Animator>();
             if (animator == null || animator.avatar == null || !animator.avatar.isHuman)
             {
-                Debug.LogError("Манекен: нет Humanoid Avatar. Запустите «Путь мастера → Настроить манекен (Humanoid)».");
+                Debug.LogError($"{profile.model.name}: нет Humanoid Avatar. Запустите «Путь мастера → Настроить манекен / героя (Humanoid)».");
                 Object.DestroyImmediate(instance);
                 return null;
             }
@@ -337,18 +357,21 @@ namespace PutMastera.EditorTools
             animator.applyRootMotion = false;
             animator.runtimeAnimatorController = null;
 
-            var skin = instance.GetComponentsInChildren<SkinnedMeshRenderer>(true).FirstOrDefault(r => r.name == "Mannequin_Mesh");
-            if (skin != null)
+            foreach (var renderer in instance.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
-                skin.sharedMaterial = look.Body;
-                skin.updateWhenOffscreen = true;
-                meshRenderer = skin;
+                renderer.updateWhenOffscreen = true;
+                var material = profile.MaterialFor(renderer.name);
+                if (material != null)
+                    renderer.sharedMaterial = material;
+                if (renderer.name == profile.bodyMesh)
+                    bodyRenderer = renderer;
             }
 
-            var chest = FindDeep(instance.transform, "DEF-spine.003");
+            var chest = profile.debugGuardBar ? FindDeep(instance.transform, "DEF-spine.003") : null;
             if (chest != null)
             {
-                var bar = CreatePrimitive(PrimitiveType.Cube, "Guard", chest, look.Guard, keepCollider: false);
+                var guardMaterial = AssetDatabase.LoadAssetAtPath<Material>($"{MaterialsFolder}/M_Guard.mat");
+                var bar = CreatePrimitive(PrimitiveType.Cube, "Guard", chest, guardMaterial, keepCollider: false);
                 bar.transform.SetPositionAndRotation(chest.position + visual.forward * 0.22f + Vector3.up * 0.05f, visual.rotation);
                 bar.transform.localScale = Vector3.one;
                 SetWorldScale(bar.transform, new Vector3(0.45f, 0.3f, 0.06f));
@@ -356,26 +379,101 @@ namespace PutMastera.EditorTools
                 guard = bar.GetComponent<Renderer>();
             }
 
-            // Посох — меш модели на правой кисти (ArtSource/Blender/build_mannequin.py); у бойца без посоха скрыт.
+            // Посох — меш модели на правой кисти (ArtSource/Blender); у бойца без посоха скрыт.
             var staffMesh = instance.GetComponentsInChildren<SkinnedMeshRenderer>(true).FirstOrDefault(r => r.name == StaffGrip.StaffMeshName);
             if (staffMesh != null)
-            {
-                staffMesh.gameObject.SetActive(look.Staff != null);
-                staffMesh.sharedMaterial = look.Staff;
-                staffMesh.updateWhenOffscreen = true;
-            }
+                staffMesh.gameObject.SetActive(profile.hasStaff);
 
             var driver = instance.AddComponent<FighterAnimationDriver>();
             SetReference(driver, "fighter", fighter);
-            SetReference(driver, "animationSet", look.Animations);
-            // После анимации: взгляд на соперника, затем стопы на пол (этап 9А).
+            SetReference(driver, "animationSet", animations);
+            // После анимации: взгляд на соперника, хват, затем стопы на пол (этап 9А).
             SetReference(instance.AddComponent<LookAtOpponent>(), "fighter", fighter);
-            if (look.Staff != null && staffMesh != null)
+            if (profile.hasStaff && staffMesh != null)
                 SetReference(instance.AddComponent<StaffGrip>(), "fighter", fighter);
             else
                 SetReference(instance.AddComponent<ThrowGrip>(), "fighter", fighter); // руки держат соперника в броске
             SetReference(instance.AddComponent<FootGrounding>(), "fighter", fighter);
             return instance;
+        }
+
+        /// <summary>Профиль человека из build_hero_human.py: раздельные материалы кожи, глаз, волос, бровей, ресниц, одежды.</summary>
+        private static FighterVisualProfile HumanProfile(string profileName, string modelPath, string prefix, Color clothes, Material staff)
+        {
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
+            if (model == null)
+                return null;
+            var avatar = AssetDatabase.LoadAllAssetsAtPath(modelPath).OfType<Avatar>().FirstOrDefault();
+            if (avatar == null || !avatar.isHuman)
+            {
+                Debug.LogWarning($"{modelPath}: нет Humanoid Avatar — запустите «Путь мастера → Настроить героя (Humanoid)». Пока манекен.");
+                return null;
+            }
+
+            var folder = System.IO.Path.GetDirectoryName(modelPath).Replace('\\', '/');
+            var materials = folder + "/Materials";
+            EnsureFolder(materials);
+            Material Lit(string part, Color color, float smoothness, float cutoff = -1f, bool doubleSided = false) =>
+                GetOrCreateLitMaterial($"{materials}/M_{prefix}_{part}.mat", $"{folder}/Textures/T_{prefix}_{part}.png",
+                    color, smoothness, cutoff, doubleSided);
+
+            var entries = new List<(string, Material)>
+            {
+                ($"{prefix}_Body", Lit("Body", Color.white, 0.35f)),
+                ($"{prefix}_Eyes", Lit("Eyes", Color.white, 0.8f, cutoff: 0.5f)),       // роговица — прозрачные пиксели
+                ($"{prefix}_Hair", Lit("Hair", new Color(0.55f, 0.52f, 0.5f), 0.3f, cutoff: 0.35f, doubleSided: true)),
+                ($"{prefix}_Eyebrows", Lit("Eyebrows", Color.white, 0.2f, cutoff: 0.3f, doubleSided: true)),
+                ($"{prefix}_Eyelashes", Lit("Eyelashes", Color.white, 0.2f, cutoff: 0.3f, doubleSided: true)),
+                ($"{prefix}_Clothes", Lit("Clothes", clothes, 0.1f)), // одежда не утверждена: нейтральный цвет, без текстуры
+            };
+            if (staff != null)
+                entries.Add((StaffGrip.StaffMeshName, staff));
+            return GetOrCreateVisualProfile(profileName, model, $"{prefix}_Body", staff != null, debugGuardBar: false, entries.ToArray());
+        }
+
+        private static FighterVisualProfile GetOrCreateVisualProfile(string name, GameObject model, string bodyMesh, bool hasStaff, bool debugGuardBar,
+            params (string renderer, Material material)[] materials)
+        {
+            var path = $"{VisualFolder}/{name}.asset";
+            var profile = AssetDatabase.LoadAssetAtPath<FighterVisualProfile>(path);
+            if (profile != null)
+                return profile; // уже настроен — не трогаем (материалы можно менять в инспекторе)
+
+            profile = ScriptableObject.CreateInstance<FighterVisualProfile>();
+            profile.model = model;
+            profile.bodyMesh = bodyMesh;
+            profile.hasStaff = hasStaff;
+            profile.debugGuardBar = debugGuardBar;
+            profile.materials = materials.Select(m => new FighterVisualProfile.RendererMaterial { renderer = m.renderer, material = m.material }).ToArray();
+            AssetDatabase.CreateAsset(profile, path);
+            return profile;
+        }
+
+        /// <summary>URP Lit: базовая текстура (если есть), alpha clip для волос/ресниц/глаз, двусторонность для прядей.</summary>
+        private static Material GetOrCreateLitMaterial(string path, string texturePath, Color color, float smoothness, float cutoff, bool doubleSided)
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (existing != null)
+                return existing;
+
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            var mat = new Material(shader);
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath);
+            if (texture != null)
+                mat.SetTexture("_BaseMap", texture);
+            mat.SetColor("_BaseColor", color);
+            mat.SetFloat("_Smoothness", smoothness);
+            if (cutoff >= 0f)
+            {
+                mat.SetFloat("_AlphaClip", 1f);
+                mat.SetFloat("_Cutoff", cutoff);
+                mat.EnableKeyword("_ALPHATEST_ON");
+                mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+            }
+            if (doubleSided)
+                mat.SetFloat("_Cull", 0f);
+            AssetDatabase.CreateAsset(mat, path);
+            return mat;
         }
 
         private static Transform FindDeep(Transform root, string name)

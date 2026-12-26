@@ -7,15 +7,21 @@ using UnityEngine;
 namespace PutMastera.EditorTools
 {
     /// <summary>
-    /// Настройка манекена из Blender (Rigify) как Unity Humanoid: Путь мастера → Настроить манекен (Humanoid).
-    /// Имена DEF-костей Rigify Unity сам не узнаёт, поэтому карта костей задаётся явно.
+    /// Настройка моделей из Blender (Rigify) как Unity Humanoid: Путь мастера → Настроить манекен / героя (Humanoid).
+    /// Имена DEF-костей Rigify Unity сам не узнаёт, поэтому карта костей задаётся явно; скелет у манекена и
+    /// человека-героя один (ArtSource/Blender), поэтому клипы манекена играют и на герое.
     /// Клипы: всё движение корпуса «запекается» в позу — перемещением управляет FighterMotor.
-    /// Для командной строки: -executeMethod PutMastera.EditorTools.MannequinSetup.Run
+    /// Для командной строки: -executeMethod PutMastera.EditorTools.MannequinSetup.Run (RunHero)
     /// </summary>
     [NoAutoStaticsCleanup] // статические поля — неизменяемые таблицы, сбрасывать их между перезагрузками не нужно
     public static class MannequinSetup
     {
         public const string ModelPath = "Assets/_Project/Art/Models/Mannequin.fbx";
+        public const string HeroModelPath = "Assets/_Project/Art/Characters/Hero/Hero_Human.fbx";
+        public const string MannequinBodyMesh = "Mannequin_Mesh";
+        public const string HeroBodyMesh = "Hero_Body";
+        public const string EnemyModelPath = "Assets/_Project/Art/Characters/StaffFighter/Enemy_StaffFighter.fbx";
+        public const string EnemyBodyMesh = "Enemy_Body";
 
         /// <summary>Единый стандарт скелета: Unity Humanoid → DEF-кость Rigify. Общий для всех человекоподобных бойцов.</summary>
         public static readonly Dictionary<string, string> HumanToBone = BuildMap();
@@ -58,17 +64,30 @@ namespace PutMastera.EditorTools
         private static readonly HashSet<string> LoopingClips = new HashSet<string> { "Idle", "StaffIdle" };
 
         [MenuItem("Путь мастера/Настроить манекен (Humanoid)", priority = 10)]
-        public static void Run()
+        public static void Run() => Configure(ModelPath, MannequinBodyMesh, withClips: true, "ArtSource/Blender/build_mannequin.py");
+
+        /// <summary>
+        /// Люди (этап 10А): герой и прототип противника — тот же скелет, без своих клипов (играют клипы манекена через Humanoid).
+        /// </summary>
+        [MenuItem("Путь мастера/Настроить героя (Humanoid)", priority = 11)]
+        public static void RunHero()
         {
-            var importer = AssetImporter.GetAtPath(ModelPath) as ModelImporter;
+            Configure(HeroModelPath, HeroBodyMesh, withClips: false, "ArtSource/Blender/build_hero_human.py");
+            if (AssetImporter.GetAtPath(EnemyModelPath) != null)
+                Configure(EnemyModelPath, EnemyBodyMesh, withClips: false, "HERO_VARIANT=enemy ArtSource/Blender/build_hero_human.py");
+        }
+
+        public static void Configure(string modelPath, string bodyMesh, bool withClips, string source)
+        {
+            var importer = AssetImporter.GetAtPath(modelPath) as ModelImporter;
             if (importer == null)
             {
-                Debug.LogError($"Не найден {ModelPath}. Сначала соберите манекен в Blender (ArtSource/Blender/build_mannequin.py).");
+                Debug.LogError($"Не найден {modelPath}. Сначала соберите модель в Blender ({source}).");
                 return;
             }
 
             // 1. Иерархию читаем из уже импортированной модели (первый импорт — Generic).
-            var model = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
             var transforms = model.GetComponentsInChildren<Transform>(true);
             var names = new HashSet<string>(transforms.Select(t => t.name));
 
@@ -91,14 +110,19 @@ namespace PutMastera.EditorTools
             description.human = HumanToBone
                 .Select(pair => new HumanBone { humanName = pair.Key, boneName = pair.Value, limit = new HumanLimit { useDefaultValues = true } })
                 .ToArray();
-            description.skeleton = RestPoseSkeleton(model, transforms);
+            description.skeleton = RestPoseSkeleton(model, transforms, bodyMesh);
             description.hasTranslationDoF = false;
 
             importer.animationType = ModelImporterAnimationType.Human;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             importer.humanDescription = description;
-            importer.importAnimation = true;
+            importer.importAnimation = withClips;
             importer.SaveAndReimport();
+            if (!withClips)
+            {
+                Report(modelPath);
+                return;
+            }
 
             // 3. Клипы: понятные имена, Idle зациклен, движение корпуса — в позу (без Root Motion).
             var clips = importer.defaultClipAnimations;
@@ -117,7 +141,7 @@ namespace PutMastera.EditorTools
             importer.clipAnimations = clips;
             importer.SaveAndReimport();
 
-            Report();
+            Report(modelPath);
         }
 
         /// <summary>
@@ -126,13 +150,13 @@ namespace PutMastera.EditorTools
         /// мировая матрица кости в покое = (матрица меша) × bindpose⁻¹. Кости без весов (pelvis, root)
         /// получают покой через родителя с их собственным локальным смещением.
         /// </summary>
-        private static SkeletonBone[] RestPoseSkeleton(GameObject model, Transform[] transforms)
+        private static SkeletonBone[] RestPoseSkeleton(GameObject model, Transform[] transforms, string bodyMesh)
         {
             var root = model.transform;
             var rest = new Dictionary<Transform, Matrix4x4>();
 
-            // Тело — Mannequin_Mesh (у посоха в модели свой меш на одной кисти).
-            var skin = model.GetComponentsInChildren<SkinnedMeshRenderer>(true).FirstOrDefault(s => s.name == "Mannequin_Mesh");
+            // Тело (у посоха, волос и одежды свои меши — у части из них не все кости).
+            var skin = model.GetComponentsInChildren<SkinnedMeshRenderer>(true).FirstOrDefault(s => s.name == bodyMesh);
             if (skin != null)
             {
                 var meshToRoot = root.worldToLocalMatrix * skin.transform.localToWorldMatrix;
@@ -180,21 +204,23 @@ namespace PutMastera.EditorTools
         }
 
         /// <summary>Проверка Avatar и клипов, результат — в Console.</summary>
-        public static bool Report()
+        public static bool Report() => Report(ModelPath);
+
+        public static bool Report(string modelPath)
         {
-            var assets = AssetDatabase.LoadAllAssetsAtPath(ModelPath);
+            var assets = AssetDatabase.LoadAllAssetsAtPath(modelPath);
             var avatar = assets.OfType<Avatar>().FirstOrDefault();
             var clips = assets.OfType<AnimationClip>().Where(c => !c.name.StartsWith("__preview__")).ToList();
 
             if (avatar == null)
             {
-                Debug.LogError("Манекен: Avatar не создан.");
+                Debug.LogError($"{modelPath}: Avatar не создан.");
                 return false;
             }
 
             var ok = avatar.isValid && avatar.isHuman;
             var clipInfo = string.Join(", ", clips.Select(c => $"{c.name} {c.length * 60f:0} кадр.{(c.isLooping ? " (петля)" : "")}"));
-            var message = $"Манекен: Avatar valid={avatar.isValid}, humanoid={avatar.isHuman}, костей в карте {HumanToBone.Count}. Клипы: {clipInfo}";
+            var message = $"{System.IO.Path.GetFileNameWithoutExtension(modelPath)}: Avatar valid={avatar.isValid}, humanoid={avatar.isHuman}, костей в карте {HumanToBone.Count}. Клипы: {clipInfo}";
             if (ok)
                 Debug.Log(message);
             else
