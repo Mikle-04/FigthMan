@@ -102,7 +102,7 @@ namespace PutMastera.EditorTools
             else if (n.EndsWith("_Eyes"))
                 Set(new Color(0.75f, 0.72f, 0.75f), new Color(0.92f, 0.9f, 0.9f), 0.6f, 0.9f, 0.05f);
             else if (n.EndsWith("_Clothes"))
-                Set(new Color(0.55f, 0.55f, 0.65f), new Color(0.82f, 0.8f, 0.85f), 0.02f, 0.1f, 0.14f);
+                Set(new Color(0.55f, 0.55f, 0.65f), new Color(0.82f, 0.8f, 0.85f), 0f, 0.1f, 0.05f); // ткань — без блеска
             else
                 Set(new Color(0.62f, 0.6f, 0.68f), new Color(0.86f, 0.84f, 0.86f), 0.06f, 0.25f, 0.08f); // арена, посох, манекен
         }

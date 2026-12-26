@@ -62,15 +62,22 @@ namespace PutMastera.EditorTools
                 Tree(env, "Maple_B", new Vector3(13.2f, 0f, 3.9f), 1.15f, -35f),
                 Tree(env, "Maple_B", new Vector3(-16f, 0f, 6f), 1.15f, 75f),
                 Tree(env, "Maple_A", new Vector3(16.5f, 0f, 6.1f), 1.1f, 140f),
+                // За стеной сада: красные кроны поверх черепичного гребня — цвет в глубине кадра.
+                Tree(env, "Maple_B", new Vector3(-12.8f, 0f, 11f), 1.35f, 200f),
+                Tree(env, "Maple_A", new Vector3(12f, 0f, 11.5f), 1.3f, 60f),
+                Tree(env, "Maple_A", new Vector3(-19f, 0f, 10.5f), 1.2f, 300f),
+                Tree(env, "Maple_B", new Vector3(19.5f, 0f, 10f), 1.25f, 10f),
             };
 
             // Сад: фонарь у дорожки, мшистые камни (Poly Haven) у цоколя и фонаря, папоротники по углам цоколя.
-            Prop(env, "Lantern", new Vector3(-3.4f, 0f, 3.5f), 1.1f, 15f);
+            // Пара фонарей по бокам дорожки к ступеням.
+            Prop(env, "Lantern", new Vector3(-3.0f, 0f, 3.5f), 1.1f, 15f);
+            Prop(env, "Lantern", new Vector3(3.0f, 0f, 3.5f), 1.1f, -15f);
             var r0 = 0;
-            foreach (var (x, z, size, yaw) in new[] { (3.6f, 3.9f, 0.9f, 30f), (4.6f, 3.4f, 0.55f, 90f), (-5.6f, 3.4f, 0.7f, 160f), (-6.6f, 4.0f, 0.5f, 10f), (7.3f, 4.5f, 0.6f, 250f) })
+            foreach (var (x, z, size, yaw) in new[] { (4.9f, 3.9f, 0.9f, 30f), (5.9f, 3.3f, 0.55f, 90f), (-5.6f, 3.4f, 0.7f, 160f), (-6.6f, 4.0f, 0.5f, 10f), (7.3f, 4.5f, 0.6f, 250f) })
                 PolyHavenProp(env, "rock_moss_set_01", new Vector3(x, 0f, z), size, yaw, r0++);
             var f0 = 0;
-            foreach (var (x, z, yaw) in new[] { (-6.9f, 4.6f, 10f), (6.9f, 4.6f, 200f), (-2.3f, 4.0f, 70f), (2.4f, 3.7f, 300f), (-9.4f, 7.6f, 0f), (9.5f, 7.7f, 120f), (-4.4f, 3.9f, 40f), (5.2f, 4.2f, 170f) })
+            foreach (var (x, z, yaw) in new[] { (-6.9f, 4.6f, 10f), (6.9f, 4.6f, 200f), (-2.3f, 4.0f, 70f), (3.9f, 3.3f, 300f), (-9.4f, 7.6f, 0f), (9.5f, 7.7f, 120f), (-4.4f, 3.9f, 40f), (5.2f, 4.2f, 170f) })
                 PolyHavenProp(env, "fern_02", new Vector3(x, 0f, z), 1.3f, yaw, f0++);
 
             // Трава: участки газона 2 × 2 м (свои карточки травинок) по всей земле, кроме кладки, дорожки и цоколя;
@@ -101,6 +108,22 @@ namespace PutMastera.EditorTools
                     continue; // дорожка к залу
                 PolyHavenProp(env, "grass_medium_01", new Vector3(gx, 0f, edgeZ + ((float)rng.NextDouble() - 0.5f) * 0.4f),
                     1.2f + (float)rng.NextDouble() * 0.5f, (float)rng.NextDouble() * 360f, rng.Next(64), shadows: false);
+            }
+
+            // Опавшие листья: гуще под клёнами и у краёв кладки, реже к центру (бойцы читаются на чистом камне).
+            for (var x = -18f; x <= 18f; x += 2f)
+            {
+                for (var z = -6f; z <= 8f; z += 2f)
+                {
+                    var nearTree = trees.Any(t => t != null && Mathf.Abs(t.transform.position.x - x) < 4f && Mathf.Abs(t.transform.position.z - z) < 4f);
+                    var centre = Mathf.Abs(x) < 6f && z > pavingFront && z < pavingBack;
+                    if ((float)rng.NextDouble() > (nearTree ? 0.95f : centre ? 0.12f : 0.45f) || (Mathf.Abs(x) < 7.8f && z > 3.6f))
+                        continue;
+                    var leaves = Prop(env, "FallenLeaves", new Vector3(x + ((float)rng.NextDouble() - 0.5f) * 1.2f, 0f, z + ((float)rng.NextDouble() - 0.5f) * 1.2f),
+                        0.8f + (float)rng.NextDouble() * 0.5f, (float)rng.NextDouble() * 360f);
+                    foreach (var r in leaves != null ? leaves.GetComponentsInChildren<Renderer>() : new Renderer[0])
+                        r.shadowCastingMode = ShadowCastingMode.Off;
+                }
             }
 
             // Края арены (±arenaHalfWidth): бамбуковая ограда поперёк кладки — видно, что дальше хода нет.
@@ -162,7 +185,7 @@ namespace PutMastera.EditorTools
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = new Color(0.8f, 0.85f, 0.93f);
-            RenderSettings.fogStartDistance = 18f;
+            RenderSettings.fogStartDistance = 26f;
             RenderSettings.fogEndDistance = 60f;
 
             if (sun != null)
@@ -314,9 +337,9 @@ namespace PutMastera.EditorTools
 
             var m = name switch
             {
-                "Lawn" => Mat(name, new Color(0.78f, 0.95f, 0.62f), PolyHaven("leafy_grass", "2k"), 0.5f, 1f),
+                "Lawn" => Mat(name, new Color(0.66f, 0.8f, 0.52f), PolyHaven("leafy_grass", "2k"), 0.5f, 1f),
                 "Paving" => Mat(name, new Color(1.02f, 1.02f, 1.04f), PolyHaven("large_grey_tiles", "2k"), 0.33f, 1.2f),
-                "RoofKawara" => Mat(name, new Color(0.4f, 0.45f, 0.48f), (null, null), 1f, 0f),
+                "RoofKawara" => Glazed(Mat(name, new Color(0.42f, 0.49f, 0.5f), (null, null), 1f, 0f)),
                 "Interior" => Mat(name, new Color(0.13f, 0.1f, 0.08f), (null, null), 1f, 0f),
                 "Sand" => Rake(Mat(name, new Color(1.08f, 1.07f, 1.05f), PolyHaven("stadium_limestone_gravel_floor", "2k"), 0.5f, 0.8f)),
                 "Plaster" => Mat(name, new Color(1.02f, 1.0f, 0.97f), PolyHaven("white_stucco"), 0.5f, 0.7f),
@@ -331,7 +354,8 @@ namespace PutMastera.EditorTools
                 "Bamboo" => Mat(name, new Color(0.95f, 0.9f, 0.68f), PolyHaven("bamboo_veneer"), 1f, 0.8f),
                 "MapleLeaves" => Foliage(name, Color.white, LeafCards("Maple", MaplePalette, 31)),
                 "BushLeaves" => Foliage(name, Color.white, LeafCards("Bush", BushPalette, 47)),
-                "GrassBlades" => Foliage(name, Color.white, GrassBlades()),
+                "GrassBlades" => Foliage(name, new Color(0.72f, 0.8f, 0.66f), GrassBlades()),
+                "FallenLeaf" => Foliage(name, new Color(0.92f, 0.9f, 0.88f), LeafAtlas()),
                 "FarGreen" => Foliage(name, new Color(0.78f, 0.86f, 0.9f), LeafCards("Bush", BushPalette, 47)),
                 "ShojiPaper" => Mat(name, new Color(0.99f, 0.97f, 0.92f), (WashiTexture(), null), 0.8f, 0f),
                 _ => Mat(name, fallback == default ? Color.gray : fallback, (null, null), 1f, 0f),
@@ -402,6 +426,15 @@ namespace PutMastera.EditorTools
             mat.SetFloat("_DetailBumpScale", 1.4f);
             mat.SetFloat("_DetailScale", 2f);
             SetKeyword(mat, "_DETAIL", "_Detail", true);
+            return mat;
+        }
+
+        /// <summary>Глазурованная черепица: заметный мягкий блик на гребнях желобков.</summary>
+        private static Material Glazed(Material mat)
+        {
+            mat.SetFloat("_SpecStrength", 0.22f);
+            mat.SetFloat("_Smoothness", 0.55f);
+            mat.SetFloat("_RimStrength", 0.1f);
             return mat;
         }
 
@@ -501,6 +534,63 @@ namespace PutMastera.EditorTools
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.alphaIsTransparency = true;
             importer.mipMapsPreserveCoverage = true; // листья не «тают» вдали
+            importer.alphaTestReferenceValue = 0.5f;
+            importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        /// <summary>Атлас опавших листьев 4 × 4: в каждой ячейке один пятипалый лист с черешком, цвет — из палитры клёна.</summary>
+        private static Texture2D LeafAtlas()
+        {
+            const int size = 512, cell = size / 4;
+            var path = $"{Root}/Textures/T_Dojo_LeafAtlas.png";
+            var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (existing != null)
+                return existing;
+
+            var rng = new System.Random(4);
+            var pixels = new Color[size * size];
+            for (var k = 0; k < 16; k++)
+            {
+                float cx = (k % 4 + 0.5f) * cell, cy = (k / 4 + 0.5f) * cell;
+                var radius = cell * 0.36f;
+                var turn = (float)rng.NextDouble() * Mathf.PI * 2f;
+                var colour = MaplePalette[rng.Next(MaplePalette.Length)];
+                var dry = 0.8f + (float)rng.NextDouble() * 0.2f;
+                for (var y = (int)(cy - cell / 2); y < (int)(cy + cell / 2); y++)
+                {
+                    for (var x = (int)(cx - cell / 2); x < (int)(cx + cell / 2); x++)
+                    {
+                        float dx = x - cx, dy = y - cy;
+                        var d = Mathf.Sqrt(dx * dx + dy * dy) / radius;
+                        var angle = Mathf.Atan2(dy, dx) + turn;
+                        var edge = 0.45f + 0.55f * Mathf.Pow(Mathf.Abs(Mathf.Cos(angle * 2.5f)), 2f);
+                        // Черешок — тонкая линия наружу.
+                        var stemDir = new Vector2(Mathf.Cos(-turn + Mathf.PI), Mathf.Sin(-turn + Mathf.PI));
+                        var along = dx * stemDir.x + dy * stemDir.y;
+                        var across = Mathf.Abs(-dx * stemDir.y + dy * stemDir.x);
+                        var stem = along > 0f && along < radius * 1.25f && across < 1.6f;
+                        if (d > edge && !stem)
+                            continue;
+                        var vein = Mathf.Abs(Mathf.Sin(angle * 2.5f)) < 0.06f && d < edge * 0.9f ? 1.15f : 1f;
+                        var shade = dry * (0.86f + 0.14f * (1f - Mathf.Min(d / edge, 1f))) * vein;
+                        pixels[y * size + x] = stem
+                            ? new Color(colour.r * 0.55f, colour.g * 0.45f, colour.b * 0.4f, 1f)
+                            : new Color(colour.r * shade, colour.g * shade, colour.b * shade, 1f);
+                    }
+                }
+            }
+
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, true);
+            tex.SetPixels(pixels);
+            tex.Apply();
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(path);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.alphaIsTransparency = true;
+            importer.mipMapsPreserveCoverage = true;
             importer.alphaTestReferenceValue = 0.5f;
             importer.SaveAndReimport();
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);

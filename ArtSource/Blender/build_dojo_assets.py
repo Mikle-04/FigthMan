@@ -255,7 +255,7 @@ def grass_patch(size=2.0, clumps=70):
     uv = bm.loops.layers.uv.verify()
     for _ in range(clumps):
         c = Vector((rng.uniform(-size / 2, size / 2), rng.uniform(-size / 2, size / 2), 0))
-        w, h = rng.uniform(0.35, 0.55), rng.uniform(0.22, 0.4)
+        w, h = rng.uniform(0.3, 0.55), rng.uniform(0.12, 0.3)
         u0 = rng.choice((0.0, 0.5))  # два варианта пучка в текстуре
         for k in range(3):
             a = rng.uniform(0, math.pi) + k * math.pi / 3
@@ -265,6 +265,26 @@ def grass_patch(size=2.0, clumps=70):
             for loop, coord in zip(face.loops, [(u0, 0), (u0 + 0.5, 0), (u0 + 0.5, 1), (u0, 1)]):
                 loop[uv].uv = coord
     obj = new_object("GrassPatch", bm, [MAT["GrassBlades"]])
+    obj.data.normals_split_custom_set([(0, 0, 1)] * len(obj.data.loops))
+    return obj
+
+
+def fallen_leaves(size=2.0, count=34):
+    """Опавшие листья на участок 2 × 2 м: плоские карточки чуть над землёй, на каждой — один лист из атласа 4 × 4."""
+    rng = random.Random(13)
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.verify()
+    for _ in range(count):
+        c = Vector((rng.uniform(-size / 2, size / 2), rng.uniform(-size / 2, size / 2), 0.012 + rng.uniform(0, 0.006)))
+        h = rng.uniform(0.07, 0.12)
+        a = rng.uniform(0, math.tau)
+        dx, dy = Vector((math.cos(a), math.sin(a), 0)) * h, Vector((-math.sin(a), math.cos(a), 0)) * h
+        face = bm.faces.new([bm.verts.new(c - dx - dy), bm.verts.new(c + dx - dy), bm.verts.new(c + dx + dy), bm.verts.new(c - dx + dy)])
+        cell = rng.randrange(16)
+        u0, v0, w = (cell % 4) / 4, (cell // 4) / 4, 0.25
+        for loop, coord in zip(face.loops, [(u0, v0), (u0 + w, v0), (u0 + w, v0 + w), (u0, v0 + w)]):
+            loop[uv].uv = coord
+    obj = new_object("FallenLeaves", bm, [MAT["FallenLeaf"]])
     obj.data.normals_split_custom_set([(0, 0, 1)] * len(obj.data.loops))
     return obj
 
@@ -328,11 +348,12 @@ MAT = {
     "CarvedStone": material("CarvedStone", (0.6, 0.6, 0.58)),
     "BushLeaves": material("BushLeaves", (0.24, 0.36, 0.2)),
     "GrassBlades": material("GrassBlades", (0.3, 0.5, 0.2)),
+    "FallenLeaf": material("FallenLeaf", (0.8, 0.3, 0.1)),
     "Bamboo": material("Bamboo", (0.63, 0.6, 0.38)),
     "DarkWood": material("DarkWood", (0.22, 0.16, 0.12)),
 }
 objs = [maple("Maple_A", 11), maple("Maple_B", 23, 2.6), lantern(), rock("Rock_A", 3, 0.45), rock("Rock_B", 5, 0.3),
-        rock("Rock_C", 9, 0.6), bush("Bush_A", 4), bush("Bush_B", 8), bamboo_fence(), tree_line(), grass_patch()]
+        rock("Rock_C", 9, 0.6), bush("Bush_A", 4), bush("Bush_B", 8), bamboo_fence(), tree_line(), grass_patch(), fallen_leaves()]
 print("OBJECTS:", [(o.name, len(o.data.vertices)) for o in objs])
 if PREVIEW:
     preview(objs, PREVIEW)

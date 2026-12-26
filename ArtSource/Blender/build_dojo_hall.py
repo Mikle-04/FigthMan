@@ -38,6 +38,7 @@ class Builder:
     def __init__(self):
         self.bm = bmesh.new()
         self.uv = self.bm.loops.layers.uv.verify()
+        self.open = set()  # открытые поверхности (скаты, подшивка): ориентацию задаёт grid, пересчёт её не трогает
 
     def tag(self, faces, mat):
         for f in faces:
@@ -70,11 +71,12 @@ class Builder:
                 quad = [rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]]
                 faces.append(self.bm.faces.new(quad[::-1] if flip else quad))
         self.tag(faces, mat)
+        self.open.update(faces)
         return rows
 
     def finish(self, name):
         mesh = bpy.data.meshes.new(name)
-        bmesh.ops.recalc_face_normals(self.bm, faces=[f for f in self.bm.faces if f.material_index != ORDER.index("RoofKawara")])
+        bmesh.ops.recalc_face_normals(self.bm, faces=[f for f in self.bm.faces if f not in self.open])
         self.bm.normal_update()
         self.bm.to_mesh(mesh)
         self.bm.free()
@@ -152,6 +154,19 @@ def hip_roof(b, xe, ye, yc, ze, zr, xr, upturn, thickness=0.2):
         b.grid("DarkWood", 60, 1, lambda s, t, sg=sign: plain_front(sg)(s, 0) - Vector((0, 0, (thickness + 0.06) * t)), flip=sign > 0)
         b.grid("DarkWood", 40, 1, lambda s, t, sg=sign: plain_side(sg)(s, 0) - Vector((0, 0, (thickness + 0.06) * t)), flip=sign < 0)
 
+    def soffit(x, y):
+        """Высота подшивки (низа крыши) над точкой (x, y)."""
+        dx, dy = abs(x), abs(y - yc)
+        tf = max(0.0, min(1.0, (ye - dy) / (ye - 0.18)))
+        hx = xe + (xr - xe) * tf
+        if dx <= hx:
+            z = height(tf, dx / hx)
+        else:
+            ts = max(0.0, min(1.0, (xe - dx) / (xe - xr)))
+            hy = ye + (0.18 - ye) * ts
+            z = height(ts, min(1.0, dy / hy))
+        return z - thickness - 0.06
+
     # Конёк с торцевыми «они-гавара» и рёбра по вальмам.
     b.span("RoofKawara", -xr - 0.35, xr + 0.35, yc - 0.32, yc + 0.32, zr - 0.05, zr + 0.42)
     b.span("RoofKawara", -xr - 0.45, xr + 0.45, yc - 0.22, yc + 0.22, zr + 0.42, zr + 0.52)
@@ -160,6 +175,7 @@ def hip_roof(b, xe, ye, yc, ze, zr, xr, upturn, thickness=0.2):
         for sy in (-1, 1):
             pts = [Vector((sx * (xe + (xr - xe) * t), yc + sy * (ye + (0.18 - ye) * t), height(t, 1) + 0.12)) for t in [k / 12 for k in range(13)]]
             b.tube("RoofKawara", pts, 0.14)
+    return soffit
 
 
 # ---------------------------------------------------------------- зал
@@ -222,7 +238,38 @@ def dojo_hall():
         b.span("DarkWood", x - 0.07, x + 0.07, front_y, back_y, floor, floor + 0.9)
     b.span("Plaster", -5.6, 5.6, back_y - 0.06, back_y + 0.06, floor, 3.55)
 
-    hip_roof(b, xe=7.7, ye=5.9, yc=-0.3, ze=4.35, zr=7.6, xr=3.4, upturn=0.5)
+    xe, ye, yc = 7.7, 5.9, -0.3
+    soffit = hip_roof(b, xe=xe, ye=ye, yc=yc, ze=4.35, zr=7.6, xr=3.4, upturn=0.5)
+
+    # Стена над верхней балкой до самой крыши (без просвета под вогнутым скатом): белые панели по периметру зала.
+    step = 0.25
+    for y in (front_y, back_y):
+        x = -5.75
+        while x < 5.75 - 1e-6:
+            x1 = min(x + step, 5.75)
+            b.span("Plaster", x, x1, y - 0.07, y + 0.07, 4.05, soffit((x + x1) / 2, y) + 0.03)
+            x = x1
+    for xw in (-5.75, 5.75):
+        y = front_y
+        while y < back_y - 1e-6:
+            y1 = min(y + step, back_y)
+            b.span("Plaster", xw - 0.07, xw + 0.07, y, y1, 4.05, soffit(xw, (y + y1) / 2) + 0.03)
+            y = y1
+
+    # Стропила (тáруки) под свесом: частый ряд тёмных брусьев от стены к краю свеса, по изгибу подшивки.
+    def rafter(points):
+        b.tube("DarkWood", [Vector((p.x, p.y, soffit(p.x, p.y) - 0.07)) for p in points], 0.06, segments=4)
+
+    x = -5.6
+    while x <= 5.6 + 1e-6:
+        for y0, y1 in ((front_y, yc - ye + 0.12), (back_y, yc + ye - 0.12)):
+            rafter([Vector((x, y0 + (y1 - y0) * k / 8, 0)) for k in range(9)])
+        x += 0.42
+    y = front_y + 0.2
+    while y <= back_y - 0.2:
+        for x0, x1 in ((-5.75, -xe + 0.12), (5.75, xe - 0.12)):
+            rafter([Vector((x0 + (x1 - x0) * k / 6, y, 0)) for k in range(7)])
+        y += 0.42
     return b.finish("DojoHall")
 
 
