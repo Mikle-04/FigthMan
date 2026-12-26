@@ -125,6 +125,11 @@ namespace PutMastera.EditorTools
                     continue;
                 asset.shadowDistance = 20f;
                 asset.shadowCascadeCount = 2;
+                // Чёткость: MSAA 4× (края листвы — alpha-to-coverage), тени 4096.
+                asset.msaaSampleCount = 4;
+                var so = new SerializedObject(asset);
+                so.FindProperty("m_MainLightShadowmapResolution").intValue = 4096;
+                so.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(asset);
             }
         }
@@ -168,7 +173,8 @@ namespace PutMastera.EditorTools
             {
                 var data = camera.GetUniversalAdditionalCameraData();
                 data.renderPostProcessing = true;
-                data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+                data.antialiasing = AntialiasingMode.None; // сглаживание — MSAA 4× из настроек URP
+                camera.allowMSAA = true;
                 camera.allowHDR = true;
             }
 
@@ -195,12 +201,19 @@ namespace PutMastera.EditorTools
             bloom.intensity.Override(0.45f);
             bloom.scatter.Override(0.7f);
             var color = Component<ColorAdjustments>(profile);
-            color.contrast.Override(10f);
-            color.saturation.Override(18f);
+            color.contrast.Override(16f);
+            color.saturation.Override(20f);
             var split = Component<SplitToning>(profile);
             split.shadows.Override(new Color(0.36f, 0.42f, 0.62f));
             split.highlights.Override(new Color(1f, 0.86f, 0.7f));
             split.balance.Override(-15f);
+            // Лёгкое размытие дальнего плана (лес за стеной): глубина кадра, бойцы и зал — резкие.
+            var dof = Component<DepthOfField>(profile);
+            dof.mode.Override(DepthOfFieldMode.Gaussian);
+            dof.gaussianStart.Override(24f);
+            dof.gaussianEnd.Override(60f);
+            dof.gaussianMaxRadius.Override(1f);
+            dof.highQualitySampling.Override(true);
             var vignette = Component<Vignette>(profile);
             vignette.intensity.Override(0.2f);
             vignette.smoothness.Override(0.5f);

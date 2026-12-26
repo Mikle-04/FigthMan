@@ -13,7 +13,9 @@ Material:
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:
   - _ALPHATEST_ON
+  - _ALPHA_TO_MASK
   - _FOLIAGE
+  - _VERTEX_AO
   m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
@@ -40,6 +42,8 @@ Material:
     m_Ints: []
     m_Floats:
     - _AlphaClip: 1
+    - _AlphaToMask: 1
+    - _AlphaToMaskOn: 1
     - _AmbientStrength: 1
     - _BumpScale: 0
     - _Cull: 0
@@ -57,8 +61,9 @@ Material:
     - _StepSoftness: 0.22
     - _Triplanar: 0
     - _TriplanarScale: 1
+    - _VertexAO: 1
     m_Colors:
-    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+    - _BaseColor: {r: 1.1, g: 1.1, b: 1.1, a: 1}
     - _MidTint: {r: 0.86, g: 0.78, b: 0.9, a: 1}
     - _RimColor: {r: 1, g: 0.96, b: 0.9, a: 1}
     - _ShadowTint: {r: 0.46, g: 0.42, b: 0.72, a: 1}

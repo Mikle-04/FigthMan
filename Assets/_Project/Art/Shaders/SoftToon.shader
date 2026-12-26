@@ -38,6 +38,9 @@ Shader "PutMastera/SoftToon"
         _Cutoff ("Порог альфы", Range(0, 1)) = 0.5
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Отсечение сторон", Float) = 2
         [Toggle(_FOLIAGE)] _Foliage ("Листва (нормали кроны, без разворота на изнанке)", Float) = 0
+        [Toggle(_VERTEX_AO)] _VertexAO ("Затенение кроны из цвета вершин", Float) = 0
+        [Toggle(_ALPHA_TO_MASK)] _AlphaToMaskOn ("Сглаживание краёв (alpha-to-coverage, нужен MSAA)", Float) = 0
+        [HideInInspector] _AlphaToMask ("", Float) = 0
     }
 
     SubShader
@@ -91,6 +94,7 @@ Shader "PutMastera/SoftToon"
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
             Cull [_Cull]
+            AlphaToMask [_AlphaToMask]
 
             HLSLPROGRAM
             #pragma vertex Vert
@@ -100,6 +104,8 @@ Shader "PutMastera/SoftToon"
             #pragma shader_feature_local _TRIPLANAR
             #pragma shader_feature_local _DETAIL
             #pragma shader_feature_local _FOLIAGE
+            #pragma shader_feature_local _VERTEX_AO
+            #pragma shader_feature_local _ALPHA_TO_MASK
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
@@ -117,6 +123,7 @@ Shader "PutMastera/SoftToon"
                 float3 normalOS : NORMAL;
                 float4 tangentOS : TANGENT;
                 float2 uv : TEXCOORD0;
+                half4 color : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -128,6 +135,7 @@ Shader "PutMastera/SoftToon"
                 float3 normalWS : TEXCOORD2;
                 half fog : TEXCOORD3;
                 float4 tangentWS : TEXCOORD4;
+                half4 color : TEXCOORD5;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -144,6 +152,7 @@ Shader "PutMastera/SoftToon"
                 o.tangentWS = float4(nrm.tangentWS, input.tangentOS.w * GetOddNegativeScale());
                 o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 o.fog = ComputeFogFactor(pos.positionCS.z);
+                o.color = input.color;
                 return o;
             }
 
@@ -210,7 +219,13 @@ Shader "PutMastera/SoftToon"
                 #if defined(_TRIPLANAR)
                     Triplanar(input.positionWS, geomNormal, baseColor, normalWS);
                 #else
-                    baseColor = SampleBase(input.uv);
+                    #if defined(_ALPHA_TO_MASK) && defined(_ALPHATEST_ON)
+                        // Край листа — по покрытию MSAA: альфа «заостряется» до ширины пикселя вместо жёсткого отсечения.
+                        baseColor = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv) * _BaseColor;
+                        baseColor.a = saturate((baseColor.a - _Cutoff) / max(fwidth(baseColor.a), 0.0001) + 0.5);
+                    #else
+                        baseColor = SampleBase(input.uv);
+                    #endif
                     normalWS = geomNormal;
                     #if defined(_NORMALMAP)
                         half3 tn = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, input.uv), _BumpScale);
@@ -219,6 +234,9 @@ Shader "PutMastera/SoftToon"
                     #endif
                 #endif
                 half3 viewWS = SafeNormalize(GetWorldSpaceViewDir(input.positionWS));
+                #if defined(_VERTEX_AO)
+                    baseColor.rgb *= input.color.rgb; // самозатенение кроны (к центру и снизу темнее)
+                #endif
 
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 Light mainLight = GetMainLight(shadowCoord, input.positionWS, half4(1, 1, 1, 1));
@@ -252,7 +270,11 @@ Shader "PutMastera/SoftToon"
                 color += _RimColor.rgb * rim * mainLight.color;
 
                 color = MixFog(color, input.fog);
-                return half4(color, 1);
+                #if defined(_ALPHA_TO_MASK) && defined(_ALPHATEST_ON)
+                    return half4(color, baseColor.a);
+                #else
+                    return half4(color, 1);
+                #endif
             }
             ENDHLSL
         }

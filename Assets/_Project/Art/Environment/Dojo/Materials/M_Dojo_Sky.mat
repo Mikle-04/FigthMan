@@ -38,6 +38,8 @@ Material:
     m_Ints: []
     m_Floats:
     - _AlphaClip: 0
+    - _AlphaToMask: 0
+    - _AlphaToMaskOn: 0
     - _AmbientStrength: 1
     - _BumpScale: 1
     - _Cull: 2
@@ -57,6 +59,7 @@ Material:
     - _SunGlow: 0.35
     - _Triplanar: 0
     - _TriplanarScale: 0.5
+    - _VertexAO: 0
     m_Colors:
     - _BaseColor: {r: 0, g: 0, b: 0, a: 0}
     - _GroundColor: {r: 0.7, g: 0.72, b: 0.76, a: 1}

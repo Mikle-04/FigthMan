@@ -52,7 +52,7 @@ namespace PutMastera.EditorTools
             for (var i = 0; i < 4; i++)
             {
                 foreach (var side in new[] { -1f, 1f })
-                    Prop(env, "GardenWall", new Vector3(side * (9.2f + i * 4f), 0f, 8.6f), 1f, 0f, HallPath);
+                    Prop(env, "GardenWall", new Vector3(side * (7.75f + i * 4f), 0f, 8.6f), 1f, 0f, HallPath); // от боковой стены зала (±5,75)
             }
 
             // Клёны — по бокам от зала, кроны сжаты в глубину (с боевой камеры не видно), чтобы не входить в крышу и стену.
@@ -190,9 +190,9 @@ namespace PutMastera.EditorTools
 
             if (sun != null)
             {
-                sun.transform.rotation = Quaternion.Euler(48f, 25f, 0f);
-                sun.color = new Color(1f, 0.88f, 0.72f);
-                sun.intensity = 1.5f;
+                sun.transform.rotation = Quaternion.Euler(36f, 28f, 0f); // ниже — длиннее тени, «вечерний» свет
+                sun.color = new Color(1f, 0.87f, 0.7f);
+                sun.intensity = 1.7f;
                 sun.cookie = null; // тени листвы дают сами кроны из карточек
             }
 
@@ -352,11 +352,11 @@ namespace PutMastera.EditorTools
                 "CarvedStone" => Mat(name, new Color(0.8f, 0.82f, 0.84f), PolyHaven("rock_boulder_dry"), 1.6f, 0.8f),
                 "Foundation" => Mat(name, new Color(0.95f, 0.95f, 0.95f), PolyHaven("japanese_stone_wall"), 0.53f, 1.2f),
                 "Bamboo" => Mat(name, new Color(0.95f, 0.9f, 0.68f), PolyHaven("bamboo_veneer"), 1f, 0.8f),
-                "MapleLeaves" => Foliage(name, Color.white, LeafCards("Maple", MaplePalette, 31)),
-                "BushLeaves" => Foliage(name, Color.white, LeafCards("Bush", BushPalette, 47)),
+                "MapleLeaves" => VertexAO(Foliage(name, new Color(1.12f, 1.08f, 1.05f), LeafCards("Maple", MaplePalette, 31))),
+                "BushLeaves" => VertexAO(Foliage(name, new Color(1.1f, 1.1f, 1.1f), LeafCards("Bush", BushPalette, 47))),
                 "GrassBlades" => Foliage(name, new Color(0.72f, 0.8f, 0.66f), GrassBlades()),
                 "FallenLeaf" => Foliage(name, new Color(0.92f, 0.9f, 0.88f), LeafAtlas()),
-                "FarGreen" => Foliage(name, new Color(0.78f, 0.86f, 0.9f), LeafCards("Bush", BushPalette, 47)),
+                "FarGreen" => VertexAO(Foliage(name, new Color(0.86f, 0.94f, 0.96f), LeafCards("Bush", BushPalette, 47))),
                 "ShojiPaper" => Mat(name, new Color(0.99f, 0.97f, 0.92f), (WashiTexture(), null), 0.8f, 0f),
                 _ => Mat(name, fallback == default ? Color.gray : fallback, (null, null), 1f, 0f),
             };
@@ -385,6 +385,8 @@ namespace PutMastera.EditorTools
             mat.SetFloat("_Cull", 0f);
             SetKeyword(mat, "_ALPHATEST_ON", "_AlphaClip", true);
             SetKeyword(mat, "_FOLIAGE", "_Foliage", true);
+            SetKeyword(mat, "_ALPHA_TO_MASK", "_AlphaToMaskOn", true);
+            mat.SetFloat("_AlphaToMask", 1f);
             mat.renderQueue = (int)RenderQueue.AlphaTest;
             mat.SetColor("_ShadowTint", new Color(0.46f, 0.42f, 0.72f));
             mat.SetColor("_MidTint", new Color(0.86f, 0.78f, 0.9f));
@@ -429,6 +431,13 @@ namespace PutMastera.EditorTools
             return mat;
         }
 
+        /// <summary>Затенение кроны из цвета вершин (пишет build_dojo_assets.py): объём вместо плоских карточек.</summary>
+        private static Material VertexAO(Material mat)
+        {
+            SetKeyword(mat, "_VERTEX_AO", "_VertexAO", true);
+            return mat;
+        }
+
         /// <summary>Глазурованная черепица: заметный мягкий блик на гребнях желобков.</summary>
         private static Material Glazed(Material mat)
         {
@@ -469,10 +478,11 @@ namespace PutMastera.EditorTools
             if (AssetImporter.GetAtPath(path) is not TextureImporter importer)
                 return;
             var type = normalMap ? TextureImporterType.NormalMap : TextureImporterType.Default;
-            if (importer.textureType == type && importer.wrapMode == TextureWrapMode.Repeat)
+            if (importer.textureType == type && importer.wrapMode == TextureWrapMode.Repeat && importer.anisoLevel >= 8)
                 return;
             importer.textureType = type;
             importer.wrapMode = TextureWrapMode.Repeat;
+            importer.anisoLevel = 8;
             importer.sRGBTexture = !normalMap;
             importer.SaveAndReimport();
         }

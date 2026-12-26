@@ -101,17 +101,18 @@ def hip_roof(b, xe, ye, yc, ze, zr, xr, upturn, thickness=0.2):
     def height(v, edge):
         return ze + (zr - ze) * v ** 1.7 + upturn * edge ** 3 * (1 - v) ** 2
 
-    def tiles(across, along):
+    def tiles(across, along, edge=0.0):
         channel = abs(math.sin(math.pi * across / 0.3)) * 0.06       # полукруглые черепицы
         row = (along / 0.36) % 1.0 * 0.035                             # нахлёст рядов
-        return channel + row
+        fade = max(0.0, min(1.0, (1.0 - edge) / 0.04))                 # к ребру вальмы — на нет: скаты сходятся без щели
+        return (channel + row) * fade
 
     def front(sign):
         def p(s, t):
             u = s * 2 - 1
             hx = xe + (xr - xe) * t
             y = yc + sign * (ye + (0.18 - ye) * t)
-            return Vector((u * hx, y, height(t, abs(u)) + tiles(u * hx, t * ye)))
+            return Vector((u * hx, y, height(t, abs(u)) + tiles(u * hx, t * ye, abs(u))))
         return p
 
     def side(sign):
@@ -119,7 +120,7 @@ def hip_roof(b, xe, ye, yc, ze, zr, xr, upturn, thickness=0.2):
             w = s * 2 - 1
             hy = ye + (0.18 - ye) * t
             x = sign * (xe + (xr - xe) * t)
-            return Vector((x, yc + w * hy, height(t, abs(w)) + tiles(w * hy, t * (xe - xr))))
+            return Vector((x, yc + w * hy, height(t, abs(w)) + tiles(w * hy, t * (xe - xr), abs(w))))
         return p
 
     for sign in (-1, 1):
@@ -151,8 +152,8 @@ def hip_roof(b, xe, ye, yc, ze, zr, xr, upturn, thickness=0.2):
         b.grid("DarkWood", 60, 12, under(plain_front(sign)), flip=sign < 0)
         b.grid("DarkWood", 40, 12, under(plain_side(sign)), flip=sign > 0)
         # доска свеса — лента по нижнему краю ската
-        b.grid("DarkWood", 60, 1, lambda s, t, sg=sign: plain_front(sg)(s, 0) - Vector((0, 0, (thickness + 0.06) * t)), flip=sign > 0)
-        b.grid("DarkWood", 40, 1, lambda s, t, sg=sign: plain_side(sg)(s, 0) - Vector((0, 0, (thickness + 0.06) * t)), flip=sign < 0)
+        b.grid("DarkWood", 180, 1, lambda s, t, sg=sign: front(sg)(s, 0) * (1 - t) + (plain_front(sg)(s, 0) - Vector((0, 0, thickness + 0.06))) * t, flip=sign > 0)
+        b.grid("DarkWood", 120, 1, lambda s, t, sg=sign: side(sg)(s, 0) * (1 - t) + (plain_side(sg)(s, 0) - Vector((0, 0, thickness + 0.06))) * t, flip=sign < 0)
 
     def soffit(x, y):
         """Высота подшивки (низа крыши) над точкой (x, y)."""
@@ -219,7 +220,7 @@ def dojo_hall():
     for i, (x0, x1) in enumerate(zip(xs, xs[1:])):
         if i == 2:
             b.span("Interior", x0, x1, 1.4, 1.5, floor, 2.7)  # глубина зала
-            b.span("Interior", x0, x1, front_y, 1.4, floor - 0.02, floor)
+            b.span("Interior", x0, x1, front_y + 0.2, 1.4, floor, floor + 0.015)  # пол зала выше настила веранды — без мерцания
             continue
         a, c = x0 + 0.15, x1 - 0.15
         b.span("ShojiPaper", a, c, front_y - 0.02, front_y + 0.02, floor + 0.3, 2.7)

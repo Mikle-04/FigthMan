@@ -98,8 +98,25 @@ def add_card(bm, center, size, rng, faces):
 
 
 def finish_with_foliage_normals(obj, leaf_material_index, crown_center, stretch=Vector((1, 1, 1.25))):
-    """Нормали карточек — от центра кроны: свет ложится на крону как на цельный пушистый объём."""
+    """
+    Нормали карточек — от центра кроны: свет ложится на крону как на цельный пушистый объём.
+    Цвет вершин — затенение кроны: к центру и снизу темнее (самозатенение листвы), снаружи светлее.
+    """
     mesh = obj.data
+    leaf_dist = [(mesh.vertices[mesh.loops[li].vertex_index].co - crown_center).length
+                 for poly in mesh.polygons if poly.material_index == leaf_material_index for li in poly.loop_indices]
+    radius = max(leaf_dist) if leaf_dist else 1.0
+    colors = mesh.color_attributes.new(name="Col", type='BYTE_COLOR', domain='CORNER')
+    for poly in mesh.polygons:
+        for li in poly.loop_indices:
+            if poly.material_index != leaf_material_index:
+                colors.data[li].color = (1, 1, 1, 1)
+                continue
+            v = mesh.vertices[mesh.loops[li].vertex_index].co
+            f = min(1.0, (v - crown_center).length / radius)
+            below = max(0.0, min(1.0, (crown_center.z - v.z) / radius))
+            ao = (0.42 + 0.58 * f ** 0.9) * (1.0 - 0.35 * below)
+            colors.data[li].color = (ao, ao, ao, 1)
     normals = []
     for poly in mesh.polygons:
         for li in poly.loop_indices:
@@ -163,10 +180,10 @@ def maple(name, seed, height=3.2):
     grow(trunk_top, trunk_dir, height * 0.3, 0.12, 0)
 
     # Крона: плотные пучки карточек на концах ветвей и реже — вдоль ветвей.
-    for point, count, spread in [(t, 6, 0.42) for t in tips] + [(n, 2, 0.3) for n in nodes]:
+    for point, count, spread in [(t, 12, 0.45) for t in tips] + [(n, 4, 0.32) for n in nodes]:
         for _ in range(count):
             offset = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.6, 0.9))) * spread
-            add_card(bm, point + offset, rng.uniform(0.6, 0.9), rng, leaf_faces)
+            add_card(bm, point + offset, rng.uniform(0.42, 0.66), rng, leaf_faces)
 
     tag_faces(bm, bark_faces, 0)
     tag_faces(bm, leaf_faces, 1)
@@ -209,11 +226,11 @@ def bush(name, seed):
     rng = random.Random(seed)
     bm = bmesh.new()
     faces = []
-    for _ in range(46):
+    for _ in range(80):
         a = rng.uniform(0, math.tau)
         r = math.sqrt(rng.random())
         p = Vector((math.cos(a) * r * 0.75, math.sin(a) * r * 0.4, 0.18 + rng.uniform(0, 0.42) * (1 - r * 0.6)))
-        add_card(bm, p, rng.uniform(0.35, 0.55), rng, faces)
+        add_card(bm, p, rng.uniform(0.28, 0.44), rng, faces)
     obj = new_object(name, bm, [MAT["BushLeaves"]])
     finish_with_foliage_normals(obj, 0, Vector((0, 0, -0.1)), Vector((1.4, 1, 0.9)))
     return obj
@@ -239,11 +256,14 @@ def tree_line(length=52.0):
     # Нормали — от центра ближайшего купола: каждый купол освещён своим объёмом.
     mesh = obj.data
     normals = []
+    colors = mesh.color_attributes.new(name="Col", type='BYTE_COLOR', domain='CORNER')
     for poly in mesh.polygons:
         for li in poly.loop_indices:
             v = mesh.vertices[mesh.loops[li].vertex_index].co
-            c, _ = min(domes, key=lambda dr: (dr[0] - v).length / dr[1])
+            c, r = min(domes, key=lambda dr: (dr[0] - v).length / dr[1])
             normals.append(((v - c).normalized() + Vector((0, 0, 0.3))).normalized())
+            ao = 0.45 + 0.55 * min(1.0, (v - c).length / r)
+            colors.data[li].color = (ao, ao, ao, 1)
     mesh.normals_split_custom_set(normals)
     return obj
 
@@ -275,7 +295,7 @@ def fallen_leaves(size=2.0, count=34):
     bm = bmesh.new()
     uv = bm.loops.layers.uv.verify()
     for _ in range(count):
-        c = Vector((rng.uniform(-size / 2, size / 2), rng.uniform(-size / 2, size / 2), 0.012 + rng.uniform(0, 0.006)))
+        c = Vector((rng.uniform(-size / 2, size / 2), rng.uniform(-size / 2, size / 2), 0.028 + rng.uniform(0, 0.008)))  # выше плит (0,01) — без мерцания
         h = rng.uniform(0.07, 0.12)
         a = rng.uniform(0, math.tau)
         dx, dy = Vector((math.cos(a), math.sin(a), 0)) * h, Vector((-math.sin(a), math.cos(a), 0)) * h
