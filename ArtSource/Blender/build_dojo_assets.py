@@ -248,6 +248,27 @@ def tree_line(length=52.0):
     return obj
 
 
+def grass_patch(size=2.0, clumps=70):
+    """Участок газона 2 × 2 м: пучки из трёх перекрещённых карточек травинок, нормали — вверх (трава светится как газон)."""
+    rng = random.Random(5)
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.verify()
+    for _ in range(clumps):
+        c = Vector((rng.uniform(-size / 2, size / 2), rng.uniform(-size / 2, size / 2), 0))
+        w, h = rng.uniform(0.35, 0.55), rng.uniform(0.22, 0.4)
+        u0 = rng.choice((0.0, 0.5))  # два варианта пучка в текстуре
+        for k in range(3):
+            a = rng.uniform(0, math.pi) + k * math.pi / 3
+            d = Vector((math.cos(a), math.sin(a), 0)) * (w / 2)
+            verts = [bm.verts.new(c - d), bm.verts.new(c + d), bm.verts.new(c + d + Vector((0, 0, h))), bm.verts.new(c - d + Vector((0, 0, h)))]
+            face = bm.faces.new(verts)
+            for loop, coord in zip(face.loops, [(u0, 0), (u0 + 0.5, 0), (u0 + 0.5, 1), (u0, 1)]):
+                loop[uv].uv = coord
+    obj = new_object("GrassPatch", bm, [MAT["GrassBlades"]])
+    obj.data.normals_split_custom_set([(0, 0, 1)] * len(obj.data.loops))
+    return obj
+
+
 def bamboo_fence(width=2.4):
     bm = bmesh.new()
     rng = random.Random(7)
@@ -306,11 +327,12 @@ MAT = {
     "Stone": material("Stone", (0.55, 0.54, 0.5)),
     "CarvedStone": material("CarvedStone", (0.6, 0.6, 0.58)),
     "BushLeaves": material("BushLeaves", (0.24, 0.36, 0.2)),
+    "GrassBlades": material("GrassBlades", (0.3, 0.5, 0.2)),
     "Bamboo": material("Bamboo", (0.63, 0.6, 0.38)),
     "DarkWood": material("DarkWood", (0.22, 0.16, 0.12)),
 }
 objs = [maple("Maple_A", 11), maple("Maple_B", 23, 2.6), lantern(), rock("Rock_A", 3, 0.45), rock("Rock_B", 5, 0.3),
-        rock("Rock_C", 9, 0.6), bush("Bush_A", 4), bush("Bush_B", 8), bamboo_fence(), tree_line()]
+        rock("Rock_C", 9, 0.6), bush("Bush_A", 4), bush("Bush_B", 8), bamboo_fence(), tree_line(), grass_patch()]
 print("OBJECTS:", [(o.name, len(o.data.vertices)) for o in objs])
 if PREVIEW:
     preview(objs, PREVIEW)

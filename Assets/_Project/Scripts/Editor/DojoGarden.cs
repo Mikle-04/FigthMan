@@ -15,7 +15,7 @@ namespace PutMastera.EditorTools
     /// задник (постройка, сад, дальняя зелень, дымка). Пол, плоскость боя и границы арены — те же, что в тестовой.
     /// Формы — свои: примитивы и ArtSource/Blender/build_dojo_assets.py (клёны, фонарь, камни, ограда).
     /// Фактуры — CC0 с Poly Haven (Textures/PolyHaven, список в GAME_DESIGN.md 12.9) в мировой проекции;
-    /// листва и тени листвы — генерируются здесь.
+    /// листва, трава, бумага и бороздки — генерируются здесь; трава, папоротник, мшистые камни — модели Poly Haven.
     /// </summary>
     [NoAutoStaticsCleanup]
     public static class DojoGarden
@@ -23,6 +23,8 @@ namespace PutMastera.EditorTools
         private const string Root = "Assets/_Project/Art/Environment/Dojo";
         private const string PropsPath = Root + "/DojoProps.fbx";
         private const string PolyHavenFolder = Root + "/Textures/PolyHaven";
+        private const string HallPath = Root + "/DojoHall.fbx";
+        private const string PolyHavenModels = "Assets/_Project/Art/Environment/PolyHaven";
 
         private static readonly Dictionary<string, Material> Built = new();
 
@@ -32,85 +34,124 @@ namespace PutMastera.EditorTools
             EnsureFolder(Root + "/Textures");
             var env = new GameObject("Environment (Сад при додзё)").transform;
             Built.Clear();
-
-            var sand = Surface("Sand");
-            var plaster = Surface("Plaster");
-            var darkWood = Surface("DarkWood");
-            var deckWood = Surface("DeckWood");
-            var paper = Surface("ShojiPaper");
-            var roof = Surface("RoofTile");
             var farGreen = Surface("FarGreen");
+            var stone = Surface("Foundation");
 
-            // Пол — те же размеры по X, что у тестовой арены, и дальше назад под постройку.
-            Box(env, "Sand", sand, new Vector3(0f, -0.1f, -2f), new Vector3(arenaHalfWidth * 2f + 22f, 0.2f, 22f), collider: true);
+            // Земля — газон; под бойцами — каменная кладка из крупных плит с бордюром, дорожка к ступеням зала.
+            Box(env, "Lawn", Surface("Lawn"), new Vector3(0f, -0.1f, -1f), new Vector3(arenaHalfWidth * 2f + 26f, 0.2f, 34f), collider: true);
+            const float pavingFront = -2.8f, pavingBack = 2.2f, pavingHalf = 13f;
+            Box(env, "Paving", Surface("Paving"), new Vector3(0f, -0.07f, (pavingFront + pavingBack) / 2f),
+                new Vector3(pavingHalf * 2f, 0.16f, pavingBack - pavingFront));
+            Box(env, "Path", Surface("Paving"), new Vector3(0f, -0.07f, 3.05f), new Vector3(3.4f, 0.16f, 1.7f));
+            foreach (var z in new[] { pavingFront, pavingBack })
+                Box(env, "Curb", stone, new Vector3(0f, 0.0f, z), new Vector3(pavingHalf * 2f, 0.12f, 0.22f));
 
-            // Постройка додзё за садом: веранда, белая стена с тёмными стойками и балками, сёдзи, навес крыши.
-            const float wallZ = 7.2f;
-            const float halfLength = 14f;
-            Box(env, "Engawa", deckWood, new Vector3(0f, 0.42f, 6.1f), new Vector3(halfLength * 2f, 0.1f, 1.5f));
-            // Каменный фундамент под верандой — вместо тёмной пустоты между опорами.
-            Box(env, "Foundation", Surface("Foundation"), new Vector3(0f, 0.185f, 6.55f), new Vector3(halfLength * 2f, 0.37f, 1.4f));
-            Box(env, "Wall", plaster, new Vector3(0f, 1.95f, wallZ), new Vector3(halfLength * 2f, 3.0f, 0.25f));
-            for (var x = -halfLength; x <= halfLength + 0.01f; x += 2.8f)
-            {
-                Box(env, "Post", darkWood, new Vector3(x, 1.7f, wallZ - 0.2f), new Vector3(0.2f, 3.4f, 0.22f));
-                Box(env, "DeckPost", darkWood, new Vector3(x, 0.2f, 5.45f), new Vector3(0.14f, 0.4f, 0.14f));
-                if (x + 2.8f > halfLength + 0.01f)
-                    continue;
-                // Сёдзи: бумага и решётка между стойками.
-                var cx = x + 1.4f;
-                Box(env, "Shoji", paper, new Vector3(cx, 1.45f, wallZ - 0.14f), new Vector3(2.5f, 1.9f, 0.02f));
-                for (var i = 1; i <= 3; i++)
-                    Box(env, "ShojiBar", darkWood, new Vector3(cx - 1.25f + i * 0.625f, 1.45f, wallZ - 0.16f), new Vector3(0.035f, 1.9f, 0.03f));
-                for (var j = 1; j <= 2; j++)
-                    Box(env, "ShojiBar", darkWood, new Vector3(cx, 0.5f + j * 0.633f, wallZ - 0.16f), new Vector3(2.5f, 0.035f, 0.03f));
-            }
-
-            Box(env, "Beam", darkWood, new Vector3(0f, 2.55f, wallZ - 0.2f), new Vector3(halfLength * 2f, 0.22f, 0.26f));
-            Box(env, "TopBeam", darkWood, new Vector3(0f, 3.4f, wallZ - 0.2f), new Vector3(halfLength * 2f, 0.24f, 0.3f));
-            var eave = Box(env, "RoofEave", roof, new Vector3(0f, 3.85f, 6.3f), new Vector3(halfLength * 2f + 1f, 0.16f, 3.4f));
-            eave.transform.rotation = Quaternion.Euler(-17f, 0f, 0f);
-            Box(env, "RoofFascia", darkWood, new Vector3(0f, 3.38f, 4.7f), new Vector3(halfLength * 2f + 1f, 0.14f, 0.14f));
-            Box(env, "RoofRidge", roof, new Vector3(0f, 4.55f, 8.6f), new Vector3(halfLength * 2f + 1f, 1.3f, 2.4f));
-
-            // Сад: клёны, фонарь, камни, дорожка из плоских камней — за плоскостью боя.
-            Prop(env, "Maple_A", new Vector3(-6.4f, 0f, 4.0f), 1.45f, 20f);
-            Prop(env, "Maple_B", new Vector3(7.2f, 0f, 3.8f), 1.6f, -35f);
-            Prop(env, "Maple_A", new Vector3(12.5f, 0f, 3.2f), 1.1f, 140f);
-            Prop(env, "Maple_B", new Vector3(-13f, 0f, 3.6f), 1.2f, 75f);
-            Prop(env, "Lantern", new Vector3(-3.1f, 0f, 4.4f), 1.1f, 15f);
-            Prop(env, "Rock_C", new Vector3(3.3f, 0f, 4.7f), 1.3f, 30f);
-            Prop(env, "Rock_A", new Vector3(4.2f, 0f, 4.1f), 1f, 80f);
-            Prop(env, "Rock_B", new Vector3(-3.9f, 0f, 4.0f), 1f, 10f);
+            // Зал додзё (свой, ArtSource/Blender/build_dojo_hall.py) и стена сада по бокам от него.
+            // Фасад зала в Blender смотрит в −Y, после импорта — в +Z: разворот на 180°, чтобы ступени и сёдзи были к камере.
+            var hall = Prop(env, "DojoHall", new Vector3(0f, 0f, 9.4f), 1f, 180f, HallPath);
             for (var i = 0; i < 4; i++)
             {
-                var stone = Prop(env, "Rock_B", new Vector3(0.6f + i * 0.75f, 0f, 2.6f + i * 0.55f), 1.25f, i * 47f);
-                if (stone != null)
-                    stone.transform.localScale = new Vector3(1.4f, 1.1f, 0.22f); // ось Z меша — высота (до поворота корня)
+                foreach (var side in new[] { -1f, 1f })
+                    Prop(env, "GardenWall", new Vector3(side * (9.2f + i * 4f), 0f, 8.6f), 1f, 0f, HallPath);
             }
 
-            // Края арены (±arenaHalfWidth): бамбуковая ограда поперёк — видно, что дальше хода нет.
-            foreach (var side in new[] { -1f, 1f })
+            // Клёны — по бокам от зала, кроны сжаты в глубину (с боевой камеры не видно), чтобы не входить в крышу и стену.
+            var trees = new[]
             {
-                for (var k = 0; k < 2; k++)
-                    Prop(env, "BambooFence", new Vector3(side * (arenaHalfWidth + 0.9f), 0f, 0.4f + k * 2.4f), 1f, 90f);
+                Tree(env, "Maple_A", new Vector3(-11.5f, 0f, 4.2f), 1.1f, 20f),
+                Tree(env, "Maple_B", new Vector3(13.2f, 0f, 3.9f), 1.15f, -35f),
+                Tree(env, "Maple_B", new Vector3(-16f, 0f, 6f), 1.15f, 75f),
+                Tree(env, "Maple_A", new Vector3(16.5f, 0f, 6.1f), 1.1f, 140f),
+            };
+
+            // Сад: фонарь у дорожки, мшистые камни (Poly Haven) у цоколя и фонаря, папоротники по углам цоколя.
+            Prop(env, "Lantern", new Vector3(-3.4f, 0f, 3.5f), 1.1f, 15f);
+            var r0 = 0;
+            foreach (var (x, z, size, yaw) in new[] { (3.6f, 3.9f, 0.9f, 30f), (4.6f, 3.4f, 0.55f, 90f), (-5.6f, 3.4f, 0.7f, 160f), (-6.6f, 4.0f, 0.5f, 10f), (7.3f, 4.5f, 0.6f, 250f) })
+                PolyHavenProp(env, "rock_moss_set_01", new Vector3(x, 0f, z), size, yaw, r0++);
+            var f0 = 0;
+            foreach (var (x, z, yaw) in new[] { (-6.9f, 4.6f, 10f), (6.9f, 4.6f, 200f), (-2.3f, 4.0f, 70f), (2.4f, 3.7f, 300f), (-9.4f, 7.6f, 0f), (9.5f, 7.7f, 120f), (-4.4f, 3.9f, 40f), (5.2f, 4.2f, 170f) })
+                PolyHavenProp(env, "fern_02", new Vector3(x, 0f, z), 1.3f, yaw, f0++);
+
+            // Трава: участки газона 2 × 2 м (свои карточки травинок) по всей земле, кроме кладки, дорожки и цоколя;
+            // у краёв кладки и цоколя — пучки Poly Haven погуще.
+            var rng = new System.Random(9);
+            for (var x = -19f; x <= 19f; x += 1.8f)
+            {
+                for (var z = -9f; z <= 8.2f; z += 1.8f)
+                {
+                    var px = x + ((float)rng.NextDouble() - 0.5f) * 0.6f;
+                    var pz = z + ((float)rng.NextDouble() - 0.5f) * 0.6f;
+                    var onPaving = Mathf.Abs(px) < pavingHalf + 1.1f && pz > pavingFront - 1.1f && pz < pavingBack + 1.1f;
+                    var onPath = Mathf.Abs(px) < 2.8f && pz < 4.5f;
+                    var underHall = Mathf.Abs(px) < 7.8f && pz > 3.6f;
+                    if (onPaving || onPath || underHall)
+                        continue;
+                    var patch = Prop(env, "GrassPatch", new Vector3(px, 0f, pz), 0.9f + (float)rng.NextDouble() * 0.3f, (float)rng.NextDouble() * 360f);
+                    foreach (var r in patch != null ? patch.GetComponentsInChildren<Renderer>() : new Renderer[0])
+                        r.shadowCastingMode = ShadowCastingMode.Off;
+                }
             }
 
-            // Передний план: низкие кусты и камень по краям кадра, не выше колена — бойцов не заслоняют.
-            Prop(env, "Bush_A", new Vector3(-7.6f, 0f, -3.2f), 1.2f, 0f);
-            Prop(env, "Bush_B", new Vector3(8.1f, 0f, -3.5f), 1.1f, 60f);
-            Prop(env, "Rock_A", new Vector3(-5.2f, 0f, -3.9f), 0.7f, 120f);
+            for (var i = 0; i < 70; i++)
+            {
+                var edgeZ = i % 2 == 0 ? pavingFront - 0.45f : pavingBack + 0.45f;
+                var gx = ((float)rng.NextDouble() * 2f - 1f) * pavingHalf;
+                if (edgeZ > 0f && Mathf.Abs(gx) < 2f)
+                    continue; // дорожка к залу
+                PolyHavenProp(env, "grass_medium_01", new Vector3(gx, 0f, edgeZ + ((float)rng.NextDouble() - 0.5f) * 0.4f),
+                    1.2f + (float)rng.NextDouble() * 0.5f, (float)rng.NextDouble() * 360f, rng.Next(64), shadows: false);
+            }
 
-            // Задник над крышей: дальняя линия деревьев из карточек листвы, уходит в дымку, тень не бросает.
-            var treeLine = Prop(env, "TreeLine", new Vector3(0f, 4.6f, 13f), 1.3f, 0f);
+            // Края арены (±arenaHalfWidth): бамбуковая ограда поперёк кладки — видно, что дальше хода нет.
+            foreach (var side in new[] { -1f, 1f })
+                Prop(env, "BambooFence", new Vector3(side * (arenaHalfWidth + 0.9f), 0f, 0.2f), 1f, 90f);
+
+            // Передний план: низкие кусты по краям кадра — бойцов не заслоняют.
+            Prop(env, "Bush_A", new Vector3(-7.6f, 0f, -4.4f), 1.2f, 0f);
+            Prop(env, "Bush_B", new Vector3(8.1f, 0f, -4.7f), 1.1f, 60f);
+
+            // Задник: дальняя линия деревьев за залом и стеной, уходит в дымку, тень не бросает.
+            var treeLine = Prop(env, "TreeLine", new Vector3(0f, 3.4f, 19f), 1.5f, 0f);
             foreach (var r in treeLine != null ? treeLine.GetComponentsInChildren<Renderer>() : new Renderer[0])
             {
                 r.sharedMaterials = r.sharedMaterials.Select(_ => farGreen).ToArray();
                 r.shadowCastingMode = ShadowCastingMode.Off;
             }
+
+            CheckClearance(hall, trees);
         }
 
-        /// <summary>Свет двора: дневное солнце с тенями листвы (cookie), светлый отражённый от песка свет, дымка, небо.</summary>
+        /// <summary>Клён с кроной, сжатой в глубину (ось Z сцены): с боевой камеры форма та же, а в постройки не входит.</summary>
+        private static GameObject Tree(Transform parent, string mesh, Vector3 position, float scale, float yaw)
+        {
+            var tree = Prop(parent, mesh, position, scale, yaw);
+            if (tree == null)
+                return null;
+            var holder = new GameObject(mesh + " (сжат в глубину)").transform;
+            holder.SetParent(parent, false);
+            holder.localPosition = position;
+            holder.localScale = new Vector3(1f, 1f, 0.6f);
+            tree.transform.SetParent(holder, true);
+            holder.gameObject.isStatic = true;
+            return tree;
+        }
+
+        /// <summary>Проверка: кроны не должны входить в зал (крышу) — иначе предупреждение с именем дерева.</summary>
+        private static void CheckClearance(GameObject hall, GameObject[] trees)
+        {
+            if (hall == null)
+                return;
+            var hallBounds = hall.GetComponentInChildren<Renderer>().bounds;
+            foreach (var tree in trees.Where(t => t != null))
+            {
+                var b = tree.GetComponentInChildren<Renderer>().bounds;
+                if (b.Intersects(hallBounds))
+                    Debug.LogWarning($"Сад при додзё: крона {tree.name} у {tree.transform.position} задевает зал ({b.min}..{b.max} и {hallBounds.min}..{hallBounds.max}).");
+            }
+        }
+
+        /// <summary>Свет двора: тёплое дневное солнце, холодный свет неба, светлая подсветка от земли, дымка, небо.</summary>
         public static void ApplyLighting(Light sun, Camera camera)
         {
             RenderSettings.ambientMode = AmbientMode.Trilight;
@@ -129,10 +170,7 @@ namespace PutMastera.EditorTools
                 sun.transform.rotation = Quaternion.Euler(48f, 25f, 0f);
                 sun.color = new Color(1f, 0.88f, 0.72f);
                 sun.intensity = 1.5f;
-                sun.cookie = LeafCookie();
-                var data = sun.GetUniversalAdditionalLightData();
-                data.lightCookieSize = new Vector2(5f, 5f);
-                EnableLightCookies();
+                sun.cookie = null; // тени листвы дают сами кроны из карточек
             }
 
             if (camera != null)
@@ -159,20 +197,6 @@ namespace PutMastera.EditorTools
             return mat;
         }
 
-        private static void EnableLightCookies()
-        {
-            foreach (var guid in AssetDatabase.FindAssets("t:UniversalRenderPipelineAsset", new[] { "Assets/Settings" }))
-            {
-                var asset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(AssetDatabase.GUIDToAssetPath(guid));
-                var so = new SerializedObject(asset);
-                var prop = so.FindProperty("m_SupportsLightCookies");
-                if (prop != null && !prop.boolValue)
-                {
-                    prop.boolValue = true;
-                    so.ApplyModifiedPropertiesWithoutUndo();
-                }
-            }
-        }
 
         // ---------------------------------------------------------------- построение
 
@@ -191,12 +215,12 @@ namespace PutMastera.EditorTools
         }
 
         /// <summary>Объект из DojoProps.fbx (по имени меша), материалы — тун-материалы двора по имени материала Blender.</summary>
-        private static GameObject Prop(Transform parent, string mesh, Vector3 position, float scale, float yaw)
+        private static GameObject Prop(Transform parent, string mesh, Vector3 position, float scale, float yaw, string path = PropsPath)
         {
-            var source = AssetDatabase.LoadAllAssetsAtPath(PropsPath).OfType<GameObject>().FirstOrDefault(g => g.name == mesh);
+            var source = AssetDatabase.LoadAllAssetsAtPath(path).OfType<GameObject>().FirstOrDefault(g => g.name == mesh);
             if (source == null)
             {
-                Debug.LogWarning($"Сад при додзё: нет {mesh} в {PropsPath} — соберите ArtSource/Blender/build_dojo_assets.py.");
+                Debug.LogWarning($"Сад при додзё: нет {mesh} в {path} — соберите ArtSource/Blender/build_dojo_assets.py / build_dojo_hall.py.");
                 return null;
             }
 
@@ -219,6 +243,67 @@ namespace PutMastera.EditorTools
         }
 
         /// <summary>
+        /// Модель Poly Haven (CC0, ArtSource/Tools/polyhaven_fetch.py): трава и папоротник — листва с прозрачностью,
+        /// камни — непрозрачные; фактура по развёртке модели, тени — свои.
+        /// </summary>
+        private static GameObject PolyHavenProp(Transform parent, string id, Vector3 position, float scale, float yaw, int part = -1, bool shadows = true)
+        {
+            var path = $"{PolyHavenModels}/{id}/{id}.fbx";
+            var source = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (source == null)
+            {
+                Debug.LogWarning($"Сад при додзё: нет модели {path} — запустите ArtSource/Tools/polyhaven_fetch.py.");
+                return null;
+            }
+
+            // В наборе Poly Haven несколько вариантов в ряд: берём один (по номеру), опора — низ по центру.
+            var parts = source.GetComponentsInChildren<MeshFilter>();
+            var filter = parts[(part < 0 ? 0 : part) % parts.Length];
+            var go = new GameObject($"{id}_{filter.name}");
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
+            var renderer = go.AddComponent<MeshRenderer>();
+            var material = PolyHavenMaterial(id);
+            renderer.sharedMaterials = Enumerable.Repeat(material, filter.sharedMesh.subMeshCount).ToArray();
+            renderer.shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            go.transform.localRotation = Quaternion.Euler(0f, yaw, 0f) * filter.transform.rotation;
+            go.transform.localScale = filter.transform.lossyScale * scale;
+            go.transform.localPosition = position;
+            var b = renderer.bounds;
+            go.transform.localPosition += position - new Vector3(b.center.x, b.min.y, b.center.z);
+            go.isStatic = true;
+            return go;
+        }
+
+        public static int PolyHavenParts(string id) =>
+            AssetDatabase.LoadAssetAtPath<GameObject>($"{PolyHavenModels}/{id}/{id}.fbx")?.GetComponentsInChildren<MeshFilter>().Length ?? 1;
+
+        private static Material PolyHavenMaterial(string id)
+        {
+            if (Built.TryGetValue(id, out var cached))
+                return cached;
+            var folder = $"{PolyHavenModels}/{id}";
+            var rgba = $"{folder}/{id}_rgba.png";
+            var diff = $"{folder}/{id}_diff.jpg";
+            var normal = $"{folder}/{id}_nor_gl.jpg";
+            var foliage = File.Exists(rgba);
+            var albedoPath = foliage ? rgba : diff;
+            Configure(albedoPath, false);
+            if (File.Exists(normal))
+                Configure(normal, true);
+            var albedo = AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath);
+            var normalMap = AssetDatabase.LoadAssetAtPath<Texture2D>(normal);
+
+            var mat = foliage ? Foliage(id, new Color(1.05f, 1.1f, 0.95f), albedo) : Mat(id, Color.white, (null, null), 1f, 0f);
+            mat.SetTexture("_BaseMap", albedo);
+            mat.SetTexture("_BumpMap", normalMap);
+            SetKeyword(mat, "_NORMALMAP", null, normalMap != null && !foliage);
+            mat.enableInstancing = true;
+            Built[id] = mat;
+            return mat;
+        }
+
+        /// <summary>
         /// Материал поверхности двора по имени (имена материалов Blender из DojoProps.fbx — те же):
         /// фактура Poly Haven или своя листва, мировая проекция, оттенок поверх фактуры.
         /// </summary>
@@ -229,6 +314,10 @@ namespace PutMastera.EditorTools
 
             var m = name switch
             {
+                "Lawn" => Mat(name, new Color(0.78f, 0.95f, 0.62f), PolyHaven("leafy_grass", "2k"), 0.5f, 1f),
+                "Paving" => Mat(name, new Color(1.02f, 1.02f, 1.04f), PolyHaven("large_grey_tiles", "2k"), 0.33f, 1.2f),
+                "RoofKawara" => Mat(name, new Color(0.4f, 0.45f, 0.48f), (null, null), 1f, 0f),
+                "Interior" => Mat(name, new Color(0.13f, 0.1f, 0.08f), (null, null), 1f, 0f),
                 "Sand" => Rake(Mat(name, new Color(1.08f, 1.07f, 1.05f), PolyHaven("stadium_limestone_gravel_floor", "2k"), 0.5f, 0.8f)),
                 "Plaster" => Mat(name, new Color(1.02f, 1.0f, 0.97f), PolyHaven("white_stucco"), 0.5f, 0.7f),
                 "DarkWood" => Mat(name, new Color(0.62f, 0.55f, 0.5f), PolyHaven("dark_wooden_planks"), 0.5f, 1f),
@@ -242,6 +331,7 @@ namespace PutMastera.EditorTools
                 "Bamboo" => Mat(name, new Color(0.95f, 0.9f, 0.68f), PolyHaven("bamboo_veneer"), 1f, 0.8f),
                 "MapleLeaves" => Foliage(name, Color.white, LeafCards("Maple", MaplePalette, 31)),
                 "BushLeaves" => Foliage(name, Color.white, LeafCards("Bush", BushPalette, 47)),
+                "GrassBlades" => Foliage(name, Color.white, GrassBlades()),
                 "FarGreen" => Foliage(name, new Color(0.78f, 0.86f, 0.9f), LeafCards("Bush", BushPalette, 47)),
                 "ShojiPaper" => Mat(name, new Color(0.99f, 0.97f, 0.92f), (WashiTexture(), null), 0.8f, 0f),
                 _ => Mat(name, fallback == default ? Color.gray : fallback, (null, null), 1f, 0f),
@@ -416,6 +506,57 @@ namespace PutMastera.EditorTools
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
+        /// <summary>Травинки для участков газона: два варианта пучка (левая и правая половины), к основанию темнее.</summary>
+        private static Texture2D GrassBlades()
+        {
+            const int w = 512, h = 256;
+            var path = $"{Root}/Textures/T_Dojo_GrassBlades.png";
+            var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (existing != null)
+                return existing;
+
+            var rng = new System.Random(8);
+            var pixels = new Color[w * h];
+            for (var variant = 0; variant < 2; variant++)
+            {
+                for (var blade = 0; blade < 46; blade++)
+                {
+                    var x0 = variant * w / 2 + 20 + (float)rng.NextDouble() * (w / 2 - 40);
+                    var height = h * (0.45f + (float)rng.NextDouble() * 0.53f);
+                    var lean = ((float)rng.NextDouble() - 0.5f) * 70f;
+                    var width = 3f + (float)rng.NextDouble() * 3.5f;
+                    var tone = new Color(0.32f + (float)rng.NextDouble() * 0.16f, 0.52f + (float)rng.NextDouble() * 0.18f, 0.16f + (float)rng.NextDouble() * 0.1f);
+                    for (var y = 0; y < height; y++)
+                    {
+                        var t = y / height;
+                        var cx = x0 + lean * t * t;           // травинка изгибается к концу
+                        var half = width * (1f - t) + 0.4f;    // и сужается
+                        var shade = 0.55f + 0.45f * t;         // к основанию темнее
+                        for (var x = (int)(cx - half); x <= (int)(cx + half); x++)
+                        {
+                            if (x < 0 || x >= w)
+                                continue;
+                            pixels[y * w + x] = new Color(tone.r * shade, tone.g * shade, tone.b * shade, 1f);
+                        }
+                    }
+                }
+            }
+
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, true);
+            tex.SetPixels(pixels);
+            tex.Apply();
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(path);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.alphaIsTransparency = true;
+            importer.mipMapsPreserveCoverage = true;
+            importer.alphaTestReferenceValue = 0.5f;
+            importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
         /// <summary>Бороздки грабель: 8 желобков на тайл (тайл 0,5 м), лёгкая волна вдоль — бесшовно.</summary>
         private static Texture2D RakeNormal()
         {
@@ -488,42 +629,6 @@ namespace PutMastera.EditorTools
 
             return SavePng(new Texture2D(size, size, TextureFormat.RGB24, false),
                 tone.Select(v => new Color(v, v, v)).ToArray(), path, TextureWrapMode.Repeat, false);
-        }
-
-        /// <summary>Тени листвы для солнца: светлое поле с мягкими тёмными пятнами, бесшовное (пятна переносятся через край).</summary>
-        private static Texture2D LeafCookie()
-        {
-            const int size = 256;
-            var path = $"{Root}/Textures/T_Dojo_LeafCookie.png";
-            var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-            if (existing != null)
-                return existing;
-
-            var rng = new System.Random(3);
-            var shade = new float[size * size];
-            for (var b = 0; b < 46; b++)
-            {
-                var cx = (float)rng.NextDouble() * size;
-                var cy = (float)rng.NextDouble() * size;
-                var r = 8f + (float)rng.NextDouble() * 20f;
-                for (var y = 0; y < size; y++)
-                {
-                    for (var x = 0; x < size; x++)
-                    {
-                        var dx = Mathf.Abs(x - cx);
-                        dx = Mathf.Min(dx, size - dx);
-                        var dy = Mathf.Abs(y - cy);
-                        dy = Mathf.Min(dy, size - dy);
-                        var d = Mathf.Sqrt(dx * dx + dy * dy) / r;
-                        if (d < 1f)
-                            shade[y * size + x] = Mathf.Max(shade[y * size + x], Mathf.SmoothStep(1f, 0f, d));
-                    }
-                }
-            }
-
-            var tex = new Texture2D(size, size, TextureFormat.RGB24, false);
-            var pixels = shade.Select(s => Color.white * (1f - 0.25f * s)).ToArray();
-            return SavePng(tex, pixels, path, TextureWrapMode.Repeat, false);
         }
 
         private static Texture2D SavePng(Texture2D tex, Color[] pixels, string path, TextureWrapMode wrap, bool normalMap)
