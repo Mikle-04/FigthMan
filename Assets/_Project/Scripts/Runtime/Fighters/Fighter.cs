@@ -130,7 +130,8 @@ namespace PutMastera.Fighters
         /// </summary>
         public bool RequestClinch()
         {
-            var graph = Style != null ? Style.contextGraph : null;
+            var graph = Style != null && Style.contextGraph != null && Style.contextGraph.TryGetNode(ContextNode.ClinchControl, out _)
+                ? Style.contextGraph : null;
             if (graph != null && Resources.TrySpendStamina(graph.enterStaminaCost))
             {
                 StateMachine.ChangeState(FighterStateId.ClinchEnter);
@@ -368,6 +369,26 @@ namespace PutMastera.Fighters
         }
 
         /// <summary>Боец парировал удар: сразу свободен и получает выносливость.</summary>
+        /// <summary>
+        /// Парирование удачно (этап 10Д): если у стиля есть окно ответа (CounterOffer) — цепочка контратак в парной сессии
+        /// (выбор A/B/X/Y по типу угрозы); иначе — прежнее окно усиленных ударов. true — открыта цепочка.
+        /// </summary>
+        public bool TryOpenCounterChain(Fighter attacker, MoveData parriedMove)
+        {
+            var graph = Style != null ? Style.contextGraph : null;
+            if (graph == null || !graph.TryGetNode(ContextNode.CounterOffer, out _) || attacker == null || attacker.IsDefeated)
+                return false;
+            var threat = parriedMove == null ? ThreatKind.Any
+                : parriedMove.strikingLimb == StrikingLimb.Weapon ? ThreatKind.Weapon
+                : parriedMove.button == FighterButtons.Kick ? ThreatKind.Leg : ThreatKind.Hand;
+            Resources.RestoreStamina(stats.parryStaminaReward);
+            Defended?.Invoke(DefenseOutcome.Parried);
+            attacker.WasParried?.Invoke();
+            return PairSession.Begin(graph, this, attacker, ContextNode.CounterOffer, threat);
+        }
+
+        internal void NotifyKnockedDown() => KnockedDown?.Invoke();
+
         public void ParrySucceeded()
         {
             var low = StateMachine.Current.IsLowProfile;

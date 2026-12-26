@@ -49,6 +49,20 @@ namespace PutMastera.Tests
         }
 
         [Test]
+        public void CounterWindow_IsSeparate_NoHintsInOrOut()
+        {
+            var g = Graph();
+            g.nodes = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Append(g.nodes,
+                new ContextNodeInfo { node = ContextNode.CounterOffer, displayName = "окно ответа" }));
+            g.skills = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Append(g.skills,
+                new ContextSkill { displayName = "Серия вин-чун", node = ContextNode.CounterOffer, role = ContextRole.Controller, slot = FighterButtons.SlotA }));
+            Assert.IsNull(g.FindElsewhere(ContextNode.CounterOffer, ContextRole.Defender, FighterButtons.SlotA),
+                "в окне ответа не подсказываем навыки клинча");
+            Assert.IsNull(g.FindElsewhere(ContextNode.ClinchControl, ContextRole.Controller, FighterButtons.SlotA),
+                "в клинче не подсказываем контратаки окна ответа");
+        }
+
+        [Test]
         public void Keyboard_MapsToSlots_InPair()
         {
             Assert.AreEqual(FighterButtons.SlotA, PairedState.ToSlot(FighterButtons.Punch));

@@ -16,6 +16,17 @@ namespace PutMastera.Data
         GroundSide = 3,
         /// <summary>Партер: сверху верхом.</summary>
         GroundMount = 4,
+        /// <summary>Окно ответа после парирования (этап 10Д): контролирующий выбирает контратаку, защитник ждёт окна перехвата.</summary>
+        CounterOffer = 5,
+    }
+
+    /// <summary>Чем была угроза, на которую отвечают (этап 10Д): от этого зависит набор контратак.</summary>
+    public enum ThreatKind
+    {
+        Any = 0,
+        Hand = 1,
+        Leg = 2,
+        Weapon = 3,
     }
 
     /// <summary>Роль в паре: кто контролирует, кто защищается.</summary>
@@ -42,6 +53,8 @@ namespace PutMastera.Data
         EndGround = 5,
         /// <summary>Выход из партера: оба встают.</summary>
         EndStandUp = 6,
+        /// <summary>Контратака сбивает с ног (подсечка, жёсткий ответ): защитник падает, контролирующий свободен.</summary>
+        EndKnockdown = 7,
     }
 
     [Serializable]
@@ -85,8 +98,14 @@ namespace PutMastera.Data
         public bool offensive;
         [Tooltip("Навык защитника, который прерывает навык контролирующего, если тот ещё в окне защиты.")]
         public bool interrupts;
-        [Tooltip("Для навыка контролирующего: столько первых кадров его может прервать защитник.")]
+        [Tooltip("Окно защиты / перехвата: с этого кадра навыка (0 — с начала) …")]
+        public int defenseWindowStart;
+        [Tooltip("… до этого кадра навык контролирующего может прервать защитник (вырваться, перехватить инициативу).")]
         public int defenseWindowFrames = 10;
+        [Tooltip("Контратака — только против такой угрозы (Any — против любой): перехват кика — ответ на удар ногой.")]
+        public ThreatKind threat;
+        [Tooltip("Чем бьёт сам навык — угроза для ответного перехвата (рука, нога, оружие).")]
+        public ThreatKind kind;
         [Tooltip("Один раз за сессию (перехват контроля и т. п.).")]
         public bool oncePerSession;
         [Tooltip("Защита «закрылся»: столько кадров урон по нему вдвое меньше.")]
@@ -124,6 +143,11 @@ namespace PutMastera.Data
         [Min(1)] public int maxOffensiveActions = 3;
         [Tooltip("Насколько дорожает каждый следующий атакующий навык (0,3 = +30 %).")]
         public float costGrowth = 0.3f;
+        [Header("Взаимные контратаки (этап 10Д)")]
+        [Tooltip("Сколько раз за одну цепочку инициатива может перейти к другому (перехватов). Подбирается тестами.")]
+        [Min(0)] public int maxReversals = 3;
+        [Tooltip("Насколько дорожает каждый следующий перехват (0,5 = +50 %).")]
+        public float reversalCostGrowth = 0.5f;
 
         public ContextNodeInfo[] nodes;
         public ContextSkill[] skills;
@@ -165,13 +189,14 @@ namespace PutMastera.Data
         /// </summary>
         public ContextSkill FindElsewhere(ContextNode node, ContextRole role, FighterButtons slot)
         {
-            if (skills == null)
+            // Окно ответа — отдельный мир: туда и оттуда подсказки «нужна позиция» не ведут.
+            if (skills == null || node == ContextNode.CounterOffer)
                 return null;
             TryGetNode(node, out var here);
             ContextSkill other = null;
             foreach (var s in skills)
             {
-                if (s == null || s.node == node || s.role != role || s.slot != slot)
+                if (s == null || s.node == node || s.node == ContextNode.CounterOffer || s.role != role || s.slot != slot)
                     continue;
                 if (TryGetNode(s.node, out var there) && there.ground == here.ground)
                     return s;

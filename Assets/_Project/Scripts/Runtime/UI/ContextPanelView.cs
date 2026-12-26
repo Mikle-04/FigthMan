@@ -54,7 +54,10 @@ namespace PutMastera.UI
 
             // Узел, роль, время узла, ход приёма.
             var role = session.RoleOf(fighter) == ContextRole.Controller ? "контроль" : "защита";
-            var header = $"<b>{session.NodeInfo.displayName}</b> — {role}   ·   действий {session.OffensiveCount}/{session.Graph.maxOffensiveActions}";
+            var counter = session.Node == ContextNode.CounterOffer;
+            var header = counter
+                ? $"<b>{session.NodeInfo.displayName}</b> — {(session.RoleOf(fighter) == ContextRole.Controller ? "ваш ответ: выберите" : "ждите — перехват в окне")}   ·   перехватов {session.Reversals}/{session.Graph.maxReversals}"
+                : $"<b>{session.NodeInfo.displayName}</b> — {role}   ·   действий {session.OffensiveCount}/{session.Graph.maxOffensiveActions}";
             Fill(new Rect(x0, y0 - 62f, total, 56f), new Color(0f, 0f, 0f, 0.55f));
             GUI.Label(new Rect(x0, y0 - 58f, total, 24f), header, caption);
             var timeLeft = session.NodeInfo.maxFrames > 0 ? session.FramesLeft / (float)session.NodeInfo.maxFrames : 0f;
@@ -64,9 +67,11 @@ namespace PutMastera.UI
                 var progress = Mathf.Clamp01(actionFrame / (float)action.durationFrames);
                 var color = isOwner ? new Color(0.5f, 0.9f, 1f) : new Color(1f, 0.55f, 0.3f);
                 Fill(new Rect(x0 + 10f, y0 - 20f, (total - 20f) * progress, 6f), color);
-                var window = !isOwner && session.RoleOf(fighter) == ContextRole.Defender && actionFrame < action.defenseWindowFrames;
+                var window = !isOwner && session.RoleOf(fighter) == ContextRole.Defender &&
+                             actionFrame >= action.defenseWindowStart && actionFrame < action.defenseWindowFrames;
+                var hint = counter ? "можно перехватить!" : "можно вырваться!";
                 GUI.Label(new Rect(x0, y0 - 16f, total, 18f),
-                    (isOwner ? "ваш приём: " : "соперник: ") + action.displayName + (window ? "   <color=#7FDBFF>можно вырваться!</color>" : ""), small);
+                    (isOwner ? "ваш приём: " : "соперник: ") + action.displayName + (window ? $"   <color=#7FDBFF>{hint}</color>" : ""), small);
             }
 
             for (var i = 0; i < Slots.Length; i++)

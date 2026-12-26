@@ -19,6 +19,8 @@ MonoBehaviour:
   enterClip: {fileID: 4061839508520268033, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
   maxOffensiveActions: 3
   costGrowth: 0.3
+  maxReversals: 3
+  reversalCostGrowth: 0.5
   nodes:
   - node: 1
     displayName: "\u043A\u043B\u0438\u043D\u0447"
@@ -48,6 +50,13 @@ MonoBehaviour:
     maxFrames: 300
     controllerHold: {fileID: -9106903156023610173, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
     defenderHold: {fileID: 4061839508520268033, guid: 120d5f3006192aa4ea51002d670c71bc, type: 3}
+  - node: 5
+    displayName: "\u043E\u043A\u043D\u043E \u043E\u0442\u0432\u0435\u0442\u0430"
+    distance: 0.8
+    ground: 0
+    maxFrames: 50
+    controllerHold: {fileID: 4061839508520268033, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
+    defenderHold: {fileID: -2061910772549006292, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
   skills:
   - displayName: "\u0421\u0435\u0440\u0438\u044F \u043A\u043E\u043B\u0435\u043D\u044F\u043C\u0438"
     node: 1
@@ -62,7 +71,10 @@ MonoBehaviour:
     throwData: {fileID: 0}
     offensive: 1
     interrupts: 0
+    defenseWindowStart: 0
     defenseWindowFrames: 12
+    threat: 0
+    kind: 0
     oncePerSession: 0
     guardFrames: 0
     ownerClip: {fileID: -3801154457240052104, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
@@ -83,7 +95,10 @@ MonoBehaviour:
     throwData: {fileID: 0}
     offensive: 0
     interrupts: 0
+    defenseWindowStart: 0
     defenseWindowFrames: 12
+    threat: 0
+    kind: 0
     oncePerSession: 0
     guardFrames: 0
     ownerClip: {fileID: -203655887218126122, guid: e1ad9ab39460583438f78638c04317ef, type: 3}
@@ -104,7 +119,10 @@ MonoBehaviour:
     throwData: {fileID: 11400000, guid: eb68d293fe202984e980124b9c1cdb8f, type: 2}
     offensive: 1
     interrupts: 0
+    defenseWindowStart: 0
     defenseWindowFrames: 6
+    threat: 0
+    kind: 0
     oncePerSession: 0
     guardFrames: 0
     ownerClip: {fileID: 0}
@@ -125,7 +143,10 @@ MonoBehaviour:
     throwData: {fileID: 0}
     offensive: 1
     interrupts: 0
+    defenseWindowStart: 0
     defenseWindowFrames: 8
+    threat: 0
+    kind: 0
     oncePerSession: 0
     guardFrames: 0
     ownerClip: {fileID: 4061839508520268033, guid: 5018c52aca7cdd248b52026c61987499, type: 3}
@@ -146,7 +167,10 @@ MonoBehaviour:
     throwData: {fileID: 0}
     offensive: 0
     interrupts: 1
+    defenseWindowStart: 0
     defenseWindowFrames: 10
+    threat: 0
+    kind: 0
     oncePerSession: 0
     guardFrames: 0
     ownerClip: {fileID: -2061910772549006292, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
@@ -167,7 +191,10 @@ MonoBehaviour:
     throwData: {fileID: 0}
     offensive: 0
     interrupts: 1
+    defenseWindowStart: 0
     defenseWindowFrames: 10
+    threat: 0
+    kind: 0
     oncePerSession: 1
     guardFrames: 0
     ownerClip: {fileID: -203655887218126122, guid: e1ad9ab39460583438f78638c04317ef, type: 3}
@@ -188,7 +215,10 @@ MonoBehaviour:
     throwData: {fileID: 0}
     offensive: 0
     interrupts: 0
+    defenseWindowStart: 0
     defenseWindowFrames: 10
+    threat: 0
+    kind: 0
     oncePerSession: 0
     guardFrames: 45
     ownerClip: {fileID: 4061839508520268033, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
@@ -209,7 +239,10 @@ MonoBehaviour:
     throwData: {fileID: 11400000, guid: 345c5c6760b02364fb631373a35efa92, type: 2}
     offensive: 1
     interrupts: 0
+    defenseWindowStart: 0
     defenseWindowFrames: 6
+    threat: 0
+    kind: 0
     oncePerSession: 0
     guardFrames: 0
     ownerClip: {fileID: 0}
@@ -230,7 +263,10 @@ MonoBehaviour:
     throwData: {fileID: 0}
     offensive: 0
     interrupts: 0
+    defenseWindowStart: 0
     defenseWindowFrames: 10
+    threat: 0
+    kind: 0
     oncePerSession: 0
     guardFrames: 0
     ownerClip: {fileID: -203655887218126122, guid: 1a80b34ea57a7c04b858aaa5808e07f0, type: 3}
@@ -251,7 +287,10 @@ MonoBehaviour:
     throwData: {fileID: 0}
     offensive: 1
     interrupts: 0
+    defenseWindowStart: 0
     defenseWindowFrames: 10
+    threat: 0
+    kind: 0
     oncePerSession: 0
     guardFrames: 0
     ownerClip: {fileID: 4061839508520268033, guid: 9476ef09faa7e9c4cac620a471200981, type: 3}
@@ -272,7 +311,10 @@ MonoBehaviour:
     throwData: {fileID: 0}
     offensive: 0
     interrupts: 1
+    defenseWindowStart: 0
     defenseWindowFrames: 10
+    threat: 0
+    kind: 0
     oncePerSession: 0
     guardFrames: 0
     ownerClip: {fileID: -2061910772549006292, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
@@ -293,7 +335,10 @@ MonoBehaviour:
     throwData: {fileID: 0}
     offensive: 0
     interrupts: 1
+    defenseWindowStart: 0
     defenseWindowFrames: 10
+    threat: 0
+    kind: 0
     oncePerSession: 0
     guardFrames: 0
     ownerClip: {fileID: -203655887218126122, guid: bfdbe29abd1cc0c408d78b5d773d1fcb, type: 3}
@@ -314,7 +359,10 @@ MonoBehaviour:
     throwData: {fileID: 0}
     offensive: 1
     interrupts: 0
+    defenseWindowStart: 0
     defenseWindowFrames: 12
+    threat: 0
+    kind: 0
     oncePerSession: 0
     guardFrames: 0
     ownerClip: {fileID: -4336558105883616879, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
@@ -335,7 +383,10 @@ MonoBehaviour:
     throwData: {fileID: 0}
     offensive: 1
     interrupts: 0
+    defenseWindowStart: 0
     defenseWindowFrames: 36
+    threat: 0
+    kind: 0
     oncePerSession: 0
     guardFrames: 0
     ownerClip: {fileID: -7655488409879954105, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
@@ -356,7 +407,10 @@ MonoBehaviour:
     throwData: {fileID: 0}
     offensive: 0
     interrupts: 0
+    defenseWindowStart: 0
     defenseWindowFrames: 10
+    threat: 0
+    kind: 0
     oncePerSession: 0
     guardFrames: 0
     ownerClip: {fileID: 0}
@@ -377,7 +431,10 @@ MonoBehaviour:
     throwData: {fileID: 0}
     offensive: 1
     interrupts: 0
+    defenseWindowStart: 0
     defenseWindowFrames: 12
+    threat: 0
+    kind: 0
     oncePerSession: 0
     guardFrames: 0
     ownerClip: {fileID: -4336558105883616879, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
@@ -398,7 +455,10 @@ MonoBehaviour:
     throwData: {fileID: 0}
     offensive: 1
     interrupts: 0
+    defenseWindowStart: 0
     defenseWindowFrames: 50
+    threat: 0
+    kind: 0
     oncePerSession: 0
     guardFrames: 0
     ownerClip: {fileID: 8297468243107840838, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
@@ -419,7 +479,10 @@ MonoBehaviour:
     throwData: {fileID: 0}
     offensive: 0
     interrupts: 0
+    defenseWindowStart: 0
     defenseWindowFrames: 10
+    threat: 0
+    kind: 0
     oncePerSession: 0
     guardFrames: 0
     ownerClip: {fileID: 0}
@@ -440,7 +503,10 @@ MonoBehaviour:
     throwData: {fileID: 0}
     offensive: 0
     interrupts: 1
+    defenseWindowStart: 0
     defenseWindowFrames: 10
+    threat: 0
+    kind: 0
     oncePerSession: 0
     guardFrames: 0
     ownerClip: {fileID: 4061839508520268033, guid: 840e9bbc455e71a43b7890472063022f, type: 3}
@@ -461,7 +527,10 @@ MonoBehaviour:
     throwData: {fileID: 0}
     offensive: 0
     interrupts: 1
+    defenseWindowStart: 0
     defenseWindowFrames: 10
+    threat: 0
+    kind: 0
     oncePerSession: 1
     guardFrames: 0
     ownerClip: {fileID: 4061839508520268033, guid: 4c3c129b9a4bc3948bdf018d827aeed7, type: 3}
@@ -482,7 +551,10 @@ MonoBehaviour:
     throwData: {fileID: 0}
     offensive: 0
     interrupts: 0
+    defenseWindowStart: 0
     defenseWindowFrames: 10
+    threat: 0
+    kind: 0
     oncePerSession: 0
     guardFrames: 45
     ownerClip: {fileID: 4061839508520268033, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
@@ -503,7 +575,10 @@ MonoBehaviour:
     throwData: {fileID: 0}
     offensive: 0
     interrupts: 1
+    defenseWindowStart: 0
     defenseWindowFrames: 10
+    threat: 0
+    kind: 0
     oncePerSession: 0
     guardFrames: 0
     ownerClip: {fileID: 4061839508520268033, guid: 840e9bbc455e71a43b7890472063022f, type: 3}
@@ -524,7 +599,10 @@ MonoBehaviour:
     throwData: {fileID: 0}
     offensive: 0
     interrupts: 0
+    defenseWindowStart: 0
     defenseWindowFrames: 10
+    threat: 0
+    kind: 0
     oncePerSession: 0
     guardFrames: 45
     ownerClip: {fileID: 4061839508520268033, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
@@ -532,3 +610,123 @@ MonoBehaviour:
     ownerClipRepeats: 1
     ownerUpperBodyOnly: 0
     proposal: 1
+  - displayName: "\u0421\u0435\u0440\u0438\u044F \u0432\u0438\u043D-\u0447\u0443\u043D"
+    node: 5
+    role: 0
+    slot: 128
+    durationFrames: 44
+    hitFrames: 0c0000001600000020000000i
+    damagePerHit: 5
+    staminaCost: 10
+    result: 2
+    nextNode: 0
+    throwData: {fileID: 0}
+    offensive: 0
+    interrupts: 0
+    defenseWindowStart: 10
+    defenseWindowFrames: 30
+    threat: 0
+    kind: 1
+    oncePerSession: 0
+    guardFrames: 0
+    ownerClip: {fileID: -203655887218126122, guid: 7485188458e76064fa13efcd81f5a851, type: 3}
+    targetClip: {fileID: -203655887218126122, guid: 85c679453dd5b1b419815ba4ffc0b84f, type: 3}
+    ownerClipRepeats: 3
+    ownerUpperBodyOnly: 0
+    proposal: 0
+  - displayName: "\u041F\u0435\u0440\u0435\u043D\u0430\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435"
+    node: 5
+    role: 0
+    slot: 512
+    durationFrames: 8
+    hitFrames: 
+    damagePerHit: 0
+    staminaCost: 8
+    result: 3
+    nextNode: 0
+    throwData: {fileID: 11400000, guid: 3c141c9cdfad482478b0fef5caf9714d, type: 2}
+    offensive: 0
+    interrupts: 0
+    defenseWindowStart: 2
+    defenseWindowFrames: 8
+    threat: 0
+    kind: 1
+    oncePerSession: 0
+    guardFrames: 0
+    ownerClip: {fileID: 0}
+    targetClip: {fileID: 0}
+    ownerClipRepeats: 1
+    ownerUpperBodyOnly: 0
+    proposal: 0
+  - displayName: "\u0416\u0451\u0441\u0442\u043A\u0438\u0439 \u043E\u0442\u0432\u0435\u0442 \u043D\u0430 \u043A\u0438\u043A"
+    node: 5
+    role: 0
+    slot: 256
+    durationFrames: 28
+    hitFrames: 0e000000i
+    damagePerHit: 12
+    staminaCost: 10
+    result: 7
+    nextNode: 0
+    throwData: {fileID: 0}
+    offensive: 0
+    interrupts: 0
+    defenseWindowStart: 6
+    defenseWindowFrames: 16
+    threat: 2
+    kind: 2
+    oncePerSession: 0
+    guardFrames: 0
+    ownerClip: {fileID: -203655887218126122, guid: 4e5a18dfa47bd6148b516a579815856d, type: 3}
+    targetClip: {fileID: 4061839508520268033, guid: c051f4c670978f943b8e84cbafdf9373, type: 3}
+    ownerClipRepeats: 1
+    ownerUpperBodyOnly: 0
+    proposal: 1
+  - displayName: "\u041F\u043E\u0434\u0441\u0435\u0447\u043A\u0430"
+    node: 5
+    role: 0
+    slot: 1024
+    durationFrames: 30
+    hitFrames: 0e000000i
+    damagePerHit: 8
+    staminaCost: 9
+    result: 7
+    nextNode: 0
+    throwData: {fileID: 0}
+    offensive: 0
+    interrupts: 0
+    defenseWindowStart: 6
+    defenseWindowFrames: 14
+    threat: 0
+    kind: 2
+    oncePerSession: 0
+    guardFrames: 0
+    ownerClip: {fileID: -203655887218126122, guid: be5be2de079743149b9b815361cab2b7, type: 3}
+    targetClip: {fileID: 4061839508520268033, guid: aec3318025be50d46a8ec58387357d2e, type: 3}
+    ownerClipRepeats: 1
+    ownerUpperBodyOnly: 0
+    proposal: 1
+  - displayName: "\u041F\u0435\u0440\u0435\u0445\u0432\u0430\u0442 \u0438\u043D\u0438\u0446\u0438\u0430\u0442\u0438\u0432\u044B"
+    node: 5
+    role: 1
+    slot: 512
+    durationFrames: 10
+    hitFrames: 
+    damagePerHit: 0
+    staminaCost: 8
+    result: 4
+    nextNode: 0
+    throwData: {fileID: 0}
+    offensive: 0
+    interrupts: 1
+    defenseWindowStart: 6
+    defenseWindowFrames: 16
+    threat: 0
+    kind: 1
+    oncePerSession: 0
+    guardFrames: 0
+    ownerClip: {fileID: 4061839508520268033, guid: 474c207a3b731294080e198518e38521, type: 3}
+    targetClip: {fileID: 4061839508520268033, guid: c051f4c670978f943b8e84cbafdf9373, type: 3}
+    ownerClipRepeats: 1
+    ownerUpperBodyOnly: 0
+    proposal: 0

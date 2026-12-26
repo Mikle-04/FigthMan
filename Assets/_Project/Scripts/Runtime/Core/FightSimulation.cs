@@ -277,8 +277,12 @@ namespace PutMastera.Core
                     hitstop = guardBreakHitstop;
                     break;
                 case DefenseOutcome.Parried:
-                    defender.ParrySucceeded();
-                    attacker.ReceiveParried(defender.Stats.parryStaggerFrames);
+                    // Этап 10Д: у стиля с окном ответа — цепочка контратак (A/B/X/Y); иначе — прежнее окно усиленных ударов.
+                    if (!defender.TryOpenCounterChain(attacker, move))
+                    {
+                        defender.ParrySucceeded();
+                        attacker.ReceiveParried(defender.Stats.parryStaggerFrames);
+                    }
                     hitstop = parryHitstop;
                     break;
                 default:

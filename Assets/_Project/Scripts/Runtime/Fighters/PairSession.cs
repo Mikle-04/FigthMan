@@ -49,6 +49,7 @@ namespace PutMastera.Fighters
         private Execution defenderAction;
         private float anchorX;
         private bool transitioning;
+        private ThreatKind interruptedKind;
 
         private PairSession(ContextGraph graph, Fighter controller, Fighter defender, ContextNode node, int id)
         {
@@ -69,19 +70,28 @@ namespace PutMastera.Fighters
         public int OffensiveCount { get; private set; }
         public bool Ended { get; private set; }
 
+        /// <summary>Чем была угроза, на которую сейчас отвечают (цепочка контратак).</summary>
+        public ThreatKind Threat { get; private set; }
+
+        /// <summary>Сколько раз в этой цепочке инициатива переходила к другому.</summary>
+        public int Reversals { get; private set; }
+
         /// <summary>Сколько кадров осталось до разрыва по времени узла.</summary>
         public int FramesLeft => Mathf.Max(0, NodeInfo.maxFrames - FramesInNode);
 
 
         /// <summary>Открыть сессию: оба бойца переходят в PairedState. false — один из них уже в паре.</summary>
-        public static bool Begin(ContextGraph graph, Fighter controller, Fighter defender, ContextNode node)
+        public static bool Begin(ContextGraph graph, Fighter controller, Fighter defender, ContextNode node) =>
+            Begin(graph, controller, defender, node, ThreatKind.Any);
+
+        public static bool Begin(ContextGraph graph, Fighter controller, Fighter defender, ContextNode node, ThreatKind threat)
         {
             if (graph == null || controller == null || defender == null || controller.Session != null || defender.Session != null)
                 return false;
             if (!graph.TryGetNode(node, out _))
                 return false;
 
-            var session = new PairSession(graph, controller, defender, node, controller.SimulationFrame);
+            var session = new PairSession(graph, controller, defender, node, controller.SimulationFrame) { Threat = threat };
             controller.Session = session;
             defender.Session = session;
             session.anchorX = controller.Motor.Position.x;
@@ -121,10 +131,11 @@ namespace PutMastera.Fighters
         {
             unavailable = null;
             var role = RoleOf(fighter);
-            var skill = Graph.Find(Node, role, slot);
+            var graph = GraphOf(fighter);
+            var skill = graph.Find(Node, role, slot);
             if (skill == null)
             {
-                var elsewhere = Graph.FindElsewhere(Node, role, slot);
+                var elsewhere = graph.FindElsewhere(Node, role, slot);
                 if (elsewhere != null && Graph.TryGetNode(elsewhere.node, out var where))
                 {
                     unavailable = $"нужна позиция: {where.displayName}";
@@ -140,9 +151,16 @@ namespace PutMastera.Fighters
                 unavailable = "идёт приём";
             else if (role == ContextRole.Controller && defenderAction != null && defenderAction.Skill.interrupts)
                 unavailable = "соперник вырывается";
+            else if (role == ContextRole.Defender && Node == ContextNode.CounterOffer && controllerAction == null)
+                unavailable = "ждите ответа соперника";
             else if (role == ContextRole.Defender && controllerAction != null &&
-                     (!skill.interrupts || controllerAction.Frame >= controllerAction.Skill.defenseWindowFrames))
-                unavailable = "окно закрыто";
+                     (!skill.interrupts || controllerAction.Frame < controllerAction.Skill.defenseWindowStart ||
+                      controllerAction.Frame >= controllerAction.Skill.defenseWindowFrames))
+                unavailable = controllerAction.Frame < controllerAction.Skill.defenseWindowStart ? "рано" : "окно закрыто";
+            else if (skill.threat != ThreatKind.Any && skill.threat != Threat)
+                unavailable = $"только против удара {ThreatName(skill.threat)}";
+            else if (skill.result == ContextResult.ReverseRoles && Node == ContextNode.CounterOffer && Reversals >= Graph.maxReversals)
+                unavailable = "лимит перехватов";
             else if (skill.oncePerSession && usedOnce.Contains(skill))
                 unavailable = "уже использовано";
             else if (skill.offensive && OffensiveCount >= Graph.maxOffensiveActions)
@@ -153,7 +171,22 @@ namespace PutMastera.Fighters
         }
 
         public float CostOf(ContextSkill skill) =>
-            skill.staminaCost * (skill.offensive ? 1f + Graph.costGrowth * OffensiveCount : 1f);
+            skill.staminaCost * (skill.offensive ? 1f + Graph.costGrowth * OffensiveCount : 1f)
+                              * (skill.result == ContextResult.ReverseRoles && Node == ContextNode.CounterOffer
+                                  ? 1f + Graph.reversalCostGrowth * Reversals : 1f);
+
+        /// <summary>
+        /// Граф бойца: свои навыки (у бойца с посохом — свои контратаки), если в нём есть текущий узел;
+        /// иначе — граф сессии (например, защитник без клинча в своём стиле защищается навыками графа сессии).
+        /// </summary>
+        public ContextGraph GraphOf(Fighter fighter)
+        {
+            var own = fighter.Style != null ? fighter.Style.contextGraph : null;
+            return own != null && own.TryGetNode(Node, out _) ? own : Graph;
+        }
+
+        private static string ThreatName(ThreatKind kind) =>
+            kind == ThreatKind.Hand ? "рукой" : kind == ThreatKind.Leg ? "ногой" : kind == ThreatKind.Weapon ? "оружием" : "";
 
         /// <summary>Нажатие кнопки в паре. false и причина — навык недоступен (нажатие расходуется, ничего не происходит).</summary>
         public bool TryChoose(Fighter fighter, FighterButtons slot, out string unavailable)
@@ -178,8 +211,11 @@ namespace PutMastera.Fighters
             }
             else
             {
-                if (skill.interrupts)
+                if (skill.interrupts && controllerAction != null)
+                {
+                    interruptedKind = controllerAction.Skill.kind;
                     controllerAction = null; // успел в окне — навык контролирующего прерван
+                }
                 defenderAction = action;
             }
 
@@ -275,6 +311,12 @@ namespace PutMastera.Fighters
                     Place();
                     return true;
                 case ContextResult.ReverseRoles:
+                    if (Node == ContextNode.CounterOffer)
+                    {
+                        // Перехват инициативы: теперь отвечает другой — на то, чем его только что пытались достать.
+                        Reversals++;
+                        Threat = interruptedKind;
+                    }
                     (Controller, Defender) = (Defender, Controller);
                     controllerAction = null;
                     defenderAction = null;
@@ -374,6 +416,12 @@ namespace PutMastera.Fighters
                 case ContextResult.EndStandUp:
                     ExitStanding(controller, true);
                     ExitStanding(defender, true);
+                    break;
+                case ContextResult.EndKnockdown:
+                    defender.StateMachine.Get<KnockdownState>().Setup(defender.Stats.sweepKnockdownFrames, 0.3f, facing, fromSweep: true);
+                    defender.StateMachine.ChangeState(FighterStateId.Knockdown);
+                    defender.NotifyKnockedDown();
+                    controller.StateMachine.ChangeState(FighterStateId.Idle);
                     break;
                 default: // EndPush: оба отлетают и на миг скованы
                     const float push = 0.5f;

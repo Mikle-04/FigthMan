@@ -889,6 +889,7 @@ namespace PutMastera.EditorTools
                 style.contextGraph = GetOrCreateHeroContext(hipThrow, suplex);
                 EditorUtility.SetDirty(style);
             }
+            AddCounterContent(style.contextGraph, HeroCounters(redirect));
             return style;
         }
 
@@ -1012,6 +1013,11 @@ namespace PutMastera.EditorTools
 
             AssignThrows(style, shove, null, null);
             AssignLimbs(style.moves);
+            if (style.contextGraph == null)
+            {
+                style.contextGraph = GetOrCreateStaffContext(); // взаимные контратаки (этап 10Д)
+                EditorUtility.SetDirty(style);
+            }
             return style;
         }
 
@@ -1037,6 +1043,73 @@ namespace PutMastera.EditorTools
             move.cancelWindowEnd = windowEnd;
             move.cancelInto = targets;
             EditorUtility.SetDirty(move);
+        }
+
+        /// <summary>
+        /// Взаимные контратаки (этап 10Д): узел «окно ответа» и контратаки по типу угрозы — вертикальный срез из ТЗ:
+        /// быстрая серия (вин-чун) и перенаправление/бросок, перехват инициативы у обеих сторон. Дописывается к готовому графу,
+        /// если узла ещё нет; правки в ассете не перезаписываются.
+        /// </summary>
+        private static void AddCounterContent(ContextGraph graph, ContextSkill[] skills)
+        {
+            if (graph.TryGetNode(ContextNode.CounterOffer, out _))
+                return;
+            graph.nodes = (graph.nodes ?? new ContextNodeInfo[0]).Concat(new[]
+            {
+                new ContextNodeInfo { node = ContextNode.CounterOffer, displayName = "окно ответа", distance = 0.8f, maxFrames = 50 },
+            }).ToArray();
+            graph.skills = (graph.skills ?? new ContextSkill[0]).Concat(skills).ToArray();
+            EditorUtility.SetDirty(graph);
+        }
+
+        private static ContextSkill Counter(string name, ContextRole role, FighterButtons slot, int duration, ContextResult result, float stamina,
+            ThreatKind kind, ThreatKind threat = ThreatKind.Any, int[] hits = null, float damage = 0f, int windowStart = 6, int windowEnd = 16,
+            ThrowData throwData = null, int repeats = 1, bool proposal = false) =>
+            new ContextSkill
+            {
+                displayName = name, node = ContextNode.CounterOffer, role = role, slot = slot, durationFrames = duration, result = result,
+                staminaCost = stamina, kind = kind, threat = threat, hitFrames = hits, damagePerHit = damage,
+                defenseWindowStart = windowStart, defenseWindowFrames = windowEnd, throwData = throwData, ownerClipRepeats = repeats,
+                interrupts = role == ContextRole.Defender, proposal = proposal,
+            };
+
+        private static ContextSkill[] HeroCounters(ThrowData redirect) => new[]
+        {
+            // Окно ответа — отвечающий (парировал). Окна перехвата размечены так, чтобы Normal успевал по реакции (16 кадров).
+            Counter("Серия вин-чун", ContextRole.Controller, FighterButtons.SlotA, 44, ContextResult.EndPush, 10f, ThreatKind.Hand,
+                hits: new[] { 12, 22, 32 }, damage: 5f, windowStart: 10, windowEnd: 30, repeats: 3),
+            Counter("Перенаправление", ContextRole.Controller, FighterButtons.SlotX, 8, ContextResult.HandOffThrow, 8f, ThreatKind.Hand,
+                windowStart: 2, windowEnd: 8, throwData: redirect),
+            Counter("Жёсткий ответ на кик", ContextRole.Controller, FighterButtons.SlotB, 28, ContextResult.EndKnockdown, 10f, ThreatKind.Leg,
+                ThreatKind.Leg, new[] { 14 }, 12f, 6, 16, proposal: true),
+            Counter("Подсечка", ContextRole.Controller, FighterButtons.SlotY, 30, ContextResult.EndKnockdown, 9f, ThreatKind.Leg,
+                hits: new[] { 14 }, damage: 8f, windowStart: 6, windowEnd: 14, proposal: true),
+            // Тот, на кого идёт контратака: перехват инициативы в окне.
+            Counter("Перехват инициативы", ContextRole.Defender, FighterButtons.SlotX, 10, ContextResult.ReverseRoles, 8f, ThreatKind.Hand),
+        };
+
+        private static ContextGraph GetOrCreateStaffContext()
+        {
+            const string folder = Root + "/Data/Context";
+            EnsureFolder(folder);
+            var path = folder + "/CG_Staff.asset";
+            var existing = AssetDatabase.LoadAssetAtPath<ContextGraph>(path);
+            if (existing != null)
+                return existing;
+            var graph = ScriptableObject.CreateInstance<ContextGraph>();
+            graph.nodes = new ContextNodeInfo[0];
+            graph.skills = new ContextSkill[0];
+            AddCounterContent(graph, new[]
+            {
+                // Боец с посохом: свои ответы — оружием (клинча в его стиле нет).
+                Counter("Тычок торцом", ContextRole.Controller, FighterButtons.SlotA, 30, ContextResult.EndPush, 8f, ThreatKind.Weapon,
+                    hits: new[] { 12 }, damage: 7f, windowStart: 6, windowEnd: 22),
+                Counter("Подсечка посохом", ContextRole.Controller, FighterButtons.SlotX, 32, ContextResult.EndKnockdown, 9f, ThreatKind.Weapon,
+                    hits: new[] { 16 }, damage: 8f, windowStart: 6, windowEnd: 18),
+                Counter("Перехват посохом", ContextRole.Defender, FighterButtons.SlotX, 10, ContextResult.ReverseRoles, 8f, ThreatKind.Weapon),
+            });
+            AssetDatabase.CreateAsset(graph, path);
+            return graph;
         }
 
         /// <summary>

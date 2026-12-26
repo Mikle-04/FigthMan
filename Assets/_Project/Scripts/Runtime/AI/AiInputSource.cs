@@ -152,7 +152,8 @@ namespace PutMastera.AI
                     break;
 
                 case AiAction.Throw:
-                    if (self.Style != null && self.Style.contextGraph != null && brain.Roll() < 0.5f)
+                    if (self.Style != null && self.Style.contextGraph != null && self.Style.contextGraph.TryGetNode(ContextNode.ClinchControl, out _) &&
+                        brain.Roll() < 0.5f)
                     {
                         // Клинч вместо броска (этап 10Г): аккорд RB + LB, как у игрока.
                         scriptedFrames.Enqueue(new FighterInputFrame(0f, FighterButtons.ModRB, FighterButtons.ModRB));
@@ -217,7 +218,7 @@ namespace PutMastera.AI
         private bool TryClinch(Fighter opponent)
         {
             var graph = self.Style != null ? self.Style.contextGraph : null;
-            if (graph == null || self.Session != null || !(self.StateMachine.Current is IdleState || self.StateMachine.Current is WalkState))
+            if (graph == null || !graph.TryGetNode(ContextNode.ClinchControl, out _) || self.Session != null || !(self.StateMachine.Current is IdleState || self.StateMachine.Current is WalkState))
                 return false;
             var perceived = opponentHistory.GetDelayed(profile.reactionFrames);
             if (Mathf.Abs(perceived.X - self.Motor.Position.x) > graph.enterRange || perceived.IsAttackThreat || brain.Roll() >= profile.clinchChance)
@@ -231,6 +232,16 @@ namespace PutMastera.AI
         }
 
         private int contextDecisionIn = -1;
+        private bool counterDecided;
+        private ContextSkill incomingSeen;
+        private int incomingSeenFrame;
+        private int counterJitter;
+
+        /// <summary>
+        /// Тренировка контратак (F10, только в редакторе / отладочной сборке): защитник ИИ всегда перехватывает в начале окна,
+        /// чтобы показать цепочку. Normal / Hard без него — честные: задержка реакции и шанс.
+        /// </summary>
+        public bool TrainingCounters { get; set; }
 
         /// <summary>
         /// В паре (клинч, партер): раз в время реакции выбрать навык из того, что сессия предлагает своей роли, —
@@ -243,7 +254,52 @@ namespace PutMastera.AI
             if (!(self.StateMachine.Current is PairedState) || self.Session == null)
             {
                 contextDecisionIn = -1;
+                counterDecided = false;
+                incomingSeen = null;
                 return false;
+            }
+
+            var session0 = self.Session;
+            // Цепочка контратак (этап 10Д): защитник реагирует на начало чужой контратаки — с задержкой реакции от него,
+            // а не по своему такту; тренировочный режим (F10, только отладка) — перехват гарантирован в начале окна.
+            if (session0.Node == ContextNode.CounterOffer && session0.RoleOf(self) == ContextRole.Defender)
+            {
+                frame = FighterInputFrame.Neutral;
+                if (!session0.TryGetAction(self, out var incoming, out var incomingFrame, out var mine) || mine)
+                {
+                    counterDecided = false;
+                    incomingSeen = null;
+                    return true;
+                }
+
+                // Новый чужой приём (другой навык или начался заново) — решаем заново.
+                if (incoming != incomingSeen || incomingFrame < incomingSeenFrame)
+                    counterDecided = false;
+                incomingSeen = incoming;
+                incomingSeenFrame = incomingFrame;
+
+                var react = TrainingCounters ? incoming.defenseWindowStart : profile.reactionFrames + counterJitter;
+                if (counterDecided || incomingFrame < react)
+                    return true;
+                counterDecided = true;
+                counterJitter = brain.RollInt(profile.decisionJitterFrames);
+                if (!TrainingCounters && brain.Roll() >= profile.techChance + 0.25f)
+                {
+                    LastDecision = new AiDecision(AiAction.Idle, "не стал перехватывать");
+                    return true; // не успел / не решился — цепочка закончится по результату
+                }
+                foreach (var slot in new[] { FighterButtons.SlotX, FighterButtons.SlotA, FighterButtons.SlotB, FighterButtons.SlotY })
+                {
+                    var reversal = session0.Offer(self, slot, out var why);
+                    if (reversal != null && why == null && reversal.result == ContextResult.ReverseRoles)
+                    {
+                        frame = new FighterInputFrame(0f, slot, slot);
+                        LastDecision = new AiDecision(AiAction.Parry, $"перехват: {reversal.displayName}");
+                        return true;
+                    }
+                }
+
+                return true;
             }
 
             if (contextDecisionIn < 0)

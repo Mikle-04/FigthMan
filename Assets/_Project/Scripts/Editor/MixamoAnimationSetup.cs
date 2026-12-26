@@ -160,6 +160,9 @@ namespace PutMastera.EditorTools
             var context = UnityEditor.AssetDatabase.LoadAssetAtPath<ContextGraph>("Assets/_Project/Data/Context/CG_Hero.asset");
             if (context != null)
                 FillContextClips(context, name => OptionalClip(clips, name), Model);
+            var staffContext = UnityEditor.AssetDatabase.LoadAssetAtPath<ContextGraph>("Assets/_Project/Data/Context/CG_Staff.asset");
+            if (staffContext != null)
+                FillContextClips(staffContext, name => OptionalClip(clips, name), Model);
 
             EditorUtility.SetDirty(hero);
             EditorUtility.SetDirty(staff);
@@ -202,6 +205,7 @@ namespace PutMastera.EditorTools
             {
                 ["Серия коленями"] = ("ClinchKnee", "ClinchKneed"), ["Серия ударов"] = ("GroundPunch", null),
                 ["Болевой на руку"] = ("GroundArmlock", null), ["Удушающий"] = ("GroundChoke", null),
+                ["Тычок торцом"] = ("StaffThrust", null), ["Подсечка посохом"] = ("StaffSweep", null), ["Перехват посохом"] = ("StaffParry", null),
             };
             foreach (var skill in graph.skills)
             {
@@ -220,6 +224,7 @@ namespace PutMastera.EditorTools
                 [ContextNode.BackControl] = ("Guard", "Guard"),
                 [ContextNode.GroundSide] = ("Male Crouch Pose", "Lying"),
                 [ContextNode.GroundMount] = ("Male Crouch Pose", "Lying"),
+                [ContextNode.CounterOffer] = ("Guard", "Guard Hit"), // отвечающий наготове, парированный — отшатнулся
             };
             for (var i = 0; i < graph.nodes.Length; i++)
             {
@@ -238,6 +243,10 @@ namespace PutMastera.EditorTools
                 ["Развернуться"] = ("Step Backward", null), ["Серия ударов"] = ("Punching", "Writhing In Pain"),
                 ["Болевой на руку"] = (null, "Writhing In Pain"), ["Удушающий"] = (null, "Writhing In Pain"),
                 ["Смена позиции"] = (null, null), ["Встать"] = ("Kip", null), ["Перевернуть"] = ("Get Up", null),
+                // Контратаки (этап 10Д).
+                ["Серия вин-чун"] = ("Lead Jab", "Head Hit"), ["Жёсткий ответ на кик"] = ("Standing Melee Kick", "Stagger Back"),
+                ["Подсечка"] = ("Leg Sweep", "Swept"), ["Перехват инициативы"] = ("Parry", "Stagger Back"),
+                ["Тычок торцом"] = (null, "Stomach Hit"), ["Подсечка посохом"] = (null, "Swept"), ["Перехват посохом"] = (null, "Stagger Back"),
             };
             foreach (var skill in graph.skills)
             {

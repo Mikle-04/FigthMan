@@ -139,6 +139,22 @@ namespace PutMastera.Debugging
 
             if (keyboard.f1Key.wasPressedThisFrame)
                 visible = !visible;
+            // F10 — тренировка контратак (этап 10Д): ИИ всегда перехватывает в начале окна. Только редактор / отладочная сборка.
+            if (keyboard.f10Key.wasPressedThisFrame && (Application.isEditor || Debug.isDebugBuild) && simulation != null)
+            {
+                var on = false;
+                foreach (var f in simulation.Fighters)
+                {
+                    if (f != null && f.InputSource is AiInputSource ai)
+                    {
+                        ai.TrainingCounters = !ai.TrainingCounters;
+                        on |= ai.TrainingCounters;
+                    }
+                }
+
+                Callout(on ? "<color=#FFD54A>ТРЕНИРОВКА КОНТРАТАК: ИИ всегда перехватывает</color>" : "тренировка контратак выключена");
+            }
+
             if (keyboard.f2Key.wasPressedThisFrame && fightCamera != null)
                 fightCamera.Shake(0.15f, 0.35f);
             if (keyboard.f5Key.wasPressedThisFrame)
@@ -328,7 +344,7 @@ namespace PutMastera.Debugging
                 y += 118f;
             }
 
-            GUI.Box(new Rect(10, y, width, lineBox), "F1 панель  F2 тряска  F5 заново  F6 ИИ  F7 сложность  F8 автобой  F9 вид", style);
+            GUI.Box(new Rect(10, y, width, lineBox), "F1 панель  F2 тряска  F5 заново  F6 ИИ  F7 сложность  F8 автобой  F9 вид  F10 тренировка контратак", style);
         }
 
         private void DrawCallout()
