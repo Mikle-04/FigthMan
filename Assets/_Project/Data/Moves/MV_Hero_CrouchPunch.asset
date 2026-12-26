@@ -30,6 +30,7 @@ MonoBehaviour:
   blockstunFrames: 9
   hitstopFrames: 4
   hitPushback: 0.25
+  knocksDown: 0
   cancelWindowStart: 7
   cancelWindowEnd: 13
   cancelInto:
@@ -37,4 +38,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: af9759ce3fac3bb46ac038449c94716b, type: 2}
   - {fileID: 11400000, guid: 0f7580c61430a8d45a53a51d37ea83fc, type: 2}
   - {fileID: 11400000, guid: 6ed31829b2ed5d54991113d56a249040, type: 2}
+  - {fileID: 11400000, guid: 25b32137f7942084b9be192e71109505, type: 2}
   cancelOnWhiff: 0
+  chainOnly: 0

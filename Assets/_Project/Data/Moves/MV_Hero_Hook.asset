@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aa8198375219cb94185231f004f3d422, type: 3}
+  m_Name: MV_Hero_Hook
+  m_EditorClassIdentifier: PutMastera.Runtime::PutMastera.Data.MoveData
+  displayName: "\u041B\u0435\u0432\u044B\u0439 \u0445\u0443\u043A"
+  button: 4
+  stance: 0
+  direction: 2
+  height: 0
+  weight: 1
+  startupFrames: 8
+  activeFrames: 3
+  recoveryFrames: 16
+  hitboxOffset: {x: 0.7, y: 1.45}
+  hitboxSize: {x: 0.45, y: 0.3}
+  forwardMovement: 0.1
+  damage: 9
+  staminaCost: 8
+  hitstunFrames: 20
+  blockstunFrames: 13
+  hitstopFrames: 6
+  hitPushback: 0.25
+  knocksDown: 0
+  cancelWindowStart: 9
+  cancelWindowEnd: 16
+  cancelInto:
+  - {fileID: 11400000, guid: 25b32137f7942084b9be192e71109505, type: 2}
+  - {fileID: 11400000, guid: 148b1aa21d00e45498cfaa04ea24f9d3, type: 2}
+  - {fileID: 11400000, guid: af9759ce3fac3bb46ac038449c94716b, type: 2}
+  cancelOnWhiff: 0
+  chainOnly: 0

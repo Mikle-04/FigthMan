@@ -29,6 +29,29 @@ namespace PutMastera.Data
             return neutral;
         }
 
+        /// <summary>
+        /// Приём «только в серии» (chainOnly) из связок текущего: та же кнопка и стойка;
+        /// точное направление важнее нейтрального. Нет такого — null (тогда ищут среди приёмов стиля).
+        /// </summary>
+        public static MoveData FindChainOnly(MoveData current, FighterButtons button, MoveStance stance, MoveDirection direction)
+        {
+            if (current == null || current.cancelInto == null)
+                return null;
+
+            MoveData neutral = null;
+            foreach (var move in current.cancelInto)
+            {
+                if (move == null || !move.chainOnly || move.button != button || move.stance != stance)
+                    continue;
+                if (move.direction == direction)
+                    return move;
+                if (move.direction == MoveDirection.Neutral && neutral == null)
+                    neutral = move;
+            }
+
+            return neutral;
+        }
+
         /// <summary>Направление из ввода: +1 к сопернику — Forward, -1 — Back.</summary>
         public static MoveDirection DirectionFromInput(int relativeMoveDirection) =>
             relativeMoveDirection > 0 ? MoveDirection.Forward

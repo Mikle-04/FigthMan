@@ -130,7 +130,7 @@ namespace PutMastera.Fighters.States
                 if (!Fighter.InputBuffer.TryConsume(button, frame))
                     continue;
 
-                var next = MoveSelector.Find(Fighter.Style, button, stance, direction);
+                var next = MoveSelector.FindChainOnly(Move, button, stance, direction) ?? MoveSelector.Find(Fighter.Style, button, stance, direction);
                 if (next == null || !(IsCounterAttack || Move.CanCancelInto(next)))
                     return false;
                 if (!Fighter.Resources.TrySpendStamina(next.staminaCost))

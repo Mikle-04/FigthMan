@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using PutMastera.Combat;
+using PutMastera.Controls;
 using PutMastera.Data;
 using UnityEngine;
 
@@ -71,6 +72,42 @@ namespace PutMastera.Tests
             Assert.AreEqual(20 + ComboRules.CounterHitBonusHitstun, counter.HitstunFrames);
             Assert.AreEqual(13f, parry.Damage, 1e-5f);
             Assert.AreEqual(20 + ComboRules.ParryCounterBonusHitstun, parry.HitstunFrames);
+        }
+
+        [Test]
+        public void ChainOnly_FoundOnlyInRoutes_ExactDirectionFirst()
+        {
+            MoveData Make(FighterButtons button, MoveDirection direction, bool chainOnly)
+            {
+                var m = Move();
+                m.button = button;
+                m.stance = MoveStance.Standing;
+                m.direction = direction;
+                m.chainOnly = chainOnly;
+                return m;
+            }
+
+            var jab = Make(FighterButtons.Punch, MoveDirection.Neutral, false);
+            var uppercut = Make(FighterButtons.Punch, MoveDirection.Neutral, true);
+            var forwardElbow = Make(FighterButtons.Punch, MoveDirection.Forward, true);
+            var knee = Make(FighterButtons.Kick, MoveDirection.Neutral, true);
+            var hook = Make(FighterButtons.Punch, MoveDirection.Back, false);
+            hook.cancelInto = new[] { jab, uppercut, forwardElbow, knee };
+
+            Assert.AreSame(uppercut, MoveSelector.FindChainOnly(hook, FighterButtons.Punch, MoveStance.Standing, MoveDirection.Neutral));
+            Assert.AreSame(uppercut, MoveSelector.FindChainOnly(hook, FighterButtons.Punch, MoveStance.Standing, MoveDirection.Back),
+                "нейтральный приём серии подходит к любому направлению");
+            Assert.AreSame(forwardElbow, MoveSelector.FindChainOnly(hook, FighterButtons.Punch, MoveStance.Standing, MoveDirection.Forward),
+                "точное направление важнее нейтрального");
+            Assert.AreSame(knee, MoveSelector.FindChainOnly(hook, FighterButtons.Kick, MoveStance.Standing, MoveDirection.Neutral));
+            Assert.IsNull(MoveSelector.FindChainOnly(hook, FighterButtons.Kick, MoveStance.Crouching, MoveDirection.Neutral));
+            Assert.IsNull(MoveSelector.FindChainOnly(jab, FighterButtons.Punch, MoveStance.Standing, MoveDirection.Neutral),
+                "без связок — не найден");
+
+            // Вне серии такой приём не выходит: в приёмах стиля его нет.
+            var style = ScriptableObject.CreateInstance<MartialArtStyle>();
+            style.moves = new[] { jab, hook };
+            Assert.AreSame(jab, MoveSelector.Find(style, FighterButtons.Punch, MoveStance.Standing, MoveDirection.Neutral));
         }
 
         [Test]

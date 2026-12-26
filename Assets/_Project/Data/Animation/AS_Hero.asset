@@ -48,9 +48,9 @@ MonoBehaviour:
     maxDistance: 0
     upperBodyOnly: 0
   - move: {fileID: 11400000, guid: 6ed31829b2ed5d54991113d56a249040, type: 2}
-    clip: {fileID: 4061839508520268033, guid: 7485188458e76064fa13efcd81f5a851, type: 3}
-    impactStart: 0.24
-    impactEnd: 0.31
+    clip: {fileID: -203655887218126122, guid: 1a80b34ea57a7c04b858aaa5808e07f0, type: 3}
+    impactStart: 0.44
+    impactEnd: 0.58
     minDistance: 0
     maxDistance: 0
     upperBodyOnly: 0
@@ -79,6 +79,41 @@ MonoBehaviour:
     clip: {fileID: -203655887218126122, guid: be5be2de079743149b9b815361cab2b7, type: 3}
     impactStart: 0.47
     impactEnd: 0.49
+    minDistance: 0
+    maxDistance: 0
+    upperBodyOnly: 0
+  - move: {fileID: 11400000, guid: 059492b6788798842aee0090e89cb87e, type: 2}
+    clip: {fileID: -203655887218126122, guid: b0b063e04f287664d8c53176b1bcf0d2, type: 3}
+    impactStart: 0.28
+    impactEnd: 0.34
+    minDistance: 0
+    maxDistance: 0
+    upperBodyOnly: 0
+  - move: {fileID: 11400000, guid: f3bc4e13f7f683f4f98bf76525222c21, type: 2}
+    clip: {fileID: -203655887218126122, guid: 8c9e57e9b7cb07d4cafe8ac77eea4332, type: 3}
+    impactStart: 0.34
+    impactEnd: 0.46
+    minDistance: 0
+    maxDistance: 0
+    upperBodyOnly: 0
+  - move: {fileID: 11400000, guid: 44dad70effedabc4385376287e85d442, type: 2}
+    clip: {fileID: 4061839508520268033, guid: 5018c52aca7cdd248b52026c61987499, type: 3}
+    impactStart: 0.4
+    impactEnd: 0.54
+    minDistance: 0
+    maxDistance: 0
+    upperBodyOnly: 0
+  - move: {fileID: 11400000, guid: 25b32137f7942084b9be192e71109505, type: 2}
+    clip: {fileID: 4061839508520268033, guid: 3eedb4bd6a6a56f449cd4e8fc213ad14, type: 3}
+    impactStart: 0.42
+    impactEnd: 0.56
+    minDistance: 0
+    maxDistance: 0
+    upperBodyOnly: 0
+  - move: {fileID: 11400000, guid: 148b1aa21d00e45498cfaa04ea24f9d3, type: 2}
+    clip: {fileID: 4061839508520268033, guid: 9476ef09faa7e9c4cac620a471200981, type: 3}
+    impactStart: 0.42
+    impactEnd: 0.51
     minDistance: 0
     maxDistance: 0
     upperBodyOnly: 0

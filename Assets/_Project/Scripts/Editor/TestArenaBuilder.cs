@@ -524,6 +524,79 @@ namespace PutMastera.EditorTools
             SetRoutes(crouchPunch, 7, 13, crouchPunch, lowKick, jab, cross);
             // Кики и лоу-кик завершают серию.
 
+            // Арсенал (этап 9Б). С места: назад + J — левый хук, назад + K — круговой левой в голову.
+            var hook = GetOrCreateMove("MV_Hero_Hook", "Левый хук", m =>
+            {
+                m.button = FighterButtons.Punch;
+                m.stance = MoveStance.Standing;
+                m.direction = MoveDirection.Back;
+                m.height = AttackHeight.High;
+                m.weight = AttackWeight.Medium;
+                m.startupFrames = 8; m.activeFrames = 3; m.recoveryFrames = 16;
+                m.hitboxOffset = new Vector2(0.7f, 1.45f); m.hitboxSize = new Vector2(0.45f, 0.3f);
+                m.forwardMovement = 0.1f;
+                m.damage = 9f; m.staminaCost = 8f;
+                m.hitstunFrames = 20; m.blockstunFrames = 13; m.hitstopFrames = 6; m.hitPushback = 0.25f;
+            });
+            var roundhouse = GetOrCreateMove("MV_Hero_Roundhouse", "Круговой левой", m =>
+            {
+                m.button = FighterButtons.Kick;
+                m.stance = MoveStance.Standing;
+                m.direction = MoveDirection.Back;
+                m.height = AttackHeight.High;
+                m.weight = AttackWeight.Heavy;
+                m.startupFrames = 14; m.activeFrames = 4; m.recoveryFrames = 22;
+                m.hitboxOffset = new Vector2(1.05f, 1.5f); m.hitboxSize = new Vector2(0.6f, 0.35f);
+                m.forwardMovement = 0.15f;
+                m.damage = 13f; m.staminaCost = 12f;
+                m.hitstunFrames = 24; m.blockstunFrames = 16; m.hitstopFrames = 9; m.hitPushback = 0.8f;
+            });
+            // Только в серии (ближний бой): локоть после кросса, апперкот и колено после хука, апперкот из приседа.
+            var elbow = GetOrCreateMove("MV_Hero_Elbow", "Локоть", m =>
+            {
+                m.chainOnly = true;
+                m.button = FighterButtons.Punch;
+                m.stance = MoveStance.Standing;
+                m.height = AttackHeight.High;
+                m.weight = AttackWeight.Medium;
+                m.startupFrames = 6; m.activeFrames = 3; m.recoveryFrames = 16;
+                m.hitboxOffset = new Vector2(0.7f, 1.35f); m.hitboxSize = new Vector2(0.45f, 0.3f);
+                m.forwardMovement = 0.35f; // шаг вплотную: после отброса предыдущего удара
+                m.damage = 9f; m.staminaCost = 7f;
+                m.hitstunFrames = 20; m.blockstunFrames = 12; m.hitstopFrames = 7; m.hitPushback = 0.35f;
+            });
+            var uppercut = GetOrCreateMove("MV_Hero_Uppercut", "Апперкот", m =>
+            {
+                m.chainOnly = true;
+                m.button = FighterButtons.Punch;
+                m.stance = MoveStance.Standing;
+                m.height = AttackHeight.High;
+                m.weight = AttackWeight.Heavy;
+                m.startupFrames = 7; m.activeFrames = 3; m.recoveryFrames = 20;
+                m.hitboxOffset = new Vector2(0.7f, 1.4f); m.hitboxSize = new Vector2(0.45f, 0.35f);
+                m.forwardMovement = 0.35f;
+                m.damage = 11f; m.staminaCost = 9f;
+                m.hitstunFrames = 24; m.blockstunFrames = 14; m.hitstopFrames = 8; m.hitPushback = 0.6f;
+            });
+            var knee = GetOrCreateMove("MV_Hero_Knee", "Колено", m =>
+            {
+                m.chainOnly = true;
+                m.button = FighterButtons.Kick;
+                m.stance = MoveStance.Standing;
+                m.height = AttackHeight.Mid;
+                m.weight = AttackWeight.Heavy;
+                m.startupFrames = 7; m.activeFrames = 3; m.recoveryFrames = 18;
+                m.hitboxOffset = new Vector2(0.7f, 1.05f); m.hitboxSize = new Vector2(0.45f, 0.35f);
+                m.forwardMovement = 0.35f;
+                m.damage = 11f; m.staminaCost = 9f;
+                m.hitstunFrames = 22; m.blockstunFrames = 14; m.hitstopFrames = 8; m.hitPushback = 0.5f;
+            });
+            // Хук попадает на 8 и оглушает на 20: апперкот/колено из окна 9–16 успевают.
+            SetRoutes(hook, 9, 16, uppercut, knee, lowKick);
+            AddRoutes(jab, hook, roundhouse);
+            AddRoutes(cross, hook, elbow);
+            AddRoutes(crouchPunch, uppercut);
+
             // S + назад + K: подсечка — низкая, сбивает с ног (этап 8).
             var sweep = GetOrCreateMove("MV_Hero_Sweep", "Подсечка", m =>
             {
@@ -563,7 +636,8 @@ namespace PutMastera.EditorTools
                 t.defenderHeight = Curve((0f, 0f), (0.45f, 0.8f), (1f, 0.05f));
             });
 
-            var all = new[] { jab, cross, frontKick, leadKick, crouchPunch, lowKick, sweep };
+            // Приёмы «только в серии» (локоть, апперкот, колено) в стиль не кладутся — с места их не начать.
+            var all = new[] { jab, cross, frontKick, leadKick, crouchPunch, lowKick, sweep, hook, roundhouse };
             var path = $"{StylesFolder}/ST_Hero_Basics.asset";
             var style = AssetDatabase.LoadAssetAtPath<MartialArtStyle>(path);
             if (style != null)
@@ -736,6 +810,17 @@ namespace PutMastera.EditorTools
             move.cancelWindowStart = windowStart;
             move.cancelWindowEnd = windowEnd;
             move.cancelInto = targets;
+            EditorUtility.SetDirty(move);
+        }
+
+        /// <summary>Дописать связки к уже настроенным (не трогая окно и существующие).</summary>
+        private static void AddRoutes(MoveData move, params MoveData[] targets)
+        {
+            var current = move.cancelInto ?? new MoveData[0];
+            var missing = targets.Where(t => t != null && !current.Contains(t)).ToArray();
+            if (missing.Length == 0)
+                return;
+            move.cancelInto = current.Concat(missing).ToArray();
             EditorUtility.SetDirty(move);
         }
 

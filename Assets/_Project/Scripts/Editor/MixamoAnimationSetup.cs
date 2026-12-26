@@ -24,7 +24,8 @@ namespace PutMastera.EditorTools
         private static readonly (string clip, float start, float end) LowKick = ("Mma Kick (3)", 0.37f, 0.46f);
         private static readonly (string clip, float start, float end) GenericKick = ("Mma Kick (1)", 0.28f, 0.40f);
         // Зеркальные подклипы (MixamoImport.SubClips) — метки те же, что у исходников.
-        private static readonly (string clip, float start, float end) Cross = ("Cross (mirror)", 0.24f, 0.31f);
+        // Настоящий кросс правой (Punching), вместо зеркального джеба.
+        private static readonly (string clip, float start, float end) Cross = ("Punching", 0.44f, 0.58f);
         private static readonly (string clip, float start, float end) LeadKick = ("Lead Kick (mirror)", 0.28f, 0.40f);
         private static readonly (string clip, float start, float end) StaffSwing = ("Mma Kick", 0.42f, 0.48f);
         private static readonly (string clip, float start, float end) StaffSweep = ("Leg Sweep", 0.47f, 0.49f);
@@ -103,6 +104,12 @@ namespace PutMastera.EditorTools
                 M("MV_Hero_LeadKick", LeadKick),
                 M("MV_Hero_LowKick", LowKick),
                 M("MV_Hero_Sweep", StaffSweep),
+                // Арсенал (этап 9Б): метки попадания замерены на манекене (пик выноса / скорости ударной части).
+                M("MV_Hero_Hook", ("Hook", 0.28f, 0.34f)),
+                M("MV_Hero_Roundhouse", ("Martelo 2", 0.34f, 0.46f)),
+                M("MV_Hero_Elbow", ("Elbow", 0.40f, 0.54f)),
+                M("MV_Hero_Uppercut", ("Uppercut", 0.42f, 0.56f)),
+                M("MV_Hero_Knee", ("Knee", 0.42f, 0.51f)),
                 Upper(M("MV_Hero_CrouchPunch", Jab)), // удар из приседа: руки — джеб, ноги остаются в приседе
             };
 

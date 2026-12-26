@@ -58,6 +58,9 @@ namespace PutMastera.Data
         public MoveData[] cancelInto;
         [Tooltip("Можно отменять и при промахе. Обычно — только если удар попал или ушёл в блок.")]
         public bool cancelOnWhiff;
+        [Tooltip("Только продолжение серии: с места не выходит (в приёмы стиля не кладётся), а в окне отмены " +
+                 "приёма, у которого он в cancelInto, перекрывает обычный приём на той же кнопке.")]
+        public bool chainOnly;
 
         public int TotalFrames => startupFrames + activeFrames + recoveryFrames;
 
