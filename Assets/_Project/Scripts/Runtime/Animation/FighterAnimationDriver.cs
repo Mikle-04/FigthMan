@@ -366,10 +366,12 @@ namespace PutMastera.Animation
                 case JumpState _:
                     return Stretched(Pick(set.jump, set.idle), frame, stats.preJumpFrames + stats.jumpAirFrames + stats.landingFrames);
 
-                case DashState _:
+                case DashState dash:
                 {
                     // Рывок — один шаг-выпад на всё действие (а не петля шага в родном темпе под скользящим корпусом).
-                    var dashClip = Pick(set.dash, set.walkForward, set.idle);
+                    var dashClip = dash.IsBack
+                        ? Pick(set.dashBack, set.dash, set.walkBackward, set.idle)
+                        : Pick(set.dash, set.walkForward, set.idle);
                     float dashFrames = stats.dashFrames + stats.dashRecoveryFrames;
                     var dashPose = simulation.SmoothAnimation
                         ? new Pose(dashClip, AnimationTiming.StretchedNormalizedTime(frame, dashFrames))
@@ -384,10 +386,15 @@ namespace PutMastera.Animation
                 case BlockState block:
                 {
                     var guard = Pick(set.block, set.idle);
+                    // Короткая петля блока (0,2 с) — это дрожь рук 5 раз в секунду: в плавном режиме держим позу,
+                    // жизнь ей даёт слой LivingStance.
+                    var guardTime = simulation.SmoothAnimation && guard != null && guard.isLooping && guard.length < 0.5f
+                        ? 0f
+                        : Hold(guard, seconds);
                     // В приседе: ноги — присед, руки — блок (верхний слой).
                     return block.IsLowProfile
-                        ? new Pose(crouch, Loop(crouch, fightSeconds), guard, Hold(guard, seconds))
-                        : new Pose(guard, Hold(guard, seconds));
+                        ? new Pose(crouch, Loop(crouch, fightSeconds), guard, guardTime)
+                        : new Pose(guard, guardTime);
                 }
 
                 case BlockstunState blockstun:

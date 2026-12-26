@@ -18,8 +18,9 @@ MonoBehaviour:
   crouch: {fileID: -203655887218126122, guid: e67888d482f9a7541abadc10563e6a81, type: 3}
   upperBodyStance: {fileID: 1497423694863877782, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
   jump: {fileID: -203655887218126122, guid: 97cf7bef88ea5614990adcdef69710a9, type: 3}
-  dash: {fileID: 0}
-  dodgeBack: {fileID: -203655887218126122, guid: c573d2d8bbef65947b45db2f903d8eab, type: 3}
+  dash: {fileID: 1338767156496839984, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
+  dashBack: {fileID: 7690504541610062947, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
+  dodgeBack: {fileID: 8688309960213516879, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
   dodgeForward: {fileID: 0}
   block: {fileID: 7273580365789089205, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
   crouchBlock: {fileID: -203655887218126122, guid: e67888d482f9a7541abadc10563e6a81, type: 3}
@@ -100,10 +101,8 @@ MonoBehaviour:
     peak: 0.24166666
   - clip: {fileID: 465341254812965728, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
     peak: 0.35
+  livingStance: 1
   spans:
-  - clip: {fileID: -203655887218126122, guid: c573d2d8bbef65947b45db2f903d8eab, type: 3}
-    start: 0.0024055003
-    end: 0.58685565
   - clip: {fileID: 4061839508520268033, guid: 4c3c129b9a4bc3948bdf018d827aeed7, type: 3}
     start: 0.5815476
     end: 0.9452381

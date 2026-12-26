@@ -125,6 +125,38 @@ namespace PutMastera.EditorTools
             var heroModel = AssetDatabase.LoadAssetAtPath<GameObject>(MannequinSetup.HeroModelPath);
             hero.moves = hero.moves.Select(m => ClipMotionAnalysis.Mark(m, heroModel)).ToArray();
 
+            // Свои клипы (Blender, build_mannequin.py) сделаны сразу под кадры приёма: важнее Mixamo, без разметки и обрезки.
+            var own = AssetDatabase.LoadAllAssetsAtPath(MannequinSetup.ModelPath).OfType<AnimationClip>()
+                .Where(c => !c.name.StartsWith("__")).ToDictionary(c => c.name);
+            void OwnMove(string moveAsset, string clipName, int startup, int active, int total)
+            {
+                if (!own.TryGetValue(clipName, out var clip))
+                    return;
+                for (var i = 0; i < hero.moves.Length; i++)
+                {
+                    if (hero.moves[i].move == null || hero.moves[i].move.name != moveAsset)
+                        continue;
+                    hero.moves[i].clip = clip;
+                    hero.moves[i].impactStart = startup / (float)total;
+                    hero.moves[i].impactEnd = (startup + active) / (float)total;
+                    hero.moves[i].trimIn = hero.moves[i].launch = hero.moves[i].trimOut = 0f;
+                }
+            }
+
+            OwnMove("MV_Hero_LeadKick", "LeadKick", 18, 5, 45); // быстрый удар передней ногой вместо клипа-«тихохода»
+            void OwnMovement(FighterAnimationSet set)
+            {
+                if (own.TryGetValue("Lunge", out var lunge))
+                    set.dash = lunge;
+                if (own.TryGetValue("LungeBack", out var lungeBack))
+                    set.dashBack = lungeBack;
+                if (own.TryGetValue("DodgeBack", out var dodge))
+                    set.dodgeBack = dodge;
+            }
+
+            OwnMovement(hero);
+            hero.livingStance = 0.45f; // Fight Idle сам покачивается — добавляем только дыхание и лёгкий перенос веса
+
             var staff = LoadOrCreateSet("AS_Staff");
             FillCommon(staff, "Bouncing Fight Idle");
             // Посох — клипы манекена из Blender (этап 9Б); метки попадания = кадры приёмов (замах / замах + активные) / длина.
@@ -153,6 +185,8 @@ namespace PutMastera.EditorTools
                 staff.idle = staffIdle;
                 staff.upperBodyStance = staffIdle; // хват посоха поверх шагов и приседа
             }
+            OwnMovement(staff);
+            staff.livingStance = 1f; // своя стойка с посохом почти статична
             staff.moves = new[]
             {
                 Staff("MV_Staff_Thrust", "StaffThrust", 12, 4, 36, Jab),
@@ -181,7 +215,7 @@ namespace PutMastera.EditorTools
             foreach (var set in new[] { hero, staff })
             {
                 set.spans = new[] { set.dodgeBack, set.dodgeForward, set.getUp }
-                    .Where(c => c != null).Distinct()
+                    .Where(c => c != null && !own.ContainsValue(c)).Distinct() // свои клипы уже под кадры — не обрезаем
                     .Select(c => ClipMotionAnalysis.TryMeasureSpan(heroModel, c, out var a, out var b)
                         ? new FighterAnimationSet.ClipSpan { clip = c, start = a, end = b }
                         : default)

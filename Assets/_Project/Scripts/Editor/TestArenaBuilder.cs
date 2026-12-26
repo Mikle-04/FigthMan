@@ -189,6 +189,8 @@ namespace PutMastera.EditorTools
 
             foreach (var driver in Object.FindObjectsByType<FighterAnimationDriver>(FindObjectsInactive.Include))
                 SetReference(driver, "simulation", simulation);
+            foreach (var living in Object.FindObjectsByType<LivingStance>(FindObjectsInactive.Include))
+                SetReference(living, "simulation", simulation);
 
             // Реалистичный темп (вариант B): приёмы созданы с базовыми кадрами и маршрутами — перевод по таблице MoveRetiming.
             MoveRetiming.Apply();
@@ -420,6 +422,8 @@ namespace PutMastera.EditorTools
             var driver = instance.AddComponent<FighterAnimationDriver>();
             SetReference(driver, "fighter", fighter);
             SetReference(driver, "animationSet", animations);
+            // Живая стойка — сразу после позы (до взгляда, хвата и стоп).
+            SetReference(instance.AddComponent<LivingStance>(), "fighter", fighter);
             // После анимации: взгляд на соперника, хват, затем стопы на пол (этап 9А).
             SetReference(instance.AddComponent<LookAtOpponent>(), "fighter", fighter);
             if (profile.hasStaff && staffMesh != null)

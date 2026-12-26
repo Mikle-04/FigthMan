@@ -49,6 +49,8 @@ namespace PutMastera.Animation
         [Header("Действия (растягиваются на длительность состояния)")]
         public AnimationClip jump;
         public AnimationClip dash;
+        [Tooltip("Рывок назад (отход). Пусто — как рывок вперёд.")]
+        public AnimationClip dashBack;
         public AnimationClip dodgeBack;
         public AnimationClip dodgeForward;
 
@@ -115,6 +117,10 @@ namespace PutMastera.Animation
             [Tooltip("Где движение закончилось (0..1).")]
             [Range(0f, 1f)] public float end;
         }
+
+        [Header("Живая стойка")]
+        [Tooltip("Сила слоя дыхания и переноса веса (LivingStance). Меньше — если клип стойки сам заметно покачивается.")]
+        [Range(0f, 1.5f)] public float livingStance = 1f;
 
         [Header("Плавная анимация: где в клипе само движение (уклон, подъём) — ожидание до и после не играется")]
         public ClipSpan[] spans;

@@ -845,6 +845,137 @@ def ground_choke(rig, squeeze=0.0):
     _arms(rig, lambda sx: v(0.25 * sx, 0.7, -0.6), lambda sx: v(-0.6 * sx, 0.5, -0.4), lambda sx: v(-0.7 * sx, 0.4, -0.3))
 
 
+# ---------------------------------------------------------------- свои клипы передвижения и ударов (боевая система)
+# Длины = кадры действий в Unity (60 к/с): рывок 18 + 8, уклон 18 + 10, удар передней ногой 18 + 5 + 22.
+# Корпус в клипе остаётся на месте (смещение по арене задаёт FighterMotor) — здесь перенос веса, работа ног и наклон.
+
+def _leg(rig, side, thigh, shin, foot=None):
+    aim(rig, f"thigh_fk.{side}", thigh)
+    aim(rig, f"shin_fk.{side}", shin)
+    if foot is not None:
+        aim(rig, f"foot_fk.{side}", foot)
+
+
+def lunge(rig, phase, back=False):
+    """
+    Рывок-выпад. Вперёд: load — подсед и заряд задней ноги, drive — толчок: передняя нога выносится, задняя вытянута,
+    land — приземление на согнутую переднюю, gather — задняя подтягивается. Назад — зеркально: толчок передней ногой.
+    """
+    stance(rig)
+    if not back:
+        if phase == "load":
+            shift(rig, "torso", UP * -0.05 + FORWARD * -0.03)
+            turn(rig, "torso", LEFT, 6)
+            _leg(rig, "R", v(-0.12, -0.15, -1), v(-0.06, -0.8, -1))
+        elif phase == "drive":
+            shift(rig, "torso", UP * -0.08 + FORWARD * 0.10)
+            turn(rig, "torso", LEFT, 12)
+            _leg(rig, "L", v(0.10, 0.80, -1), v(0.06, 0.45, -1), v(0.1, 1, 0.1))
+            _leg(rig, "R", v(-0.12, -0.70, -1), v(-0.06, -0.95, -0.9), v(-0.3, 0.5, -1))
+            aim(rig, "upper_arm_fk.L", v(0.22, 0.7, -0.6))
+        elif phase == "land":
+            shift(rig, "torso", UP * -0.13 + FORWARD * 0.14)
+            turn(rig, "torso", LEFT, 9)
+            _leg(rig, "L", v(0.10, 0.9, -0.85), v(0.06, -0.2, -1), v(0.15, 1, -0.45))
+            _leg(rig, "R", v(-0.12, -0.45, -1), v(-0.06, -0.9, -0.75))
+        elif phase == "gather":
+            shift(rig, "torso", UP * -0.03 + FORWARD * 0.04)
+            turn(rig, "torso", LEFT, 3)
+    else:
+        if phase == "load":
+            shift(rig, "torso", UP * -0.05 + FORWARD * 0.03)
+            turn(rig, "torso", LEFT, -2)
+            _leg(rig, "L", v(0.10, 0.35, -1), v(0.06, -0.3, -1))
+        elif phase == "drive":
+            shift(rig, "torso", UP * -0.07 + FORWARD * -0.10)
+            turn(rig, "torso", LEFT, -5)
+            _leg(rig, "R", v(-0.12, -0.85, -1), v(-0.06, -0.55, -1), v(-0.45, 1, -0.2))
+            _leg(rig, "L", v(0.10, 0.7, -1), v(0.06, 0.55, -1))
+        elif phase == "land":
+            shift(rig, "torso", UP * -0.12 + FORWARD * -0.12)
+            turn(rig, "torso", LEFT, 3)
+            _leg(rig, "R", v(-0.12, -0.6, -1), v(-0.06, -0.15, -1))
+            _leg(rig, "L", v(0.10, 0.55, -1), v(0.06, 0.3, -1))
+        elif phase == "gather":
+            shift(rig, "torso", UP * -0.03 + FORWARD * -0.03)
+
+
+def dodge_back(rig, phase):
+    """Уклон назад: sway — корпус уходит с линии удара, вес на заднюю ногу; hop — передняя стопа подтягивается; settle — посадка."""
+    stance(rig)
+    if phase == "sway":
+        shift(rig, "torso", FORWARD * -0.14 + UP * -0.04)
+        turn(rig, "torso", LEFT, -16)
+        turn(rig, "chest", LEFT, -8)
+        turn(rig, "head", LEFT, 12)  # подбородок прижат
+        _leg(rig, "R", v(-0.12, -0.35, -1), v(-0.06, -0.75, -1))
+        _leg(rig, "L", v(0.10, 0.55, -1), v(0.06, 0.3, -1))
+        aim(rig, "forearm_fk.L", v(-0.2, 0.3, 0.95))
+        aim(rig, "forearm_fk.R", v(-0.3, 0.3, 0.95))
+    elif phase == "hop":
+        shift(rig, "torso", FORWARD * -0.10 + UP * -0.02)
+        turn(rig, "torso", LEFT, -10)
+        turn(rig, "chest", LEFT, -4)
+        _leg(rig, "L", v(0.10, 0.25, -1), v(0.06, -0.45, -1), v(0.15, 1, -0.7))
+        _leg(rig, "R", v(-0.12, -0.3, -1), v(-0.06, -0.45, -1))
+    elif phase == "settle":
+        shift(rig, "torso", UP * -0.05)
+        turn(rig, "torso", LEFT, -3)
+
+
+def lead_kick(rig, phase):
+    """
+    Прямой удар передней (левой) ногой в корпус: shift — вес на заднюю ногу, chamber — колено вверх,
+    extend — выхлест (стопа ~1,15 м над полом, носок на себя), plant — нога опускается вперёд.
+    """
+    stance(rig)
+    if phase == "shift":
+        shift(rig, "torso", FORWARD * -0.05)
+        turn(rig, "torso", UP, 6)
+        _leg(rig, "L", v(0.08, 0.3, -1), v(0.05, -0.3, -1))
+        return
+    if phase == "plant":
+        shift(rig, "torso", FORWARD * 0.03)
+        _leg(rig, "L", v(0.10, 0.5, -1), v(0.06, 0.1, -1))
+        return
+    # Опорная нога почти прямая, корпус отклонён назад — противовес ноге; передняя рука опускается для баланса.
+    _leg(rig, "R", v(-0.08, -0.1, -1), v(-0.05, -0.18, -1))
+    aim(rig, "upper_arm_fk.L", v(0.3, 0.35, -0.85))
+    aim(rig, "forearm_fk.L", v(0.1, 0.7, 0.5))
+    if phase == "chamber":
+        shift(rig, "torso", FORWARD * -0.04 + UP * 0.03)
+        turn(rig, "torso", UP, 8)
+        turn(rig, "torso", LEFT, -6)
+        _leg(rig, "L", v(0.05, 1, 0.25), v(0.04, 0.15, -1), v(0, 0.7, -0.7))
+    elif phase == "extend":
+        shift(rig, "torso", FORWARD * 0.06 + UP * 0.04)
+        turn(rig, "torso", UP, 10)
+        turn(rig, "torso", LEFT, -14)
+        _leg(rig, "L", v(0.04, 1, 0.30), v(0.04, 1, 0.34), v(0, 0.35, 1))
+
+
+def build_combat_actions(rig):
+    return [
+        make_action(rig, "Lunge", [
+            (0, stance, {}), (4, lunge, {"phase": "load"}), (10, lunge, {"phase": "drive"}),
+            (16, lunge, {"phase": "land"}), (22, lunge, {"phase": "gather"}), (26, stance, {}),
+        ]),
+        make_action(rig, "LungeBack", [
+            (0, stance, {}), (4, lunge, {"phase": "load", "back": True}), (10, lunge, {"phase": "drive", "back": True}),
+            (16, lunge, {"phase": "land", "back": True}), (22, lunge, {"phase": "gather", "back": True}), (26, stance, {}),
+        ]),
+        make_action(rig, "DodgeBack", [
+            (0, stance, {}), (6, dodge_back, {"phase": "sway"}), (12, dodge_back, {"phase": "hop"}),
+            (19, dodge_back, {"phase": "settle"}), (28, stance, {}),
+        ]),
+        make_action(rig, "LeadKick", [
+            (0, stance, {}), (7, lead_kick, {"phase": "shift"}), (13, lead_kick, {"phase": "chamber"}),
+            (18, lead_kick, {"phase": "extend"}), (23, lead_kick, {"phase": "extend"}),
+            (30, lead_kick, {"phase": "chamber"}), (38, lead_kick, {"phase": "plant"}), (45, stance, {}),
+        ]),
+    ]
+
+
 def key_pose(rig, frame):
     for bone in controls(rig):
         bone.keyframe_insert("location", frame=frame)
@@ -1036,6 +1167,9 @@ def render_previews(rig, folder):
              ("Redirect", 4), ("Redirect", 11), ("Redirect", 18), ("Redirected", 7), ("Redirected", 14), ("Redirected", 18), ("Redirected", 22),
              ("ClinchHold", 0), ("ClinchHeld", 0), ("ClinchKnee", 9), ("BackHold", 0), ("GroundSideTop", 0), ("GroundMountTop", 0),
              ("GroundPunch", 8), ("GroundArmlock", 60), ("GroundChoke", 80)]
+    custom = os.environ.get("PM_SHOTS")
+    if custom:
+        shots = [(part.split(":")[0], int(f)) for part in custom.split(";") for f in part.split(":")[1].split(",")]
     views = {"side": Vector((3.4, -0.3, 1.0)), "front34": Vector((2.2, -2.6, 1.2))}
     for action_name, frame in shots:
         rig.animation_data.action = bpy.data.actions[action_name] if action_name else None
@@ -1091,7 +1225,7 @@ def main():
     broken = fix_def_hierarchy(rig)
     mannequin = build_mannequin(rig)
     staff = build_staff(rig)
-    actions = build_actions(rig)
+    actions = build_actions(rig) + build_combat_actions(rig)
     print("ACTIONS:", [(a.name, tuple(a.frame_range)) for a in actions])
     print("RESULT deform bones:", sum(1 for b in rig.data.bones if b.use_deform), "broken:", broken)
 
