@@ -156,6 +156,11 @@ namespace PutMastera.EditorTools
                 Staff("MV_Staff_Sweep", "StaffSweep", 14, 5, 43, StaffSweep),
             };
 
+            // Клинч и партер (этап 10Г): пока — подходящие клипы из имеющихся; парные — срез 2 этапа 10Г.
+            var context = UnityEditor.AssetDatabase.LoadAssetAtPath<ContextGraph>("Assets/_Project/Data/Context/CG_Hero.asset");
+            if (context != null)
+                FillContextClips(context, name => OptionalClip(clips, name));
+
             EditorUtility.SetDirty(hero);
             EditorUtility.SetDirty(staff);
             AssetDatabase.SaveAssets();
@@ -170,6 +175,48 @@ namespace PutMastera.EditorTools
         {
             entry.upperBodyOnly = true;
             return entry;
+        }
+
+        /// <summary>Пустые клипы графа контекстов — из имеющихся (по названию навыка); заданные не трогаем.</summary>
+        private static void FillContextClips(ContextGraph graph, System.Func<string, AnimationClip> clip)
+        {
+            graph.enterClip ??= clip("Guard");
+            var holds = new Dictionary<ContextNode, (string controller, string defender)>
+            {
+                [ContextNode.ClinchControl] = ("Guard", "Guard"),   // защитник стоит, закрывшись (не оседает)
+                [ContextNode.BackControl] = ("Guard", "Guard"),
+                [ContextNode.GroundSide] = ("Male Crouch Pose", "Lying"),
+                [ContextNode.GroundMount] = ("Male Crouch Pose", "Lying"),
+            };
+            for (var i = 0; i < graph.nodes.Length; i++)
+            {
+                if (!holds.TryGetValue(graph.nodes[i].node, out var h))
+                    continue;
+                graph.nodes[i].controllerHold ??= clip(h.controller);
+                graph.nodes[i].defenderHold ??= clip(h.defender);
+            }
+
+            var bySkill = new Dictionary<string, (string owner, string target)>
+            {
+                ["Серия коленями"] = ("Knee", "Stomach Hit"), ["Колено сзади"] = ("Knee", "Stomach Hit"),
+                ["Удар локтем"] = ("Elbow", "Head Hit"), ["Заход за спину"] = ("Medium Step Forward", null),
+                ["Вырваться"] = ("Guard Hit", "Guard Hit"), ["Перехват контроля"] = ("Medium Step Forward", null),
+                ["Закрыться"] = ("Guard", null), ["Отпустить с толчком"] = ("Punching", "Guard Hit"),
+                ["Развернуться"] = ("Step Backward", null), ["Серия ударов"] = ("Punching", "Writhing In Pain"),
+                ["Болевой на руку"] = (null, "Writhing In Pain"), ["Удушающий"] = (null, "Writhing In Pain"),
+                ["Смена позиции"] = (null, null), ["Встать"] = ("Kip", null), ["Перевернуть"] = ("Get Up", null),
+            };
+            foreach (var skill in graph.skills)
+            {
+                if (skill == null || !bySkill.TryGetValue(skill.displayName, out var c))
+                    continue;
+                if (skill.ownerClip == null && c.owner != null)
+                    skill.ownerClip = clip(c.owner);
+                if (skill.targetClip == null && c.target != null)
+                    skill.targetClip = clip(c.target);
+            }
+
+            EditorUtility.SetDirty(graph);
         }
 
         /// <summary>Клип, который может быть ещё не скачан — без предупреждения.</summary>

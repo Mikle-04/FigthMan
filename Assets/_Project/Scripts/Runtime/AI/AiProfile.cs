@@ -52,6 +52,8 @@ namespace PutMastera.AI
         [Header("Захваты (этап 8)")]
         [Tooltip("Бросить соперника, который стоит в блоке рядом (бросок бьёт блок).")]
         [Range(0f, 1f)] public float throwChance = 0.35f;
+        [Tooltip("Клинч (этап 10Г): шанс на решении войти в клинч (RB + LB), если соперник на дистанции клинча и у стиля есть граф контекстов.")]
+        [Range(0f, 1f)] public float clinchChance = 0.3f;
         [Tooltip("Иногда бросать и не блокирующего соперника — чтобы не был предсказуем.")]
         [Range(0f, 1f)] public float randomThrowChance = 0.15f;
         [Tooltip("Вырваться из захвата (J + K в первые кадры броска).")]

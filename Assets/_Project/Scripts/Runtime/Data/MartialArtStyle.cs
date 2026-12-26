@@ -11,6 +11,8 @@ namespace PutMastera.Data
         public MoveData[] moves;
         [Tooltip("Раскладка геймпада Xbox (A/B/X/Y + RB/LB). Пусто — только клавиатурная схема (J/K + направление).")]
         public MoveBindingProfile gamepadBindings;
+        [Tooltip("Клинч и партер (этап 10Г): узлы и навыки A/B/X/Y. Пусто — стиль не входит в клинч.")]
+        public ContextGraph contextGraph;
 
         [Header("Броски (J + K)")]
         [Tooltip("Нейтраль или вперёд + J + K.")]

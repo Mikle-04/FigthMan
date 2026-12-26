@@ -46,7 +46,16 @@ namespace PutMastera.Animation
             var holding = fighter.StateMachine.Current is ThrowingState throwing && throwing.Target != null &&
                           throwing.Throw != null && throwing.FramesInState <= throwing.Throw.releaseFrame;
             if (holding)
-                Bind(((ThrowingState)fighter.StateMachine.Current).Target);
+                Bind(((ThrowingState)fighter.StateMachine.Current).Target, clinch: false);
+
+            // Клинч (этап 10Г): контролирующий держит соперника за шею и грудь; в партере руки свободны (ведёт клип).
+            var session = fighter.Session;
+            if (!holding && fighter.StateMachine.Current is PairedState && session != null &&
+                session.Controller == fighter && !session.NodeInfo.ground)
+            {
+                holding = true;
+                Bind(session.Defender, clinch: true);
+            }
 
             weight = Mathf.Lerp(weight, holding ? 1f : 0f, 1f - Mathf.Exp(-blendSpeed * Time.deltaTime));
             if (weight < 0.01f || targetChest == null || targetHips == null)
@@ -56,16 +65,31 @@ namespace PutMastera.Animation
             Reach(rightUpper, rightLower, rightHand, rightMiddle, Surface(targetHips));
         }
 
-        private void Bind(Fighter opponent)
+        private bool boundClinch;
+
+        private void Bind(Fighter opponent, bool clinch)
         {
-            if (opponent == target)
+            if (opponent == target && clinch == boundClinch && targetChest != null)
                 return;
             target = opponent;
-            var animator = opponent.GetComponentInChildren<Animator>();
-            targetChest = animator != null ? animator.GetBoneTransform(HumanBodyBones.UpperChest) : null;
-            if (targetChest == null && animator != null)
+            boundClinch = clinch;
+            Animator animator = null;
+            foreach (var candidate in opponent.GetComponentsInChildren<Animator>(false))
+            {
+                if (candidate.isActiveAndEnabled && candidate.isHuman)
+                {
+                    animator = candidate;
+                    break;
+                }
+            }
+
+            if (animator == null)
+                return;
+            // Бросок: грудь (ворот) и пояс. Клинч: шея и грудь.
+            targetChest = animator.GetBoneTransform(clinch ? HumanBodyBones.Neck : HumanBodyBones.UpperChest);
+            if (targetChest == null)
                 targetChest = animator.GetBoneTransform(HumanBodyBones.Chest);
-            targetHips = animator != null ? animator.GetBoneTransform(HumanBodyBones.Hips) : null;
+            targetHips = animator.GetBoneTransform(clinch ? HumanBodyBones.UpperChest : HumanBodyBones.Hips);
         }
 
         /// <summary>Точка на поверхности тела соперника со стороны бросающего.</summary>

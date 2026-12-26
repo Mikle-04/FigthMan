@@ -355,9 +355,48 @@ namespace PutMastera.Animation
                 case GetUpState _:
                     return Stretched(Pick(set.getUp, set.idle), frame, stats.getUpFrames);
 
+                case ClinchEnterState _ when fighter.Style != null && fighter.Style.contextGraph != null:
+                {
+                    var graph = fighter.Style.contextGraph;
+                    return Stretched(Pick(graph.enterClip, set.grab, set.block, set.idle), frame, graph.enterStartupFrames + graph.enterWhiffFrames);
+                }
+
+                case PairedState paired when paired.Session != null:
+                    return PairedPose(paired.Session, fightSeconds);
+
                 default:
                     return new Pose(set.idle, Loop(set.idle, fightSeconds));
             }
+        }
+
+        /// <summary>
+        /// Парный контекст (этап 10Г): поза узла по роли (клинч — держит / держат; партер — на коленях / лежит),
+        /// поверх — клип навыка у владельца и у того, по кому он идёт; у ударов в партере — только верх тела.
+        /// Время навыка — кадры сессии (60 Гц), с той же интерполяцией, что у позиций.
+        /// </summary>
+        private Pose PairedPose(PairSession session, float fightSeconds)
+        {
+            var set = animationSet;
+            var controller = session.RoleOf(fighter) == Data.ContextRole.Controller;
+            var node = session.NodeInfo;
+            var fallback = node.ground ? (controller ? set.crouch : set.knockdown) : (controller ? set.grab : set.stagger);
+            var hold = Pick(controller ? node.controllerHold : node.defenderHold, fallback, set.block, set.idle);
+            var basePose = new Pose(hold, Hold(hold, fightSeconds));
+
+            if (!session.TryGetAction(fighter, out var skill, out var actionFrame, out var isOwner))
+                return basePose;
+            var clip = isOwner ? skill.ownerClip : skill.targetClip;
+            if (clip == null)
+                return basePose;
+
+            var f = Mathf.Max(0f, actionFrame - 1 + simulation.RenderAlpha);
+            var repeats = isOwner ? Mathf.Max(1, skill.ownerClipRepeats) : 1;
+            var t = repeats > 1
+                ? Mathf.Repeat(f / skill.durationFrames * repeats, 1f)
+                : Stretch(clip, f, skill.durationFrames);
+            return isOwner && skill.ownerUpperBodyOnly
+                ? new Pose(hold, Hold(hold, fightSeconds), clip, t)
+                : new Pose(clip, t);
         }
 
         /// <summary>Ноги из клипа передвижения, руки и корпус — стойка набора (если задана).</summary>

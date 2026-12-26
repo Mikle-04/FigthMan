@@ -41,6 +41,7 @@ namespace PutMastera.Debugging
             simulation.HitLanded += OnHit;
             simulation.ThrowLanded += OnThrow;
             simulation.ThrowTeched += OnTech;
+            simulation.ContextHitLanded += OnContextHit;
         }
 
         private void OnDisable()
@@ -50,6 +51,7 @@ namespace PutMastera.Debugging
             simulation.HitLanded -= OnHit;
             simulation.ThrowLanded -= OnThrow;
             simulation.ThrowTeched -= OnTech;
+            simulation.ContextHitLanded -= OnContextHit;
         }
 
         // Ввод геймпада (этап 10Б): аккорд RB + LB и пустые слоты — читаемые сообщения вместо «тишины».
@@ -62,12 +64,33 @@ namespace PutMastera.Debugging
                 if (fighter == null)
                     continue;
                 fighter.ClinchRequested += inRange => Callout(inRange
-                    ? "<color=#7FDBFF>КЛИНЧ</color> — механика на этапе 10Г"
-                    : "<color=#AAAAAA>КЛИНЧ: ВНЕ ДИСТАНЦИИ</color>");
+                    ? "<color=#7FDBFF>КЛИНЧ</color>"
+                    : "<color=#AAAAAA>КЛИНЧ: МИМО</color>");
+                // Клинч и партер (этап 10Г).
+                fighter.ContextRefused += (slot, reason) => Callout($"<color=#AAAAAA>{slot.ToString().Replace("Slot", "")}: {reason}</color>");
+                if (fighter == simulation.Fighters[0])
+                {
+                    fighter.PairStarted += session => Callout(session.NodeInfo.ground ? "<color=#FFD54A>ПАРТЕР</color>" : "<color=#7FDBFF>КЛИНЧ</color>");
+                    fighter.PairFinished += (session, result) => Callout(ResultText(result));
+                }
                 fighter.UnassignedPressed += (slot, modifier) => Callout(
                     $"<color=#AAAAAA>{(modifier == Data.BindingModifier.None ? "" : modifier + " + ")}{slot.ToString().Replace("Slot", "")}: не назначено</color>");
             }
         }
+
+        private static string ResultText(Data.ContextResult result)
+        {
+            switch (result)
+            {
+                case Data.ContextResult.EndPush: return "<color=#AAAAAA>КОНТАКТ РАЗОРВАН</color>";
+                case Data.ContextResult.EndGround: return "<color=#FF9F43>ПРИЁМ В ПАРТЕРЕ</color>";
+                case Data.ContextResult.EndStandUp: return "<color=#AAAAAA>ВСТАЛИ</color>";
+                default: return null;
+            }
+        }
+
+        private void OnContextHit(Fighters.ContextHitInfo hit) =>
+            Callout($"{hit.Skill.displayName}{(hit.Guarded ? " <color=#7FDBFF>(закрылся)</color>" : "")}");
 
         private void OnThrow(ThrowInfo info) =>
             Callout(info.Counter ? $"<color=#FFD54A>ПЕРЕНАПРАВЛЕНИЕ</color>" : $"БРОСОК: {info.Throw.displayName}");
@@ -77,6 +100,8 @@ namespace PutMastera.Debugging
 
         private void Callout(string text)
         {
+            if (text == null)
+                return;
             callout = text;
             calloutUntil = Time.unscaledTime + 1.1f;
         }
@@ -200,6 +225,14 @@ namespace PutMastera.Debugging
         {
             switch (state)
             {
+                case PairedState paired when paired.Session != null:
+                {
+                    var ses = paired.Session;
+                    var me = ses.Controller.StateMachine.Current == state ? "контроль" : "защита";
+                    return $" — {ses.NodeInfo.displayName}, {me}, осталось {ses.FramesLeft} кадр.";
+                }
+                case ClinchEnterState enter:
+                    return enter.Whiffed ? " — клинч мимо" : " — захват в клинч";
                 case AttackState attack when attack.Move != null:
                     var move = attack.Move;
                     var frame = attack.FramesInState;

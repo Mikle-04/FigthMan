@@ -88,6 +88,9 @@ namespace PutMastera.AI
             if (scriptedFrames.Count > 0)
                 return scriptedFrames.Dequeue();
 
+            if (TryContextSkill(out var contextFrame))
+                return contextFrame;
+
             if (TryContinueCombo(out var comboFrame))
                 return comboFrame;
 
@@ -102,7 +105,10 @@ namespace PutMastera.AI
             if (newThreat)
                 framesToNextDecision = 0;
 
-            if (--framesToNextDecision <= 0)
+            if (--framesToNextDecision <= 0 && TryClinch(opponent))
+                return scriptedFrames.Count > 0 ? scriptedFrames.Dequeue() : FighterInputFrame.Neutral;
+
+            if (framesToNextDecision <= 0)
             {
                 var me = FighterSnapshot.Capture(self, frame);
                 var throwRange = self.Style != null && self.Style.forwardThrow != null ? self.Style.forwardThrow.range : 0f;
@@ -146,6 +152,15 @@ namespace PutMastera.AI
                     break;
 
                 case AiAction.Throw:
+                    if (self.Style != null && self.Style.contextGraph != null && brain.Roll() < 0.5f)
+                    {
+                        // Клинч вместо броска (этап 10Г): аккорд RB + LB, как у игрока.
+                        scriptedFrames.Enqueue(new FighterInputFrame(0f, FighterButtons.ModRB, FighterButtons.ModRB));
+                        scriptedFrames.Enqueue(new FighterInputFrame(0f, FighterButtons.ModRB | FighterButtons.ModLB, FighterButtons.ModLB));
+                        LastDecision = new AiDecision(AiAction.Throw, "входит в клинч");
+                        break;
+                    }
+
                     scriptedFrames.Enqueue(new FighterInputFrame(0f, FighterButtons.Punch | FighterButtons.Kick,
                         FighterButtons.Punch | FighterButtons.Kick));
                     break;
@@ -192,6 +207,86 @@ namespace PutMastera.AI
 
             frame = AttackFrame(next);
             LastDecision = new AiDecision(AiAction.Attack, "продолжает серию", next);
+            return true;
+        }
+
+        /// <summary>
+        /// Клинч на решении: соперник на дистанции клинча (видимая с задержкой реакции позиция), свободен, у стиля есть граф —
+        /// с шансом clinchChance аккорд RB + LB, как у игрока (тот же замах, тот же промах вне дистанции).
+        /// </summary>
+        private bool TryClinch(Fighter opponent)
+        {
+            var graph = self.Style != null ? self.Style.contextGraph : null;
+            if (graph == null || self.Session != null || !(self.StateMachine.Current is IdleState || self.StateMachine.Current is WalkState))
+                return false;
+            var perceived = opponentHistory.GetDelayed(profile.reactionFrames);
+            if (Mathf.Abs(perceived.X - self.Motor.Position.x) > graph.enterRange || perceived.IsAttackThreat || brain.Roll() >= profile.clinchChance)
+                return false;
+
+            scriptedFrames.Enqueue(new FighterInputFrame(0f, FighterButtons.ModRB, FighterButtons.ModRB));
+            scriptedFrames.Enqueue(new FighterInputFrame(0f, FighterButtons.ModRB | FighterButtons.ModLB, FighterButtons.ModLB));
+            LastDecision = new AiDecision(AiAction.Throw, "входит в клинч");
+            framesToNextDecision = profile.decisionIntervalFrames + brain.RollInt(profile.decisionJitterFrames);
+            return true;
+        }
+
+        private int contextDecisionIn = -1;
+
+        /// <summary>
+        /// В паре (клинч, партер): раз в время реакции выбрать навык из того, что сессия предлагает своей роли, —
+        /// тот же источник, что панель игрока; кнопку соперника ИИ не видит. Контролирующий — атакует / переходит;
+        /// защитник — с шансом techChance вырывается или перехватывает, иначе закрывается.
+        /// </summary>
+        private bool TryContextSkill(out FighterInputFrame frame)
+        {
+            frame = default;
+            if (!(self.StateMachine.Current is PairedState) || self.Session == null)
+            {
+                contextDecisionIn = -1;
+                return false;
+            }
+
+            if (contextDecisionIn < 0)
+                contextDecisionIn = profile.reactionFrames + brain.RollInt(profile.decisionJitterFrames);
+            if (--contextDecisionIn > 0)
+            {
+                frame = FighterInputFrame.Neutral;
+                return true;
+            }
+
+            contextDecisionIn = profile.decisionIntervalFrames + profile.reactionFrames / 2 + brain.RollInt(profile.decisionJitterFrames);
+            var session = self.Session;
+            var options = new List<(FighterButtons slot, ContextSkill skill)>();
+            foreach (var slot in new[] { FighterButtons.SlotA, FighterButtons.SlotB, FighterButtons.SlotX, FighterButtons.SlotY })
+            {
+                var skill = session.Offer(self, slot, out var unavailable);
+                if (skill != null && unavailable == null)
+                    options.Add((slot, skill));
+            }
+
+            frame = FighterInputFrame.Neutral;
+            if (options.Count == 0)
+                return true;
+
+            (FighterButtons slot, ContextSkill skill) choice;
+            if (session.RoleOf(self) == ContextRole.Defender)
+            {
+                var escapes = options.FindAll(o => o.skill.interrupts || o.skill.result == ContextResult.ReverseRoles);
+                var guards = options.FindAll(o => o.skill.guardFrames > 0);
+                if (escapes.Count > 0 && brain.Roll() < profile.techChance + 0.25f)
+                    choice = escapes[brain.RollInt(escapes.Count - 1)];
+                else if (guards.Count > 0)
+                    choice = guards[0];
+                else
+                    return true;
+            }
+            else
+            {
+                choice = options[brain.RollInt(options.Count - 1)];
+            }
+
+            frame = new FighterInputFrame(0f, choice.slot, choice.slot);
+            LastDecision = new AiDecision(AiAction.Attack, $"в паре: {choice.skill.displayName}");
             return true;
         }
 

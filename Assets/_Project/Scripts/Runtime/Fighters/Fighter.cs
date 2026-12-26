@@ -108,12 +108,52 @@ namespace PutMastera.Fighters
         /// <summary>Нажат слот, которому в раскладке ничего не назначено (для отладки и подсказок).</summary>
         public event Action<FighterButtons, BindingModifier> UnassignedPressed;
 
-        /// <summary>RB + LB: сейчас только сообщение (вблизи / вне дистанции); сама механика клинча — этап 10Г.</summary>
-        public void RequestClinch()
+        /// <summary>Нажата кнопка навыка в паре, но навык недоступен (причина — для панели и отладки).</summary>
+        public event Action<FighterButtons, string> ContextRefused;
+
+        /// <summary>Началась парная сессия (клинч, партер) с участием бойца.</summary>
+        public event Action<PairSession> PairStarted;
+
+        /// <summary>Парная сессия закончилась (как именно — ContextResult).</summary>
+        public event Action<PairSession, ContextResult> PairFinished;
+
+        internal void RaisePairStarted(PairSession session) => PairStarted?.Invoke(session);
+
+        internal void RaisePairFinished(PairSession session, ContextResult result) => PairFinished?.Invoke(session, result);
+
+        /// <summary>Получил удар навыка в паре (клинч, партер).</summary>
+        public event Action<float, bool> ContextHitReceived;
+
+        /// <summary>
+        /// RB + LB: попытка клинча (замах, этап 10Г). true — боец перешёл в ClinchEnter. У стиля без графа контекстов
+        /// (или без выносливости) — только сообщение «вне дистанции» / «клинч», без действия.
+        /// </summary>
+        public bool RequestClinch()
         {
-            var range = Style != null && Style.forwardThrow != null ? Style.forwardThrow.range : 1f;
-            var inRange = opponent != null && Mathf.Abs(opponent.Motor.Position.x - Motor.Position.x) <= range;
-            ClinchRequested?.Invoke(inRange);
+            var graph = Style != null ? Style.contextGraph : null;
+            if (graph != null && Resources.TrySpendStamina(graph.enterStaminaCost))
+            {
+                StateMachine.ChangeState(FighterStateId.ClinchEnter);
+                return true;
+            }
+
+            var range = graph != null ? graph.enterRange : Style != null && Style.forwardThrow != null ? Style.forwardThrow.range : 1f;
+            NotifyClinch(opponent != null && Mathf.Abs(opponent.Motor.Position.x - Motor.Position.x) <= range);
+            return false;
+        }
+
+        public void NotifyClinch(bool inRange) => ClinchRequested?.Invoke(inRange);
+
+        public void ReportContextRefused(FighterButtons slot, string reason) => ContextRefused?.Invoke(slot, reason);
+
+        /// <summary>Удар навыка в паре: только урон (позу и роль ведёт сессия). true — побеждён.</summary>
+        public bool ReceiveContextHit(float damage)
+        {
+            if (IsDefeated)
+                return true;
+            var defeated = Resources.ApplyDamage(damage);
+            ContextHitReceived?.Invoke(damage, defeated);
+            return defeated;
         }
 
         public void ReportUnassigned(in BufferedPress press) =>
@@ -121,8 +161,11 @@ namespace PutMastera.Fighters
 
         /// <summary>Идёт бросок с участием бойца — тела не расталкиваются, позицию ведёт бросок.</summary>
         public bool IsInThrowSequence =>
-            StateMachine.Current is ThrownState ||
+            StateMachine.Current is ThrownState || StateMachine.Current is PairedState ||
             (StateMachine.Current is ThrowingState throwing && !throwing.Released);
+
+        /// <summary>Парная сессия (клинч, партер), в которой сейчас боец; null — свободен.</summary>
+        public PairSession Session { get; internal set; }
 
         private void Awake()
         {
@@ -161,6 +204,8 @@ namespace PutMastera.Fighters
             StateMachine.Register(new KnockdownState(this));
             StateMachine.Register(new GetUpState(this));
             StateMachine.Register(new DefeatedState(this));
+            StateMachine.Register(new PairedState(this));
+            StateMachine.Register(new ClinchEnterState(this));
             StateMachine.ChangeState(FighterStateId.Idle);
         }
 
@@ -282,7 +327,12 @@ namespace PutMastera.Fighters
 
             var damage = data.damage * (counter ? 1.5f : 1f);
             var defeated = Resources.ApplyDamage(damage);
-            if (defeated)
+            var graph = thrower != null && thrower.Style != null ? thrower.Style.contextGraph : null;
+            if (!defeated && data.leadsToGround && graph != null && PairSession.Begin(graph, thrower, this, ContextNode.GroundSide))
+            {
+                // Бросок на прогиб — сразу в партер (сверху сбоку), а не обычное падение.
+            }
+            else if (defeated)
             {
                 StateMachine.Get<DefeatedState>().Setup(alreadyDown: true);
                 StateMachine.ChangeState(FighterStateId.Defeated);

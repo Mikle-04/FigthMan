@@ -73,6 +73,7 @@ namespace PutMastera.Animation
 
         private static bool Allows(FighterState state) =>
             !(state is ThrownState || state is ThrowingState || state is KnockdownState || state is GetUpState ||
-              state is DefeatedState || state is HitstunState || state is ParriedState || state is GuardBrokenState);
+              state is DefeatedState || state is HitstunState || state is ParriedState || state is GuardBrokenState ||
+              state is PairedState);
     }
 }

@@ -419,6 +419,28 @@
                     "action": "Parry",
                     "isComposite": false,
                     "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "53de87e4-78e4-4ae0-9a85-c59084aec9ca",
+                    "path": "<Keyboard>/u",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard",
+                    "action": "ModRB",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "326fea2b-b7ff-4aee-a56b-b2a8856df154",
+                    "path": "<Keyboard>/i",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard",
+                    "action": "ModLB",
+                    "isComposite": false,
+                    "isPartOfComposite": false
                 }
             ]
         }

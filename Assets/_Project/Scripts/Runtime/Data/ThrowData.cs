@@ -14,6 +14,8 @@ namespace PutMastera.Data
         public string displayName = "Бросок";
         [Tooltip("Защитник оказывается за спиной бросающего.")]
         public bool throwsBehind;
+        [Tooltip("После броска — сразу партер (сверху сбоку, этап 10Г), а не обычное падение. Нужен граф контекстов у стиля бросающего.")]
+        public bool leadsToGround;
 
         [Header("Захват")]
         [Tooltip("Максимальная дистанция между центрами бойцов, м.")]

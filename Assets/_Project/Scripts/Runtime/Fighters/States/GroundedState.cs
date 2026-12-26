@@ -106,7 +106,7 @@ namespace PutMastera.Fighters.States
         /// <summary>
         /// Аккорд RB + LB: срабатывает один раз — на второе нажатие в окне аккорда при обеих удержанных кнопках
         /// (удержание не повторяет). Нажатия A/B/X/Y того же момента расходуются: аккорд не даёт ещё и удар.
-        /// Сам клинч — этап 10Г; сейчас — сообщение (вблизи — «клинч», вдали — читаемый отказ), без удара и телепорта.
+        /// Дальше — попытка клинча (ClinchEnterState): замах, затем клинч или читаемый промах, без телепорта.
         /// </summary>
         private bool TryClinchChord(int frame)
         {
@@ -122,7 +122,7 @@ namespace PutMastera.Fighters.States
 
             buffer.ConsumeAll(FighterButtonGroups.Slots, frame, window);
             Fighter.RequestClinch();
-            return true;
+            return true; // аккорд израсходован в любом случае: удар не выйдет
         }
     }
 }

@@ -77,6 +77,8 @@ namespace PutMastera.Fighters.States
                     Released = true;
                     Fighter.Motor.Kinematic = false;
                     Target.ReceiveThrow(Fighter, Throw, facing, IsCounter);
+                    if (Machine.Current != this)
+                        return; // бросок на прогиб открыл партер — дальше ведёт сессия
                 }
             }
 

@@ -167,6 +167,8 @@ namespace PutMastera.EditorTools
             SetReference(overlay, "fightCamera", fightCamera);
             SetReferenceArray(overlay, "difficulties", staffAiEasy, staffAi, staffAiHard);
             SetReference(overlay, "autoplayProfile", heroAi);
+            // Контекстная панель A/B/X/Y (клинч, партер; этап 10Г) — для героя.
+            SetReference(systems.AddComponent<PutMastera.UI.ContextPanelView>(), "fighter", hero);
             var contactView = systems.AddComponent<ContactDebugView>(); // отладка контакта (10В), видна с панелью F1
             SetReference(contactView, "simulation", simulation);
             SetReference(contactView, "overlay", overlay);
@@ -820,6 +822,16 @@ namespace PutMastera.EditorTools
                 t.defenderForward = Curve((0f, 0.7f), (0.5f, 0.1f), (1f, -1.2f));
                 t.defenderHeight = Curve((0f, 0f), (0.5f, 0.6f), (0.85f, 0.3f), (1f, 0.05f));
             });
+            // Бросок на прогиб из контроля со спины (этап 10Г): защитник летит через бросающего назад — и сразу партер.
+            var suplex = GetOrCreateThrow("TH_Hero_Suplex", "Бросок на прогиб", t =>
+            {
+                t.throwsBehind = true;
+                t.leadsToGround = true;
+                t.grabStartupFrames = 1; t.techWindowFrames = 0;
+                t.throwFrames = 40; t.releaseFrame = 32; t.damage = 12f; t.knockdownFrames = 40;
+                t.defenderForward = Curve((0f, 0.45f), (0.5f, 0.0f), (1f, -0.9f));
+                t.defenderHeight = Curve((0f, 0f), (0.5f, 0.65f), (0.85f, 0.3f), (1f, 0.05f));
+            });
             var redirect = GetOrCreateThrow("TH_Hero_Redirect", "Перенаправление", t =>
             {
                 t.throwsBehind = true;
@@ -871,6 +883,12 @@ namespace PutMastera.EditorTools
             if (redirect.attackerClip != null && redirect.attackerClip.name == "BackThrow")
                 redirect.attackerClip = redirect.defenderClip = null;
             AssignThrowClips(redirect, "Redirect", "Redirected");
+            AssignThrowClips(suplex, "BackThrow", "BackThrown"); // пока пара броска за спину; своя — срез 2 этапа 10Г
+            if (style.contextGraph == null)
+            {
+                style.contextGraph = GetOrCreateHeroContext(hipThrow, suplex);
+                EditorUtility.SetDirty(style);
+            }
             return style;
         }
 
@@ -1019,6 +1037,79 @@ namespace PutMastera.EditorTools
             move.cancelWindowEnd = windowEnd;
             move.cancelInto = targets;
             EditorUtility.SetDirty(move);
+        }
+
+        /// <summary>
+        /// Клинч и партер героя (этап 10Г). Кнопки по таблице владельца: клинч Y — колени, X — заход за спину → бросок
+        /// на прогиб → партер; A/B — настраиваемые (предложение: бросок, локоть). Партер — предлагаемая раскладка
+        /// (A удары, B болевой, X смена позиции, Y удушающий). Создаётся один раз; правки в ассете не перезаписываются.
+        /// </summary>
+        private static ContextGraph GetOrCreateHeroContext(ThrowData hipThrow, ThrowData suplex)
+        {
+            const string folder = Root + "/Data/Context";
+            EnsureFolder(folder);
+            var path = folder + "/CG_Hero.asset";
+            var existing = AssetDatabase.LoadAssetAtPath<ContextGraph>(path);
+            if (existing != null)
+                return existing;
+
+            const FighterButtons A = FighterButtons.SlotA, B = FighterButtons.SlotB, X = FighterButtons.SlotX, Y = FighterButtons.SlotY;
+            ContextSkill S(string name, ContextNode node, ContextRole role, FighterButtons slot, int duration, ContextResult result,
+                float stamina, int[] hits = null, float damage = 0f, bool offensive = false, bool interrupts = false, int window = 10,
+                ContextNode next = ContextNode.None, ThrowData throwData = null, bool once = false, int guard = 0,
+                int repeats = 1, bool upper = false, bool proposal = false) =>
+                new ContextSkill
+                {
+                    displayName = name, node = node, role = role, slot = slot, durationFrames = duration, result = result,
+                    staminaCost = stamina, hitFrames = hits, damagePerHit = damage, offensive = offensive, interrupts = interrupts,
+                    defenseWindowFrames = window, nextNode = next, throwData = throwData, oncePerSession = once, guardFrames = guard,
+                    ownerClipRepeats = repeats, ownerUpperBodyOnly = upper, proposal = proposal,
+                };
+
+            const ContextRole C = ContextRole.Controller, D = ContextRole.Defender;
+            const ContextNode Clinch = ContextNode.ClinchControl, Back = ContextNode.BackControl, Side = ContextNode.GroundSide, Mount = ContextNode.GroundMount;
+            var graph = ScriptableObject.CreateInstance<ContextGraph>();
+            graph.nodes = new[]
+            {
+                new ContextNodeInfo { node = Clinch, displayName = "клинч", distance = 0.55f, maxFrames = 240 },
+                new ContextNodeInfo { node = Back, displayName = "контроль со спины", distance = 0.45f, maxFrames = 180 },
+                new ContextNodeInfo { node = Side, displayName = "партер: сбоку", distance = 0.4f, ground = true, maxFrames = 300 },
+                new ContextNodeInfo { node = Mount, displayName = "партер: верхом", distance = 0.15f, ground = true, maxFrames = 300 },
+            };
+            graph.skills = new[]
+            {
+                // Клинч — контролирующий.
+                S("Серия коленями", Clinch, C, Y, 48, ContextResult.EndPush, 12f, new[] { 14, 28, 42 }, 5f, offensive: true, window: 12, repeats: 3),
+                S("Заход за спину", Clinch, C, X, 26, ContextResult.Transition, 6f, window: 12, next: Back),
+                S("Бросок через бедро", Clinch, C, A, 6, ContextResult.HandOffThrow, 8f, offensive: true, window: 6, throwData: hipThrow, proposal: true),
+                S("Удар локтем", Clinch, C, B, 22, ContextResult.Continue, 7f, new[] { 10 }, 7f, offensive: true, window: 8, proposal: true),
+                // Клинч — защитник.
+                S("Вырваться", Clinch, D, A, 14, ContextResult.EndPush, 10f, interrupts: true),
+                S("Перехват контроля", Clinch, D, X, 20, ContextResult.ReverseRoles, 15f, interrupts: true, once: true),
+                S("Закрыться", Clinch, D, B, 10, ContextResult.Continue, 4f, guard: 45),
+                // Контроль со спины.
+                S("Бросок на прогиб", Back, C, X, 6, ContextResult.HandOffThrow, 10f, offensive: true, window: 6, throwData: suplex),
+                S("Отпустить с толчком", Back, C, A, 12, ContextResult.EndPush, 2f),
+                S("Колено сзади", Back, C, Y, 26, ContextResult.Continue, 7f, new[] { 12 }, 6f, offensive: true, window: 10),
+                S("Вырваться", Back, D, A, 16, ContextResult.EndPush, 14f, interrupts: true),
+                S("Развернуться", Back, D, X, 22, ContextResult.Transition, 10f, interrupts: true, next: Clinch),
+                // Партер — сверху сбоку (раскладка — предложение).
+                S("Серия ударов", Side, C, A, 42, ContextResult.Continue, 10f, new[] { 12, 24, 36 }, 4f, offensive: true, window: 12, repeats: 3, upper: true, proposal: true),
+                S("Болевой на руку", Side, C, B, 72, ContextResult.EndGround, 14f, new[] { 40, 64 }, 8f, offensive: true, window: 36, proposal: true),
+                S("Смена позиции", Side, C, X, 22, ContextResult.Transition, 6f, window: 10, next: Mount, proposal: true),
+                // Партер — верхом.
+                S("Серия ударов", Mount, C, A, 42, ContextResult.Continue, 11f, new[] { 12, 24, 36 }, 5f, offensive: true, window: 12, repeats: 3, upper: true, proposal: true),
+                S("Удушающий", Mount, C, Y, 96, ContextResult.EndGround, 16f, new[] { 84 }, 20f, offensive: true, window: 50, proposal: true),
+                S("Смена позиции", Mount, C, X, 22, ContextResult.Transition, 6f, window: 10, next: Side, proposal: true),
+                // Партер — снизу.
+                S("Встать", Side, D, A, 30, ContextResult.EndStandUp, 12f, interrupts: true, proposal: true),
+                S("Перевернуть", Side, D, X, 26, ContextResult.ReverseRoles, 18f, interrupts: true, once: true, proposal: true),
+                S("Закрыться", Side, D, B, 10, ContextResult.Continue, 4f, guard: 45, proposal: true),
+                S("Встать", Mount, D, A, 36, ContextResult.EndStandUp, 16f, interrupts: true, proposal: true),
+                S("Закрыться", Mount, D, B, 10, ContextResult.Continue, 4f, guard: 45, proposal: true),
+            };
+            AssetDatabase.CreateAsset(graph, path);
+            return graph;
         }
 
         /// <summary>

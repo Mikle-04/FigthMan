@@ -193,9 +193,24 @@ namespace PutMastera.Core
 
             if (fighters.Length >= 2 && fighters[0] != null && fighters[1] != null)
             {
+                // Парный контекст (клинч, партер) — после тиков бойцов: они уже выбрали навыки нажатиями.
+                var session = fighters[0].Session ?? fighters[1].Session;
+                session?.Tick(OnContextHit);
                 ResolveBodies(fighters[0], fighters[1]);
                 ResolveHits(fighters[0], fighters[1]);
             }
+        }
+
+        /// <summary>Удар навыка в паре: короткий hitstop и событие для эффектов (этап 10Г).</summary>
+        public event Action<ContextHitInfo> ContextHitLanded;
+
+        [Tooltip("Hitstop удара навыка в клинче / партере, кадры.")]
+        [SerializeField] private int contextHitstop = 5;
+
+        private void OnContextHit(ContextHitInfo hit)
+        {
+            hitstopFramesLeft = Mathf.Max(hitstopFramesLeft, hit.Guarded ? contextHitstop / 2 : contextHitstop);
+            ContextHitLanded?.Invoke(hit);
         }
 
         private void ResolveHits(Fighter a, Fighter b)

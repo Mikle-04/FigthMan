@@ -22,5 +22,7 @@ namespace PutMastera.Fighters.States
         Knockdown,  // реализовано: лежит после броска или подсечки
         GetUp,      // реализовано: встаёт
         Defeated,   // реализовано (упал и лежит)
+        Paired,     // этап 10Г: в парном контексте (клинч, партер) — ведёт PairSession
+        ClinchEnter,// этап 10Г: попытка клинча (RB + LB)
     }
 }

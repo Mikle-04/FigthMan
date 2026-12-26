@@ -111,6 +111,6 @@ namespace PutMastera.Animation
 
         private static bool AllowsGrounding(FighterState state) =>
             !(state is ThrownState || state is ThrowingState || state is KnockdownState || state is GetUpState ||
-              state is DefeatedState || state is JumpState);
+              state is DefeatedState || state is JumpState || state is PairedState); // в паре позу ведёт сессия
     }
 }

@@ -1,0 +1,534 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 306d4dab14d2aa24eaac08e46b1b5920, type: 3}
+  m_Name: CG_Hero
+  m_EditorClassIdentifier: PutMastera.Runtime::PutMastera.Data.ContextGraph
+  enterStartupFrames: 7
+  enterWhiffFrames: 18
+  enterRange: 0.95
+  enterStaminaCost: 6
+  enterClip: {fileID: 4061839508520268033, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
+  maxOffensiveActions: 3
+  costGrowth: 0.3
+  nodes:
+  - node: 1
+    displayName: "\u043A\u043B\u0438\u043D\u0447"
+    distance: 0.55
+    ground: 0
+    maxFrames: 240
+    controllerHold: {fileID: 4061839508520268033, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
+    defenderHold: {fileID: 4061839508520268033, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
+  - node: 2
+    displayName: "\u043A\u043E\u043D\u0442\u0440\u043E\u043B\u044C \u0441\u043E \u0441\u043F\u0438\u043D\u044B"
+    distance: 0.45
+    ground: 0
+    maxFrames: 180
+    controllerHold: {fileID: 4061839508520268033, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
+    defenderHold: {fileID: 4061839508520268033, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
+  - node: 3
+    displayName: "\u043F\u0430\u0440\u0442\u0435\u0440: \u0441\u0431\u043E\u043A\u0443"
+    distance: 0.4
+    ground: 1
+    maxFrames: 300
+    controllerHold: {fileID: -203655887218126122, guid: e67888d482f9a7541abadc10563e6a81, type: 3}
+    defenderHold: {fileID: 4061839508520268033, guid: 120d5f3006192aa4ea51002d670c71bc, type: 3}
+  - node: 4
+    displayName: "\u043F\u0430\u0440\u0442\u0435\u0440: \u0432\u0435\u0440\u0445\u043E\u043C"
+    distance: 0.15
+    ground: 1
+    maxFrames: 300
+    controllerHold: {fileID: -203655887218126122, guid: e67888d482f9a7541abadc10563e6a81, type: 3}
+    defenderHold: {fileID: 4061839508520268033, guid: 120d5f3006192aa4ea51002d670c71bc, type: 3}
+  skills:
+  - displayName: "\u0421\u0435\u0440\u0438\u044F \u043A\u043E\u043B\u0435\u043D\u044F\u043C\u0438"
+    node: 1
+    role: 0
+    slot: 1024
+    durationFrames: 48
+    hitFrames: 0e0000001c0000002a000000i
+    damagePerHit: 5
+    staminaCost: 12
+    result: 2
+    nextNode: 0
+    throwData: {fileID: 0}
+    offensive: 1
+    interrupts: 0
+    defenseWindowFrames: 12
+    oncePerSession: 0
+    guardFrames: 0
+    ownerClip: {fileID: 4061839508520268033, guid: 9476ef09faa7e9c4cac620a471200981, type: 3}
+    targetClip: {fileID: -203655887218126122, guid: 032251560cfc6f84392f64a76cc3cfc0, type: 3}
+    ownerClipRepeats: 3
+    ownerUpperBodyOnly: 0
+    proposal: 0
+  - displayName: "\u0417\u0430\u0445\u043E\u0434 \u0437\u0430 \u0441\u043F\u0438\u043D\u0443"
+    node: 1
+    role: 0
+    slot: 512
+    durationFrames: 26
+    hitFrames: 
+    damagePerHit: 0
+    staminaCost: 6
+    result: 1
+    nextNode: 2
+    throwData: {fileID: 0}
+    offensive: 0
+    interrupts: 0
+    defenseWindowFrames: 12
+    oncePerSession: 0
+    guardFrames: 0
+    ownerClip: {fileID: -203655887218126122, guid: e1ad9ab39460583438f78638c04317ef, type: 3}
+    targetClip: {fileID: 0}
+    ownerClipRepeats: 1
+    ownerUpperBodyOnly: 0
+    proposal: 0
+  - displayName: "\u0411\u0440\u043E\u0441\u043E\u043A \u0447\u0435\u0440\u0435\u0437 \u0431\u0435\u0434\u0440\u043E"
+    node: 1
+    role: 0
+    slot: 128
+    durationFrames: 6
+    hitFrames: 
+    damagePerHit: 0
+    staminaCost: 8
+    result: 3
+    nextNode: 0
+    throwData: {fileID: 11400000, guid: eb68d293fe202984e980124b9c1cdb8f, type: 2}
+    offensive: 1
+    interrupts: 0
+    defenseWindowFrames: 6
+    oncePerSession: 0
+    guardFrames: 0
+    ownerClip: {fileID: 0}
+    targetClip: {fileID: 0}
+    ownerClipRepeats: 1
+    ownerUpperBodyOnly: 0
+    proposal: 1
+  - displayName: "\u0423\u0434\u0430\u0440 \u043B\u043E\u043A\u0442\u0435\u043C"
+    node: 1
+    role: 0
+    slot: 256
+    durationFrames: 22
+    hitFrames: 0a000000i
+    damagePerHit: 7
+    staminaCost: 7
+    result: 0
+    nextNode: 0
+    throwData: {fileID: 0}
+    offensive: 1
+    interrupts: 0
+    defenseWindowFrames: 8
+    oncePerSession: 0
+    guardFrames: 0
+    ownerClip: {fileID: 4061839508520268033, guid: 5018c52aca7cdd248b52026c61987499, type: 3}
+    targetClip: {fileID: -203655887218126122, guid: 85c679453dd5b1b419815ba4ffc0b84f, type: 3}
+    ownerClipRepeats: 1
+    ownerUpperBodyOnly: 0
+    proposal: 1
+  - displayName: "\u0412\u044B\u0440\u0432\u0430\u0442\u044C\u0441\u044F"
+    node: 1
+    role: 1
+    slot: 128
+    durationFrames: 14
+    hitFrames: 
+    damagePerHit: 0
+    staminaCost: 10
+    result: 2
+    nextNode: 0
+    throwData: {fileID: 0}
+    offensive: 0
+    interrupts: 1
+    defenseWindowFrames: 10
+    oncePerSession: 0
+    guardFrames: 0
+    ownerClip: {fileID: -2061910772549006292, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
+    targetClip: {fileID: -2061910772549006292, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
+    ownerClipRepeats: 1
+    ownerUpperBodyOnly: 0
+    proposal: 0
+  - displayName: "\u041F\u0435\u0440\u0435\u0445\u0432\u0430\u0442 \u043A\u043E\u043D\u0442\u0440\u043E\u043B\u044F"
+    node: 1
+    role: 1
+    slot: 512
+    durationFrames: 20
+    hitFrames: 
+    damagePerHit: 0
+    staminaCost: 15
+    result: 4
+    nextNode: 0
+    throwData: {fileID: 0}
+    offensive: 0
+    interrupts: 1
+    defenseWindowFrames: 10
+    oncePerSession: 1
+    guardFrames: 0
+    ownerClip: {fileID: -203655887218126122, guid: e1ad9ab39460583438f78638c04317ef, type: 3}
+    targetClip: {fileID: 0}
+    ownerClipRepeats: 1
+    ownerUpperBodyOnly: 0
+    proposal: 0
+  - displayName: "\u0417\u0430\u043A\u0440\u044B\u0442\u044C\u0441\u044F"
+    node: 1
+    role: 1
+    slot: 256
+    durationFrames: 10
+    hitFrames: 
+    damagePerHit: 0
+    staminaCost: 4
+    result: 0
+    nextNode: 0
+    throwData: {fileID: 0}
+    offensive: 0
+    interrupts: 0
+    defenseWindowFrames: 10
+    oncePerSession: 0
+    guardFrames: 45
+    ownerClip: {fileID: 4061839508520268033, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
+    targetClip: {fileID: 0}
+    ownerClipRepeats: 1
+    ownerUpperBodyOnly: 0
+    proposal: 0
+  - displayName: "\u0411\u0440\u043E\u0441\u043E\u043A \u043D\u0430 \u043F\u0440\u043E\u0433\u0438\u0431"
+    node: 2
+    role: 0
+    slot: 512
+    durationFrames: 6
+    hitFrames: 
+    damagePerHit: 0
+    staminaCost: 10
+    result: 3
+    nextNode: 0
+    throwData: {fileID: 11400000, guid: 345c5c6760b02364fb631373a35efa92, type: 2}
+    offensive: 1
+    interrupts: 0
+    defenseWindowFrames: 6
+    oncePerSession: 0
+    guardFrames: 0
+    ownerClip: {fileID: 0}
+    targetClip: {fileID: 0}
+    ownerClipRepeats: 1
+    ownerUpperBodyOnly: 0
+    proposal: 0
+  - displayName: "\u041E\u0442\u043F\u0443\u0441\u0442\u0438\u0442\u044C \u0441 \u0442\u043E\u043B\u0447\u043A\u043E\u043C"
+    node: 2
+    role: 0
+    slot: 128
+    durationFrames: 12
+    hitFrames: 
+    damagePerHit: 0
+    staminaCost: 2
+    result: 2
+    nextNode: 0
+    throwData: {fileID: 0}
+    offensive: 0
+    interrupts: 0
+    defenseWindowFrames: 10
+    oncePerSession: 0
+    guardFrames: 0
+    ownerClip: {fileID: -203655887218126122, guid: 1a80b34ea57a7c04b858aaa5808e07f0, type: 3}
+    targetClip: {fileID: -2061910772549006292, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
+    ownerClipRepeats: 1
+    ownerUpperBodyOnly: 0
+    proposal: 0
+  - displayName: "\u041A\u043E\u043B\u0435\u043D\u043E \u0441\u0437\u0430\u0434\u0438"
+    node: 2
+    role: 0
+    slot: 1024
+    durationFrames: 26
+    hitFrames: 0c000000i
+    damagePerHit: 6
+    staminaCost: 7
+    result: 0
+    nextNode: 0
+    throwData: {fileID: 0}
+    offensive: 1
+    interrupts: 0
+    defenseWindowFrames: 10
+    oncePerSession: 0
+    guardFrames: 0
+    ownerClip: {fileID: 4061839508520268033, guid: 9476ef09faa7e9c4cac620a471200981, type: 3}
+    targetClip: {fileID: -203655887218126122, guid: 032251560cfc6f84392f64a76cc3cfc0, type: 3}
+    ownerClipRepeats: 1
+    ownerUpperBodyOnly: 0
+    proposal: 0
+  - displayName: "\u0412\u044B\u0440\u0432\u0430\u0442\u044C\u0441\u044F"
+    node: 2
+    role: 1
+    slot: 128
+    durationFrames: 16
+    hitFrames: 
+    damagePerHit: 0
+    staminaCost: 14
+    result: 2
+    nextNode: 0
+    throwData: {fileID: 0}
+    offensive: 0
+    interrupts: 1
+    defenseWindowFrames: 10
+    oncePerSession: 0
+    guardFrames: 0
+    ownerClip: {fileID: -2061910772549006292, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
+    targetClip: {fileID: -2061910772549006292, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
+    ownerClipRepeats: 1
+    ownerUpperBodyOnly: 0
+    proposal: 0
+  - displayName: "\u0420\u0430\u0437\u0432\u0435\u0440\u043D\u0443\u0442\u044C\u0441\u044F"
+    node: 2
+    role: 1
+    slot: 512
+    durationFrames: 22
+    hitFrames: 
+    damagePerHit: 0
+    staminaCost: 10
+    result: 1
+    nextNode: 1
+    throwData: {fileID: 0}
+    offensive: 0
+    interrupts: 1
+    defenseWindowFrames: 10
+    oncePerSession: 0
+    guardFrames: 0
+    ownerClip: {fileID: -203655887218126122, guid: bfdbe29abd1cc0c408d78b5d773d1fcb, type: 3}
+    targetClip: {fileID: 0}
+    ownerClipRepeats: 1
+    ownerUpperBodyOnly: 0
+    proposal: 0
+  - displayName: "\u0421\u0435\u0440\u0438\u044F \u0443\u0434\u0430\u0440\u043E\u0432"
+    node: 3
+    role: 0
+    slot: 128
+    durationFrames: 42
+    hitFrames: 0c0000001800000024000000i
+    damagePerHit: 4
+    staminaCost: 10
+    result: 0
+    nextNode: 0
+    throwData: {fileID: 0}
+    offensive: 1
+    interrupts: 0
+    defenseWindowFrames: 12
+    oncePerSession: 0
+    guardFrames: 0
+    ownerClip: {fileID: -203655887218126122, guid: 1a80b34ea57a7c04b858aaa5808e07f0, type: 3}
+    targetClip: {fileID: -203655887218126122, guid: 5e76f92fe10042a4cb9739dd5ad52b2e, type: 3}
+    ownerClipRepeats: 3
+    ownerUpperBodyOnly: 1
+    proposal: 1
+  - displayName: "\u0411\u043E\u043B\u0435\u0432\u043E\u0439 \u043D\u0430 \u0440\u0443\u043A\u0443"
+    node: 3
+    role: 0
+    slot: 256
+    durationFrames: 72
+    hitFrames: 2800000040000000i
+    damagePerHit: 8
+    staminaCost: 14
+    result: 5
+    nextNode: 0
+    throwData: {fileID: 0}
+    offensive: 1
+    interrupts: 0
+    defenseWindowFrames: 36
+    oncePerSession: 0
+    guardFrames: 0
+    ownerClip: {fileID: 0}
+    targetClip: {fileID: -203655887218126122, guid: 5e76f92fe10042a4cb9739dd5ad52b2e, type: 3}
+    ownerClipRepeats: 1
+    ownerUpperBodyOnly: 0
+    proposal: 1
+  - displayName: "\u0421\u043C\u0435\u043D\u0430 \u043F\u043E\u0437\u0438\u0446\u0438\u0438"
+    node: 3
+    role: 0
+    slot: 512
+    durationFrames: 22
+    hitFrames: 
+    damagePerHit: 0
+    staminaCost: 6
+    result: 1
+    nextNode: 4
+    throwData: {fileID: 0}
+    offensive: 0
+    interrupts: 0
+    defenseWindowFrames: 10
+    oncePerSession: 0
+    guardFrames: 0
+    ownerClip: {fileID: 0}
+    targetClip: {fileID: 0}
+    ownerClipRepeats: 1
+    ownerUpperBodyOnly: 0
+    proposal: 1
+  - displayName: "\u0421\u0435\u0440\u0438\u044F \u0443\u0434\u0430\u0440\u043E\u0432"
+    node: 4
+    role: 0
+    slot: 128
+    durationFrames: 42
+    hitFrames: 0c0000001800000024000000i
+    damagePerHit: 5
+    staminaCost: 11
+    result: 0
+    nextNode: 0
+    throwData: {fileID: 0}
+    offensive: 1
+    interrupts: 0
+    defenseWindowFrames: 12
+    oncePerSession: 0
+    guardFrames: 0
+    ownerClip: {fileID: -203655887218126122, guid: 1a80b34ea57a7c04b858aaa5808e07f0, type: 3}
+    targetClip: {fileID: -203655887218126122, guid: 5e76f92fe10042a4cb9739dd5ad52b2e, type: 3}
+    ownerClipRepeats: 3
+    ownerUpperBodyOnly: 1
+    proposal: 1
+  - displayName: "\u0423\u0434\u0443\u0448\u0430\u044E\u0449\u0438\u0439"
+    node: 4
+    role: 0
+    slot: 1024
+    durationFrames: 96
+    hitFrames: 54000000i
+    damagePerHit: 20
+    staminaCost: 16
+    result: 5
+    nextNode: 0
+    throwData: {fileID: 0}
+    offensive: 1
+    interrupts: 0
+    defenseWindowFrames: 50
+    oncePerSession: 0
+    guardFrames: 0
+    ownerClip: {fileID: 0}
+    targetClip: {fileID: -203655887218126122, guid: 5e76f92fe10042a4cb9739dd5ad52b2e, type: 3}
+    ownerClipRepeats: 1
+    ownerUpperBodyOnly: 0
+    proposal: 1
+  - displayName: "\u0421\u043C\u0435\u043D\u0430 \u043F\u043E\u0437\u0438\u0446\u0438\u0438"
+    node: 4
+    role: 0
+    slot: 512
+    durationFrames: 22
+    hitFrames: 
+    damagePerHit: 0
+    staminaCost: 6
+    result: 1
+    nextNode: 3
+    throwData: {fileID: 0}
+    offensive: 0
+    interrupts: 0
+    defenseWindowFrames: 10
+    oncePerSession: 0
+    guardFrames: 0
+    ownerClip: {fileID: 0}
+    targetClip: {fileID: 0}
+    ownerClipRepeats: 1
+    ownerUpperBodyOnly: 0
+    proposal: 1
+  - displayName: "\u0412\u0441\u0442\u0430\u0442\u044C"
+    node: 3
+    role: 1
+    slot: 128
+    durationFrames: 30
+    hitFrames: 
+    damagePerHit: 0
+    staminaCost: 12
+    result: 6
+    nextNode: 0
+    throwData: {fileID: 0}
+    offensive: 0
+    interrupts: 1
+    defenseWindowFrames: 10
+    oncePerSession: 0
+    guardFrames: 0
+    ownerClip: {fileID: 4061839508520268033, guid: 840e9bbc455e71a43b7890472063022f, type: 3}
+    targetClip: {fileID: 0}
+    ownerClipRepeats: 1
+    ownerUpperBodyOnly: 0
+    proposal: 1
+  - displayName: "\u041F\u0435\u0440\u0435\u0432\u0435\u0440\u043D\u0443\u0442\u044C"
+    node: 3
+    role: 1
+    slot: 512
+    durationFrames: 26
+    hitFrames: 
+    damagePerHit: 0
+    staminaCost: 18
+    result: 4
+    nextNode: 0
+    throwData: {fileID: 0}
+    offensive: 0
+    interrupts: 1
+    defenseWindowFrames: 10
+    oncePerSession: 1
+    guardFrames: 0
+    ownerClip: {fileID: 4061839508520268033, guid: 4c3c129b9a4bc3948bdf018d827aeed7, type: 3}
+    targetClip: {fileID: 0}
+    ownerClipRepeats: 1
+    ownerUpperBodyOnly: 0
+    proposal: 1
+  - displayName: "\u0417\u0430\u043A\u0440\u044B\u0442\u044C\u0441\u044F"
+    node: 3
+    role: 1
+    slot: 256
+    durationFrames: 10
+    hitFrames: 
+    damagePerHit: 0
+    staminaCost: 4
+    result: 0
+    nextNode: 0
+    throwData: {fileID: 0}
+    offensive: 0
+    interrupts: 0
+    defenseWindowFrames: 10
+    oncePerSession: 0
+    guardFrames: 45
+    ownerClip: {fileID: 4061839508520268033, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
+    targetClip: {fileID: 0}
+    ownerClipRepeats: 1
+    ownerUpperBodyOnly: 0
+    proposal: 1
+  - displayName: "\u0412\u0441\u0442\u0430\u0442\u044C"
+    node: 4
+    role: 1
+    slot: 128
+    durationFrames: 36
+    hitFrames: 
+    damagePerHit: 0
+    staminaCost: 16
+    result: 6
+    nextNode: 0
+    throwData: {fileID: 0}
+    offensive: 0
+    interrupts: 1
+    defenseWindowFrames: 10
+    oncePerSession: 0
+    guardFrames: 0
+    ownerClip: {fileID: 4061839508520268033, guid: 840e9bbc455e71a43b7890472063022f, type: 3}
+    targetClip: {fileID: 0}
+    ownerClipRepeats: 1
+    ownerUpperBodyOnly: 0
+    proposal: 1
+  - displayName: "\u0417\u0430\u043A\u0440\u044B\u0442\u044C\u0441\u044F"
+    node: 4
+    role: 1
+    slot: 256
+    durationFrames: 10
+    hitFrames: 
+    damagePerHit: 0
+    staminaCost: 4
+    result: 0
+    nextNode: 0
+    throwData: {fileID: 0}
+    offensive: 0
+    interrupts: 0
+    defenseWindowFrames: 10
+    oncePerSession: 0
+    guardFrames: 45
+    ownerClip: {fileID: 4061839508520268033, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
+    targetClip: {fileID: 0}
+    ownerClipRepeats: 1
+    ownerUpperBodyOnly: 0
+    proposal: 1
