@@ -745,6 +745,106 @@ def redirected(rig, phase):
         _arms(rig, lambda sx: v(0.8 * sx, -0.2, 0.5), lambda sx: v(0.7 * sx, -0.4, 0.4))
 
 
+# ---------------------------------------------------------------- клинч и партер (этап 10Г, срез 2)
+# Позы на нашем скелете; позиции бойцов ведёт PairSession в Unity, руки в клинче доводит IK (ThrowGrip).
+
+def clinch_hold(rig, breathe=0.0):
+    """Держит за шею: стоит в стойке, руки вперёд на уровне шеи соперника, локти внутрь."""
+    stance(rig, breathe=breathe)
+    turn(rig, "torso", UP, 15)
+    turn(rig, "chest", LEFT, 8)
+    _arms(rig, lambda sx: v(0.1 * sx, 0.75, -0.25), lambda sx: v(-0.35 * sx, 0.8, 0.35), lambda sx: v(-0.4 * sx, 0.7, 0.2))
+
+
+def clinch_held(rig, bend=35.0):
+    """Держат за шею: согнут вперёд, голова вниз, руки упираются в грудь соперника."""
+    stance(rig)
+    turn(rig, "torso", UP, 15)
+    turn(rig, "chest", LEFT, bend)  # наклон — верх тела; torso повернул бы всего бойца вместе с ногами
+    turn(rig, "neck", LEFT, 15)
+    _arms(rig, lambda sx: v(0.25 * sx, 0.8, 0.1), lambda sx: v(0.1 * sx, 0.8, 0.45))
+
+
+def clinch_knee(rig, up=True):
+    """Колено в клинче: правое колено вверх-вперёд, руки тянут голову соперника вниз."""
+    clinch_hold(rig)
+    if up:
+        turn(rig, "chest", LEFT, 10)
+        aim(rig, "thigh_fk.R", v(-0.05, 0.9, 0.45))
+        aim(rig, "shin_fk.R", v(-0.05, -0.3, -1))
+        aim(rig, "foot_fk.R", v(0, 0.3, -1))
+        _arms(rig, lambda sx: v(0.1 * sx, 0.7, -0.45), lambda sx: v(-0.35 * sx, 0.7, 0.0), lambda sx: v(-0.4 * sx, 0.6, -0.2))
+
+
+def back_hold(rig):
+    """Контроль со спины: прижался сзади, руки вокруг пояса соперника."""
+    stance(rig)
+    shift(rig, "torso", UP * -0.05)
+    turn(rig, "torso", UP, 20)
+    turn(rig, "chest", LEFT, 12)
+    _arms(rig, lambda sx: v(0.3 * sx, 0.7, -0.6), lambda sx: v(-0.6 * sx, 0.7, -0.1), lambda sx: v(-0.8 * sx, 0.4, 0.0))
+
+
+def back_held(rig):
+    """Держат сзади: стоит прямо, руки чуть разведены, корпус напряжён."""
+    stance(rig)
+    turn(rig, "torso", UP, 15)
+    _arms(rig, lambda sx: v(0.6 * sx, 0.3, -0.75), lambda sx: v(0.3 * sx, 0.6, -0.3))
+
+
+def kneel_legs(rig):
+    """Полуприсед на колено: левая стопа впереди на полу, правое колено на полу."""
+    shift(rig, "torso", UP * -0.38)
+    aim(rig, "thigh_fk.L", v(0.12, 0.75, -0.65))
+    aim(rig, "shin_fk.L", v(0.05, -0.05, -1))
+    aim(rig, "foot_fk.L", v(0.15, 1, -0.3))
+    aim(rig, "thigh_fk.R", v(-0.12, -0.05, -1))
+    aim(rig, "shin_fk.R", v(-0.05, -1, -0.08))
+    aim(rig, "foot_fk.R", v(-0.1, -0.2, -1))
+
+
+def ground_side_top(rig, lean=35.0):
+    """Сверху сбоку: на колене над лежащим, корпус наклонён к нему, руки прижимают."""
+    stance(rig)
+    turn(rig, "torso", UP, 20)
+    kneel_legs(rig)
+    turn(rig, "chest", LEFT, lean)
+    _arms(rig, lambda sx: v(0.15 * sx, 0.5, -0.85), lambda sx: v(0.0, 0.6, -0.8), lambda sx: v(0.0, 0.6, -0.8))
+
+
+def ground_mount_top(rig, lean=10.0):
+    """Верхом: сидит на соперника, колени широко на полу, корпус прямо."""
+    stance(rig)
+    shift(rig, "torso", UP * -0.55)
+    _legs(rig, v(0.5, 0.65, -0.55), v(0.25, -0.9, -0.35), v(-0.5, 0.65, -0.55), v(-0.25, -0.9, -0.35))
+    turn(rig, "chest", LEFT, lean)
+    _arms(rig, lambda sx: v(0.3 * sx, 0.4, -0.85), lambda sx: v(-0.1 * sx, 0.7, 0.6), lambda sx: v(-0.1 * sx, 0.6, 0.6))
+
+
+def ground_punch(rig, phase):
+    """Удар вниз (только верх тела, ноги — поза узла): замах кулаком к плечу, удар вниз-вперёд."""
+    ground_side_top(rig)
+    if phase == "load":
+        aim(rig, "upper_arm_fk.R", v(-0.5, -0.2, 0.3))
+        aim(rig, "forearm_fk.R", v(0.1, 0.6, 0.8))
+    else:
+        aim(rig, "upper_arm_fk.R", v(-0.1, 0.6, -0.8))
+        aim(rig, "forearm_fk.R", v(0.0, 0.6, -0.8))
+        aim(rig, "hand_fk.R", v(0.0, 0.6, -0.8))
+
+
+def ground_armlock(rig, pull=0.0):
+    """Болевой на руку: отклонился назад, прижимает руку соперника к груди, тянет."""
+    ground_side_top(rig, lean=-10.0 - 15.0 * pull)
+    _arms(rig, lambda sx: v(0.1 * sx, 0.4, -0.9), lambda sx: v(-0.6 * sx, 0.5, 0.5), lambda sx: v(-0.8 * sx, 0.3, 0.3))
+
+
+def ground_choke(rig, squeeze=0.0):
+    """Удушающий верхом: наклонился вперёд, руки замком вокруг шеи соперника."""
+    ground_mount_top(rig, lean=35.0 + 10.0 * squeeze)
+    _arms(rig, lambda sx: v(0.25 * sx, 0.7, -0.6), lambda sx: v(-0.6 * sx, 0.5, -0.4), lambda sx: v(-0.7 * sx, 0.4, -0.3))
+
+
 def key_pose(rig, frame):
     for bone in controls(rig):
         bone.keyframe_insert("location", frame=frame)
@@ -895,6 +995,18 @@ def build_actions(rig):
             (18, redirected, {"phase": "over"}),
             (22, redirected, {"phase": "flat"}),
         ]),
+        # Клинч и партер (этап 10Г). Длины — как у навыков в CG_Hero (клип растягивается на навык / держится как поза).
+        make_action(rig, "ClinchHold", [(0, clinch_hold, {}), (30, clinch_hold, {"breathe": 2.0}), (60, clinch_hold, {})]),
+        make_action(rig, "ClinchHeld", [(0, clinch_held, {}), (30, clinch_held, {"bend": 40.0}), (60, clinch_held, {})]),
+        make_action(rig, "ClinchKnee", [(0, clinch_knee, {"up": False}), (7, clinch_knee, {}), (12, clinch_knee, {}), (16, clinch_knee, {"up": False})]),
+        make_action(rig, "ClinchKneed", [(0, clinch_held, {}), (5, clinch_held, {"bend": 60.0}), (16, clinch_held, {})]),
+        make_action(rig, "BackHold", [(0, back_hold, {}), (60, back_hold, {})]),
+        make_action(rig, "BackHeld", [(0, back_held, {}), (60, back_held, {})]),
+        make_action(rig, "GroundSideTop", [(0, ground_side_top, {}), (30, ground_side_top, {"lean": 38.0}), (60, ground_side_top, {})]),
+        make_action(rig, "GroundMountTop", [(0, ground_mount_top, {}), (30, ground_mount_top, {"lean": 13.0}), (60, ground_mount_top, {})]),
+        make_action(rig, "GroundPunch", [(0, ground_punch, {"phase": "load"}), (8, ground_punch, {"phase": "hit"}), (14, ground_punch, {"phase": "load"})]),
+        make_action(rig, "GroundArmlock", [(0, ground_side_top, {}), (16, ground_armlock, {}), (72, ground_armlock, {"pull": 1.0})]),
+        make_action(rig, "GroundChoke", [(0, ground_mount_top, {}), (20, ground_choke, {}), (96, ground_choke, {"squeeze": 1.0})]),
     ]
     return actions
 
@@ -921,7 +1033,9 @@ def render_previews(rig, folder):
              ("StaffIdle", 0), ("StaffThrust", 8), ("StaffThrust", 12), ("StaffSwing", 10), ("StaffSwing", 16),
              ("StaffSwing", 22), ("StaffSweep", 8), ("StaffSweep", 14), ("StaffSweep", 19),
              ("StaffBlock", 12), ("StaffBlockHit", 4), ("StaffParry", 5), ("StaffParry", 11),
-             ("Redirect", 4), ("Redirect", 11), ("Redirect", 18), ("Redirected", 7), ("Redirected", 14), ("Redirected", 18), ("Redirected", 22)]
+             ("Redirect", 4), ("Redirect", 11), ("Redirect", 18), ("Redirected", 7), ("Redirected", 14), ("Redirected", 18), ("Redirected", 22),
+             ("ClinchHold", 0), ("ClinchHeld", 0), ("ClinchKnee", 9), ("BackHold", 0), ("GroundSideTop", 0), ("GroundMountTop", 0),
+             ("GroundPunch", 8), ("GroundArmlock", 60), ("GroundChoke", 80)]
     views = {"side": Vector((3.4, -0.3, 1.0)), "front34": Vector((2.2, -2.6, 1.2))}
     for action_name, frame in shots:
         rig.animation_data.action = bpy.data.actions[action_name] if action_name else None

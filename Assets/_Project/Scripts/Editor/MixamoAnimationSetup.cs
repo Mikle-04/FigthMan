@@ -159,7 +159,7 @@ namespace PutMastera.EditorTools
             // Клинч и партер (этап 10Г): пока — подходящие клипы из имеющихся; парные — срез 2 этапа 10Г.
             var context = UnityEditor.AssetDatabase.LoadAssetAtPath<ContextGraph>("Assets/_Project/Data/Context/CG_Hero.asset");
             if (context != null)
-                FillContextClips(context, name => OptionalClip(clips, name));
+                FillContextClips(context, name => OptionalClip(clips, name), Model);
 
             EditorUtility.SetDirty(hero);
             EditorUtility.SetDirty(staff);
@@ -178,8 +178,41 @@ namespace PutMastera.EditorTools
         }
 
         /// <summary>Пустые клипы графа контекстов — из имеющихся (по названию навыка); заданные не трогаем.</summary>
-        private static void FillContextClips(ContextGraph graph, System.Func<string, AnimationClip> clip)
+        private static void FillContextClips(ContextGraph graph, System.Func<string, AnimationClip> clip, System.Func<string, AnimationClip> model)
         {
+            // Свои клипы манекена (Blender, этап 10Г срез 2) — важнее временных; ставятся поверх.
+            var ownHolds = new Dictionary<ContextNode, (string controller, string defender)>
+            {
+                [ContextNode.ClinchControl] = ("ClinchHold", "ClinchHeld"),
+                [ContextNode.BackControl] = ("BackHold", "BackHeld"),
+                [ContextNode.GroundSide] = ("GroundSideTop", null),
+                [ContextNode.GroundMount] = ("GroundMountTop", null),
+            };
+            for (var i = 0; i < graph.nodes.Length; i++)
+            {
+                if (!ownHolds.TryGetValue(graph.nodes[i].node, out var own))
+                    continue;
+                if (own.controller != null && model(own.controller) is { } c)
+                    graph.nodes[i].controllerHold = c;
+                if (own.defender != null && model(own.defender) is { } d)
+                    graph.nodes[i].defenderHold = d;
+            }
+
+            var ownSkills = new Dictionary<string, (string owner, string target)>
+            {
+                ["Серия коленями"] = ("ClinchKnee", "ClinchKneed"), ["Серия ударов"] = ("GroundPunch", null),
+                ["Болевой на руку"] = ("GroundArmlock", null), ["Удушающий"] = ("GroundChoke", null),
+            };
+            foreach (var skill in graph.skills)
+            {
+                if (skill == null || !ownSkills.TryGetValue(skill.displayName, out var own))
+                    continue;
+                if (own.owner != null && model(own.owner) is { } o)
+                    skill.ownerClip = o;
+                if (own.target != null && model(own.target) is { } t)
+                    skill.targetClip = t;
+            }
+
             graph.enterClip ??= clip("Guard");
             var holds = new Dictionary<ContextNode, (string controller, string defender)>
             {

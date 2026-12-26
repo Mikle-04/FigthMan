@@ -25,28 +25,28 @@ MonoBehaviour:
     distance: 0.55
     ground: 0
     maxFrames: 240
-    controllerHold: {fileID: 4061839508520268033, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
-    defenderHold: {fileID: 4061839508520268033, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
+    controllerHold: {fileID: -7996803950237972312, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
+    defenderHold: {fileID: -150830829783621745, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
   - node: 2
     displayName: "\u043A\u043E\u043D\u0442\u0440\u043E\u043B\u044C \u0441\u043E \u0441\u043F\u0438\u043D\u044B"
     distance: 0.45
     ground: 0
     maxFrames: 180
-    controllerHold: {fileID: 4061839508520268033, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
-    defenderHold: {fileID: 4061839508520268033, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
+    controllerHold: {fileID: -3172239956315814233, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
+    defenderHold: {fileID: -5631132788138284971, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
   - node: 3
     displayName: "\u043F\u0430\u0440\u0442\u0435\u0440: \u0441\u0431\u043E\u043A\u0443"
     distance: 0.4
     ground: 1
     maxFrames: 300
-    controllerHold: {fileID: -203655887218126122, guid: e67888d482f9a7541abadc10563e6a81, type: 3}
+    controllerHold: {fileID: -2776866383423642604, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
     defenderHold: {fileID: 4061839508520268033, guid: 120d5f3006192aa4ea51002d670c71bc, type: 3}
   - node: 4
     displayName: "\u043F\u0430\u0440\u0442\u0435\u0440: \u0432\u0435\u0440\u0445\u043E\u043C"
     distance: 0.15
     ground: 1
     maxFrames: 300
-    controllerHold: {fileID: -203655887218126122, guid: e67888d482f9a7541abadc10563e6a81, type: 3}
+    controllerHold: {fileID: -9106903156023610173, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
     defenderHold: {fileID: 4061839508520268033, guid: 120d5f3006192aa4ea51002d670c71bc, type: 3}
   skills:
   - displayName: "\u0421\u0435\u0440\u0438\u044F \u043A\u043E\u043B\u0435\u043D\u044F\u043C\u0438"
@@ -65,8 +65,8 @@ MonoBehaviour:
     defenseWindowFrames: 12
     oncePerSession: 0
     guardFrames: 0
-    ownerClip: {fileID: 4061839508520268033, guid: 9476ef09faa7e9c4cac620a471200981, type: 3}
-    targetClip: {fileID: -203655887218126122, guid: 032251560cfc6f84392f64a76cc3cfc0, type: 3}
+    ownerClip: {fileID: -3801154457240052104, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
+    targetClip: {fileID: 2556246838265794104, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
     ownerClipRepeats: 3
     ownerUpperBodyOnly: 0
     proposal: 0
@@ -317,7 +317,7 @@ MonoBehaviour:
     defenseWindowFrames: 12
     oncePerSession: 0
     guardFrames: 0
-    ownerClip: {fileID: -203655887218126122, guid: 1a80b34ea57a7c04b858aaa5808e07f0, type: 3}
+    ownerClip: {fileID: -4336558105883616879, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
     targetClip: {fileID: -203655887218126122, guid: 5e76f92fe10042a4cb9739dd5ad52b2e, type: 3}
     ownerClipRepeats: 3
     ownerUpperBodyOnly: 1
@@ -338,7 +338,7 @@ MonoBehaviour:
     defenseWindowFrames: 36
     oncePerSession: 0
     guardFrames: 0
-    ownerClip: {fileID: 0}
+    ownerClip: {fileID: -7655488409879954105, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
     targetClip: {fileID: -203655887218126122, guid: 5e76f92fe10042a4cb9739dd5ad52b2e, type: 3}
     ownerClipRepeats: 1
     ownerUpperBodyOnly: 0
@@ -380,7 +380,7 @@ MonoBehaviour:
     defenseWindowFrames: 12
     oncePerSession: 0
     guardFrames: 0
-    ownerClip: {fileID: -203655887218126122, guid: 1a80b34ea57a7c04b858aaa5808e07f0, type: 3}
+    ownerClip: {fileID: -4336558105883616879, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
     targetClip: {fileID: -203655887218126122, guid: 5e76f92fe10042a4cb9739dd5ad52b2e, type: 3}
     ownerClipRepeats: 3
     ownerUpperBodyOnly: 1
@@ -401,7 +401,7 @@ MonoBehaviour:
     defenseWindowFrames: 50
     oncePerSession: 0
     guardFrames: 0
-    ownerClip: {fileID: 0}
+    ownerClip: {fileID: 8297468243107840838, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
     targetClip: {fileID: -203655887218126122, guid: 5e76f92fe10042a4cb9739dd5ad52b2e, type: 3}
     ownerClipRepeats: 1
     ownerUpperBodyOnly: 0
