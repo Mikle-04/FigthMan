@@ -135,6 +135,8 @@ Material:
     - _Step2: 0.42
     - _StepSoftness: 0.12
     - _Surface: 0
+    - _Triplanar: 0
+    - _TriplanarScale: 0.5
     - _WorkflowMode: 1
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1

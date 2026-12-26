@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Unity.Scripting.LifecycleManagement;
@@ -12,28 +13,33 @@ namespace PutMastera.EditorTools
     /// Арена «Сад при додзё» (этап 10Е, вариант В владельца): светлый песок, клёны, белые стены, тёмные балки,
     /// день, мягкие тени листвы. Три плана: передний (низкие кусты по краям кадра), бойцы (плоскость z = 0),
     /// задник (постройка, сад, дальняя зелень, дымка). Пол, плоскость боя и границы арены — те же, что в тестовой.
-    /// Всё своё: формы из примитивов, клёны/фонарь/камни/ограда — ArtSource/Blender/build_dojo_assets.py,
-    /// текстуры песка и тени листвы — генерируются здесь.
+    /// Формы — свои: примитивы и ArtSource/Blender/build_dojo_assets.py (клёны, фонарь, камни, ограда).
+    /// Фактуры — CC0 с Poly Haven (Textures/PolyHaven, список в GAME_DESIGN.md 12.9) в мировой проекции;
+    /// листва и тени листвы — генерируются здесь.
     /// </summary>
     [NoAutoStaticsCleanup]
     public static class DojoGarden
     {
         private const string Root = "Assets/_Project/Art/Environment/Dojo";
         private const string PropsPath = Root + "/DojoProps.fbx";
+        private const string PolyHavenFolder = Root + "/Textures/PolyHaven";
+
+        private static readonly Dictionary<string, Material> Built = new();
 
         public static void Create(float arenaHalfWidth)
         {
             EnsureFolder(Root + "/Materials");
             EnsureFolder(Root + "/Textures");
             var env = new GameObject("Environment (Сад при додзё)").transform;
+            Built.Clear();
 
-            var sand = Mat("Sand", new Color(0.88f, 0.84f, 0.74f), SandTexture(), new Vector2(18f, 10f));
-            var plaster = Mat("Plaster", new Color(0.93f, 0.91f, 0.87f));
-            var darkWood = Mat("DarkWood", new Color(0.21f, 0.15f, 0.11f));
-            var deckWood = Mat("DeckWood", new Color(0.45f, 0.32f, 0.21f));
-            var paper = Mat("ShojiPaper", new Color(0.97f, 0.95f, 0.89f));
-            var roof = Mat("RoofTile", new Color(0.27f, 0.28f, 0.31f));
-            var farGreen = Mat("FarGreen", new Color(0.36f, 0.47f, 0.36f));
+            var sand = Surface("Sand");
+            var plaster = Surface("Plaster");
+            var darkWood = Surface("DarkWood");
+            var deckWood = Surface("DeckWood");
+            var paper = Surface("ShojiPaper");
+            var roof = Surface("RoofTile");
+            var farGreen = Surface("FarGreen");
 
             // Пол — те же размеры по X, что у тестовой арены, и дальше назад под постройку.
             Box(env, "Sand", sand, new Vector3(0f, -0.1f, -2f), new Vector3(arenaHalfWidth * 2f + 22f, 0.2f, 22f), collider: true);
@@ -189,7 +195,7 @@ namespace PutMastera.EditorTools
             foreach (var renderer in go.GetComponentsInChildren<Renderer>())
             {
                 renderer.sharedMaterials = renderer.sharedMaterials
-                    .Select(m => m == null ? null : Mat(m.name, m.color)).ToArray();
+                    .Select(m => m == null ? null : Surface(m.name, m.color)).ToArray();
             }
 
             foreach (var c in go.GetComponentsInChildren<Collider>())
@@ -198,54 +204,166 @@ namespace PutMastera.EditorTools
             return go;
         }
 
-        /// <summary>Тун-материал двора (создаётся один раз; правки в ассете не перезаписываются).</summary>
-        private static Material Mat(string name, Color color, Texture2D texture = null, Vector2 tiling = default)
+        /// <summary>
+        /// Материал поверхности двора по имени (имена материалов Blender из DojoProps.fbx — те же):
+        /// фактура Poly Haven или своя листва, мировая проекция, оттенок поверх фактуры.
+        /// </summary>
+        private static Material Surface(string name, Color fallback = default)
+        {
+            if (Built.TryGetValue(name, out var cached))
+                return cached;
+
+            var leaves = LeafTextures();
+            var m = name switch
+            {
+                "Sand" => Mat(name, new Color(1.08f, 1.07f, 1.05f), PolyHaven("stadium_limestone_gravel_floor", "2k"), 0.35f, 0.8f),
+                "Plaster" => Mat(name, new Color(1.02f, 1.0f, 0.97f), PolyHaven("white_stucco"), 0.5f, 0.7f),
+                "DarkWood" => Mat(name, new Color(0.62f, 0.55f, 0.5f), PolyHaven("dark_wooden_planks"), 0.6f, 1f),
+                "DeckWood" => Mat(name, new Color(0.85f, 0.74f, 0.62f), PolyHaven("hinoki_planks"), 0.6f, 1f),
+                "RoofTile" => Mat(name, new Color(0.66f, 0.72f, 0.82f), PolyHaven("grey_roof_tiles"), 0.6f, 1.2f),
+                "Bark" => Mat(name, new Color(0.9f, 0.82f, 0.78f), PolyHaven("trident_maple_bark"), 1.2f, 1.2f),
+                "Stone" => Mat(name, new Color(0.95f, 0.94f, 0.9f), PolyHaven("rock_boulder_dry"), 0.7f, 1.2f),
+                "Bamboo" => Mat(name, new Color(0.95f, 0.9f, 0.68f), PolyHaven("bamboo_veneer"), 1.5f, 0.8f),
+                "MapleRed" => Mat(name, new Color(0.86f, 0.24f, 0.13f), leaves, 1.6f, 1f),
+                "MapleOrange" => Mat(name, new Color(0.98f, 0.52f, 0.18f), leaves, 1.6f, 1f),
+                "Bush" => Mat(name, new Color(0.32f, 0.47f, 0.26f), leaves, 2.2f, 1f),
+                "FarGreen" => Mat(name, new Color(0.44f, 0.56f, 0.44f), leaves, 0.5f, 0.5f),
+                "ShojiPaper" => Mat(name, new Color(0.97f, 0.95f, 0.89f), (null, null), 1f, 0f),
+                _ => Mat(name, fallback == default ? Color.gray : fallback, (null, null), 1f, 0f),
+            };
+            Built[name] = m;
+            return m;
+        }
+
+        /// <summary>Тун-материал двора: создаётся или обновляется при каждой сборке (настройки задаёт генератор).</summary>
+        private static Material Mat(string name, Color color, (Texture2D albedo, Texture2D normal) maps, float perMeter, float bump)
         {
             var path = $"{Root}/Materials/M_Dojo_{name}.mat";
-            var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (existing != null)
-                return existing;
-            var mat = new Material(Shader.Find(VisualStyle.ToonShader));
-            mat.SetColor("_BaseColor", color);
-            if (texture != null)
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
             {
-                mat.SetTexture("_BaseMap", texture);
-                mat.SetTextureScale("_BaseMap", tiling == default ? Vector2.one : tiling);
+                mat = new Material(Shader.Find(VisualStyle.ToonShader));
+                AssetDatabase.CreateAsset(mat, path);
             }
+
+            mat.SetColor("_BaseColor", color);
+            mat.SetTexture("_BaseMap", maps.albedo);
+            mat.SetTexture("_BumpMap", maps.normal);
+            mat.SetFloat("_BumpScale", bump);
+            mat.SetFloat("_TriplanarScale", perMeter);
+            SetKeyword(mat, "_TRIPLANAR", "_Triplanar", maps.albedo != null);
+            SetKeyword(mat, "_NORMALMAP", null, maps.normal != null && bump > 0f);
             mat.SetColor("_ShadowTint", new Color(0.66f, 0.66f, 0.76f));
             mat.SetColor("_MidTint", new Color(0.88f, 0.87f, 0.9f));
             mat.SetFloat("_SpecStrength", 0.03f);
             mat.SetFloat("_RimStrength", 0.04f);
-            AssetDatabase.CreateAsset(mat, path);
+            EditorUtility.SetDirty(mat);
             return mat;
+        }
+
+        private static void SetKeyword(Material mat, string keyword, string toggle, bool on)
+        {
+            if (toggle != null)
+                mat.SetFloat(toggle, on ? 1f : 0f);
+            if (on)
+                mat.EnableKeyword(keyword);
+            else
+                mat.DisableKeyword(keyword);
+        }
+
+        /// <summary>Фактура Poly Haven (цвет + нормали OpenGL, jpg); импорт настраивается при первом обращении.</summary>
+        private static (Texture2D, Texture2D) PolyHaven(string id, string resolution = "1k")
+        {
+            var albedo = $"{PolyHavenFolder}/{id}_diff_{resolution}.jpg";
+            var normal = $"{PolyHavenFolder}/{id}_nor_gl_{resolution}.jpg";
+            if (!File.Exists(albedo))
+            {
+                Debug.LogWarning($"Сад при додзё: нет фактуры {albedo} (Poly Haven, CC0: polyhaven.com/a/{id}).");
+                return (null, null);
+            }
+
+            Configure(albedo, false);
+            Configure(normal, true);
+            return (AssetDatabase.LoadAssetAtPath<Texture2D>(albedo), AssetDatabase.LoadAssetAtPath<Texture2D>(normal));
+        }
+
+        private static void Configure(string path, bool normalMap)
+        {
+            if (AssetImporter.GetAtPath(path) is not TextureImporter importer)
+                return;
+            var type = normalMap ? TextureImporterType.NormalMap : TextureImporterType.Default;
+            if (importer.textureType == type && importer.wrapMode == TextureWrapMode.Repeat)
+                return;
+            importer.textureType = type;
+            importer.wrapMode = TextureWrapMode.Repeat;
+            importer.sRGBTexture = !normalMap;
+            importer.SaveAndReimport();
         }
 
         // ---------------------------------------------------------------- процедурные текстуры
 
-        /// <summary>Песок с граблями: бесшовные полосы вдоль линии боя + зерно (зерно генератора фиксировано).</summary>
-        private static Texture2D SandTexture()
+        /// <summary>
+        /// Листва: плотный слой мелких пятипалых листьев разной яркости (оттенок даёт материал) и рельеф по ним.
+        /// Бесшовная (листья переносятся через край), зерно генератора фиксировано.
+        /// </summary>
+        private static (Texture2D, Texture2D) LeafTextures()
         {
             const int size = 512;
-            var path = $"{Root}/Textures/T_Dojo_Sand.png";
-            var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-            if (existing != null)
-                return existing;
+            const int count = 1500;
+            var albedoPath = $"{Root}/Textures/T_Dojo_Leaves.png";
+            var normalPath = $"{Root}/Textures/T_Dojo_Leaves_N.png";
+            var existingAlbedo = AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath);
+            var existingNormal = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
+            if (existingAlbedo != null && existingNormal != null)
+                return (existingAlbedo, existingNormal);
 
-            var rng = new System.Random(1);
-            var tex = new Texture2D(size, size, TextureFormat.RGB24, false);
-            var pixels = new Color[size * size];
+            var rng = new System.Random(12);
+            var tone = Enumerable.Repeat(0.42f, size * size).ToArray(); // просветы между листьями — тёмные
+            var height = new float[size * size];
+            for (var leaf = 0; leaf < count; leaf++)
+            {
+                float cx = (float)rng.NextDouble() * size, cy = (float)rng.NextDouble() * size;
+                var radius = 9f + (float)rng.NextDouble() * 9f;
+                var turn = (float)rng.NextDouble() * Mathf.PI * 2f;
+                var brightness = 0.7f + (float)rng.NextDouble() * 0.3f;
+                var r = Mathf.CeilToInt(radius);
+                for (var dy = -r; dy <= r; dy++)
+                {
+                    for (var dx = -r; dx <= r; dx++)
+                    {
+                        var d = Mathf.Sqrt(dx * dx + dy * dy) / radius;
+                        var angle = Mathf.Atan2(dy, dx) + turn;
+                        // Пять долей клёна: радиус края зависит от угла.
+                        var edge = 0.55f + 0.45f * Mathf.Pow(Mathf.Abs(Mathf.Cos(angle * 2.5f)), 0.6f);
+                        if (d > edge)
+                            continue;
+                        var x = ((int)cx + dx + size) % size;
+                        var y = ((int)cy + dy + size) % size;
+                        var i = y * size + x;
+                        var vein = Mathf.Abs(Mathf.Sin(angle * 2.5f)) < 0.06f ? 0.9f : 1f;
+                        tone[i] = brightness * (0.85f + 0.15f * (1f - d / edge)) * vein;
+                        height[i] = leaf / (float)count * 0.4f + (1f - d / edge) * 0.6f; // поздний лист — сверху
+                    }
+                }
+            }
+
+            var albedo = SavePng(new Texture2D(size, size, TextureFormat.RGB24, false),
+                tone.Select(v => new Color(v, v, v)).ToArray(), albedoPath, TextureWrapMode.Repeat, false);
+
+            var normals = new Color[size * size];
             for (var y = 0; y < size; y++)
             {
                 for (var x = 0; x < size; x++)
                 {
-                    var ripple = Mathf.Sin(y / (float)size * Mathf.PI * 2f * 22f + Mathf.Sin(x / (float)size * Mathf.PI * 2f) * 0.6f);
-                    var grain = (float)rng.NextDouble() - 0.5f;
-                    var v = 1f + ripple * 0.045f + grain * 0.06f;
-                    pixels[y * size + x] = new Color(v, v * 0.995f, v * 0.985f);
+                    var hx = height[y * size + (x + 1) % size] - height[y * size + (x + size - 1) % size];
+                    var hy = height[(y + 1) % size * size + x] - height[(y + size - 1) % size * size + x];
+                    var n = new Vector3(-hx * 3f, -hy * 3f, 1f).normalized;
+                    normals[y * size + x] = new Color(n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f);
                 }
             }
 
-            return SavePng(tex, pixels, path, TextureWrapMode.Repeat);
+            var normal = SavePng(new Texture2D(size, size, TextureFormat.RGB24, false), normals, normalPath, TextureWrapMode.Repeat, true);
+            return (albedo, normal);
         }
 
         /// <summary>Тени листвы для солнца: светлое поле с мягкими тёмными пятнами, бесшовное (пятна переносятся через край).</summary>
@@ -281,10 +399,10 @@ namespace PutMastera.EditorTools
 
             var tex = new Texture2D(size, size, TextureFormat.RGB24, false);
             var pixels = shade.Select(s => Color.white * (1f - 0.25f * s)).ToArray();
-            return SavePng(tex, pixels, path, TextureWrapMode.Repeat);
+            return SavePng(tex, pixels, path, TextureWrapMode.Repeat, false);
         }
 
-        private static Texture2D SavePng(Texture2D tex, Color[] pixels, string path, TextureWrapMode wrap)
+        private static Texture2D SavePng(Texture2D tex, Color[] pixels, string path, TextureWrapMode wrap, bool normalMap)
         {
             tex.SetPixels(pixels);
             tex.Apply();
@@ -293,7 +411,8 @@ namespace PutMastera.EditorTools
             AssetDatabase.ImportAsset(path);
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
             importer.wrapMode = wrap;
-            importer.sRGBTexture = true;
+            importer.textureType = normalMap ? TextureImporterType.NormalMap : TextureImporterType.Default;
+            importer.sRGBTexture = !normalMap;
             importer.SaveAndReimport();
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }

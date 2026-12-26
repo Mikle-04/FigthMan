@@ -10,6 +10,11 @@ Shader "PutMastera/SoftToon"
         [MainColor] _BaseColor ("Цвет", Color) = (1, 1, 1, 1)
         _Smoothness ("Гладкость (блик)", Range(0, 1)) = 0.3
 
+        [Normal] _BumpMap ("Карта нормалей", 2D) = "bump" {}
+        _BumpScale ("Сила рельефа", Range(0, 2)) = 1
+        [Toggle(_TRIPLANAR)] _Triplanar ("Мировая проекция (окружение без развёртки)", Float) = 0
+        _TriplanarScale ("Повторов текстуры на метр", Range(0.05, 4)) = 0.5
+
         [Header(Light steps)]
         _ShadowTint ("Тень: оттенок", Color) = (0.62, 0.58, 0.66, 1)
         _MidTint ("Полутень: оттенок", Color) = (0.86, 0.82, 0.82, 1)
@@ -52,10 +57,15 @@ Shader "PutMastera/SoftToon"
             half _RimStrength;
             half _RimPower;
             half _Cutoff;
+            float4 _BumpMap_ST;
+            half _BumpScale;
+            float _TriplanarScale;
         CBUFFER_END
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
+        TEXTURE2D(_BumpMap);
+        SAMPLER(sampler_BumpMap);
 
         half4 SampleBase(float2 uv)
         {
@@ -77,6 +87,8 @@ Shader "PutMastera/SoftToon"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma shader_feature_local _ALPHATEST_ON
+            #pragma shader_feature_local _NORMALMAP
+            #pragma shader_feature_local _TRIPLANAR
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
@@ -90,6 +102,7 @@ Shader "PutMastera/SoftToon"
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
+                float4 tangentOS : TANGENT;
                 float2 uv : TEXCOORD0;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
@@ -101,6 +114,7 @@ Shader "PutMastera/SoftToon"
                 float3 positionWS : TEXCOORD1;
                 float3 normalWS : TEXCOORD2;
                 half fog : TEXCOORD3;
+                float4 tangentWS : TEXCOORD4;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -112,10 +126,36 @@ Shader "PutMastera/SoftToon"
                 VertexPositionInputs pos = GetVertexPositionInputs(input.positionOS.xyz);
                 o.positionCS = pos.positionCS;
                 o.positionWS = pos.positionWS;
-                o.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                VertexNormalInputs nrm = GetVertexNormalInputs(input.normalOS, input.tangentOS);
+                o.normalWS = nrm.normalWS;
+                o.tangentWS = float4(nrm.tangentWS, input.tangentOS.w * GetOddNegativeScale());
                 o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 o.fog = ComputeFogFactor(pos.positionCS.z);
                 return o;
+            }
+
+            // Мировая проекция с трёх сторон: стены-ящики и процедурные модели без развёртки не растягивают текстуру.
+            // Нормали — смешивание «whiteout» (рельеф каждой проекции поверх нормали поверхности).
+            void Triplanar(float3 positionWS, half3 n, out half4 albedo, out half3 normalWS)
+            {
+                half3 w = pow(abs(n), 4);
+                w /= (w.x + w.y + w.z);
+                float3 p = positionWS * _TriplanarScale;
+                float2 uvX = p.zy, uvY = p.xz, uvZ = p.xy;
+                albedo = (SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uvX) * w.x
+                        + SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uvY) * w.y
+                        + SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uvZ) * w.z) * _BaseColor;
+                #if defined(_NORMALMAP)
+                    half3 tX = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uvX), _BumpScale);
+                    half3 tY = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uvY), _BumpScale);
+                    half3 tZ = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uvZ), _BumpScale);
+                    tX = half3(tX.xy + n.zy, abs(tX.z) * n.x);
+                    tY = half3(tY.xy + n.xz, abs(tY.z) * n.y);
+                    tZ = half3(tZ.xy + n.xy, abs(tZ.z) * n.z);
+                    normalWS = normalize(tX.zyx * w.x + tY.xzy * w.y + tZ.xyz * w.z);
+                #else
+                    normalWS = n;
+                #endif
             }
 
             // Мягкие ступени: тень → полутень → свет, переходы шириной _StepSoftness.
@@ -142,8 +182,20 @@ Shader "PutMastera/SoftToon"
             half4 Frag(Varyings input, half facing : VFACE) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
-                half4 baseColor = SampleBase(input.uv);
-                half3 normalWS = normalize(input.normalWS) * (facing < 0 ? -1 : 1);
+                half3 geomNormal = normalize(input.normalWS) * (facing < 0 ? -1 : 1);
+                half4 baseColor;
+                half3 normalWS;
+                #if defined(_TRIPLANAR)
+                    Triplanar(input.positionWS, geomNormal, baseColor, normalWS);
+                #else
+                    baseColor = SampleBase(input.uv);
+                    normalWS = geomNormal;
+                    #if defined(_NORMALMAP)
+                        half3 tn = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, input.uv), _BumpScale);
+                        half3 bitangent = input.tangentWS.w * cross(geomNormal, input.tangentWS.xyz);
+                        normalWS = normalize(mul(tn, half3x3(input.tangentWS.xyz, bitangent, geomNormal)));
+                    #endif
+                #endif
                 half3 viewWS = SafeNormalize(GetWorldSpaceViewDir(input.positionWS));
 
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
@@ -167,7 +219,7 @@ Shader "PutMastera/SoftToon"
 
                 // Свет неба (сферические гармоники URP) и ободок по силуэту — со стороны света сильнее.
                 color += baseColor.rgb * SampleSH(normalWS) * _AmbientStrength * 0.6;
-                half rim = pow(saturate(1 - dot(normalWS, viewWS)), _RimPower) * _RimStrength * (0.35 + 0.65 * lit);
+                half rim = pow(saturate(1 - dot(geomNormal, viewWS)), _RimPower) * _RimStrength * (0.35 + 0.65 * lit);
                 color += _RimColor.rgb * rim * mainLight.color;
 
                 color = MixFog(color, input.fog);
