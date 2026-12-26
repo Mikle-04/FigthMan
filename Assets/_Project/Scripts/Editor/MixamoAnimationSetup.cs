@@ -74,9 +74,9 @@ namespace PutMastera.EditorTools
                 set.hitHigh = C("Head Hit");
                 set.hitLow = C("Stomach Hit");
                 set.hitBody = C("Stomach Hit");
-                set.hitHeavy = C("Stumble Backwards");
+                set.hitHeavy = C("Stagger Back");
                 set.stagger = C("Stunned");
-                set.guardBroken = C("Stumble Backwards");
+                set.guardBroken = C("Stagger Back");
                 set.defeated = C("Knocked Out");
                 set.genericPunch = M(null, Jab);
                 set.genericKick = M(null, GenericKick);
@@ -93,6 +93,7 @@ namespace PutMastera.EditorTools
 
             var hero = LoadOrCreateSet("AS_Hero");
             FillCommon(hero, "Fight Idle");
+            hero.upperBodyStance = null;
             hero.getUp = OptionalClip(clips, "Kip") ?? hero.getUp; // мастер встаёт прыжком с лопаток
             hero.moves = new[]
             {
@@ -107,10 +108,32 @@ namespace PutMastera.EditorTools
 
             var staff = LoadOrCreateSet("AS_Staff");
             FillCommon(staff, "Bouncing Fight Idle");
+            // Посох — клипы манекена из Blender (этап 9Б); метки попадания = кадры приёмов (замах / замах + активные) / длина.
+            var model = AssetDatabase.LoadAllAssetsAtPath(MannequinSetup.ModelPath).OfType<AnimationClip>()
+                .Where(c => !c.name.StartsWith("__")).ToDictionary(c => c.name);
+            AnimationClip Model(string name) => model.TryGetValue(name, out var clip) ? clip : null;
+            FighterAnimationSet.MoveAnimation Staff(string moveAsset, string clip, int startup, int active, int total, (string clip, float start, float end) fallback)
+            {
+                var entry = M(moveAsset, fallback);
+                if (Model(clip) is { } own)
+                {
+                    entry.clip = own;
+                    entry.impactStart = startup / (float)total;
+                    entry.impactEnd = (startup + active) / (float)total;
+                }
+                return entry;
+            }
+
+            if (Model("StaffIdle") is { } staffIdle)
+            {
+                staff.idle = staffIdle;
+                staff.upperBodyStance = staffIdle; // хват посоха поверх шагов и приседа
+            }
             staff.moves = new[]
             {
-                M("MV_Staff_Swing", StaffSwing),
-                M("MV_Staff_Sweep", StaffSweep),
+                Staff("MV_Staff_Thrust", "StaffThrust", 12, 4, 36, Jab),
+                Staff("MV_Staff_Swing", "StaffSwing", 16, 6, 48, StaffSwing),
+                Staff("MV_Staff_Sweep", "StaffSweep", 14, 5, 43, StaffSweep),
             };
 
             EditorUtility.SetDirty(hero);

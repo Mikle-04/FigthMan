@@ -37,6 +37,8 @@ namespace PutMastera.Animation
         public AnimationClip walkForward;
         public AnimationClip walkBackward;
         public AnimationClip crouch;
+        [Tooltip("Верх тела поверх шага, приседа и рывка (например, хват посоха). Пусто — руки из клипа ног.")]
+        public AnimationClip upperBodyStance;
 
         [Header("Действия (растягиваются на длительность состояния)")]
         public AnimationClip jump;

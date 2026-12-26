@@ -274,16 +274,17 @@ namespace PutMastera.Animation
                 }
 
                 case WalkState walk:
-                    return new Pose(WalkClip(walk), walkPhase);
+                    return WithUpperStance(new Pose(WalkClip(walk), walkPhase), fightSeconds);
 
                 case CrouchState _:
-                    return new Pose(crouch, Loop(crouch, fightSeconds));
+                    return WithUpperStance(new Pose(crouch, Loop(crouch, fightSeconds)), fightSeconds);
 
                 case JumpState _:
                     return Stretched(Pick(set.jump, set.idle), frame, stats.preJumpFrames + stats.jumpAirFrames + stats.landingFrames);
 
                 case DashState _:
-                    return Stretched(Pick(set.dash, set.walkForward, set.idle), frame, stats.dashFrames + stats.dashRecoveryFrames);
+                    return WithUpperStance(Stretched(Pick(set.dash, set.walkForward, set.idle), frame, stats.dashFrames + stats.dashRecoveryFrames),
+                        fightSeconds);
 
                 case DodgeState dodge:
                     return Stretched(Pick(dodge.IsForward ? set.dodgeForward : set.dodgeBack, set.idle), frame,
@@ -357,6 +358,17 @@ namespace PutMastera.Animation
                 default:
                     return new Pose(set.idle, Loop(set.idle, fightSeconds));
             }
+        }
+
+        /// <summary>Ноги из клипа передвижения, руки и корпус — стойка набора (если задана).</summary>
+        private Pose WithUpperStance(Pose legs, float fightSeconds)
+        {
+            var upperClip = animationSet.upperBodyStance;
+            if (upperClip == null)
+                return legs;
+            legs.Upper = upperClip;
+            legs.UpperTime = Loop(upperClip, fightSeconds);
+            return legs;
         }
 
         /// <summary>Реакция по месту и силе попадания: в приседе — своя, тяжёлый — отбрасывает, высокий — в голову, иначе — в корпус.</summary>

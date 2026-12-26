@@ -55,7 +55,7 @@ namespace PutMastera.EditorTools
             return map;
         }
 
-        private static readonly HashSet<string> LoopingClips = new HashSet<string> { "Idle" };
+        private static readonly HashSet<string> LoopingClips = new HashSet<string> { "Idle", "StaffIdle" };
 
         [MenuItem("Путь мастера/Настроить манекен (Humanoid)", priority = 10)]
         public static void Run()
@@ -131,7 +131,8 @@ namespace PutMastera.EditorTools
             var root = model.transform;
             var rest = new Dictionary<Transform, Matrix4x4>();
 
-            var skin = model.GetComponentInChildren<SkinnedMeshRenderer>(true);
+            // Тело — Mannequin_Mesh (у посоха в модели свой меш на одной кисти).
+            var skin = model.GetComponentsInChildren<SkinnedMeshRenderer>(true).FirstOrDefault(s => s.name == "Mannequin_Mesh");
             if (skin != null)
             {
                 var meshToRoot = root.worldToLocalMatrix * skin.transform.localToWorldMatrix;

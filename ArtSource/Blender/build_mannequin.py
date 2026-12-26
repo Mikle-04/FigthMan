@@ -9,8 +9,9 @@
   1. Скелет Rigify «Human» с пальцами (без лица), рост 1,8 м, сгенерированный риг с IK/FK.
   2. DEF-кости переподчиняются DEF-родителям — непрерывная иерархия для Unity Humanoid.
   3. Сегментированный манекен: каждая часть тела жёстко (вес 1) привязана к своей DEF-кости.
-  4. Тестовые анимации (ключи на FK-контроллерах Rigify): Idle, Jab, FrontKick.
-  5. Сохраняет .blend (риг с контроллерами — для ручной анимации) и FBX (только DEF-кости, анимации запечены).
+  4. Посох — отдельный меш на DEF-hand.R (этап 9Б).
+  5. Анимации (ключи на FK-контроллерах Rigify): Idle, Jab, FrontKick, парные броски, посох.
+  6. Сохраняет .blend (риг с контроллерами — для ручной анимации) и FBX (только DEF-кости, анимации запечены).
 
 Система координат Blender: персонаж смотрит в -Y, вверх +Z, его левая сторона (.L) — +X.
 """
@@ -500,6 +501,177 @@ def thrown(rig, phase, behind=False):
         _arms(rig, lambda sx: v(0.8 * sx, -0.2, 0.5), lambda sx: v(0.7 * sx, -0.4, 0.4))
 
 
+# ---------------------------------------------------------------- посох (этап 9Б)
+# Посох — отдельный меш, жёстко привязанный к DEF-hand.R: в Unity он лежит в руке так же, как здесь.
+# Правая рука держит посох, левая берётся за него (аналитический IK к точке хвата).
+
+STAFF_TIP = 1.15    # от кулака до рабочего конца (в сторону большого пальца), м
+STAFF_BUTT = 0.75   # от кулака до заднего конца, м
+STAFF_GRIP = 0.45   # левая рука — дальше по посоху к рабочему концу, м
+STAFF_RADIUS = 0.025
+STAFF = {}
+
+
+def _fist(rig, side):
+    bone = rig.data.bones[f"DEF-hand.{side}"]
+    return bone.head_local.lerp(bone.tail_local, 0.7) + Vector((0, 0, -0.025))
+
+
+def build_staff(rig):
+    """В Т-позе ладони вниз, большие пальцы вперёд: посох проходит сквозь кулак вдоль «вперёд»."""
+    axis = FORWARD.copy()
+    hand = rig.data.bones["DEF-hand.R"]
+    fist = _fist(rig, "R")
+    STAFF["fist_local"] = hand.matrix_local.inverted() @ fist
+    STAFF["axis_local"] = (hand.matrix_local.to_3x3().inverted() @ axis).normalized()
+    left = rig.data.bones["DEF-hand.L"]
+    STAFF["wrist_to_fist_L"] = (_fist(rig, "L") - left.head_local).length
+    for s in ("L", "R"):
+        fk = rig.data.bones[f"hand_fk.{s}"]
+        STAFF[f"fk_axis_{s}"] = (fk.matrix_local.to_3x3().inverted() @ axis).normalized()
+
+    mesh = bpy.data.meshes.new("Staff_Mesh")
+    obj = bpy.data.objects.new("Staff_Mesh", mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=12, radius1=STAFF_RADIUS, radius2=STAFF_RADIUS,
+                          depth=STAFF_TIP + STAFF_BUTT)
+    center = fist + axis * ((STAFF_TIP - STAFF_BUTT) / 2)
+    matrix = Matrix.Translation(center) @ Vector((0, 0, 1)).rotation_difference(axis).to_matrix().to_4x4()
+    bmesh.ops.transform(bm, matrix=matrix, verts=bm.verts)
+    bm.normal_update()
+    bm.to_mesh(mesh)
+    bm.free()
+    group = obj.vertex_groups.new(name="DEF-hand.R")
+    group.add(range(len(mesh.vertices)), 1.0, 'REPLACE')
+    material = bpy.data.materials.new("M_Staff")
+    material.diffuse_color = (0.55, 0.38, 0.2, 1.0)
+    mesh.materials.append(material)
+    obj.parent = rig
+    modifier = obj.modifiers.new("Armature", 'ARMATURE')
+    modifier.object = rig
+    return obj
+
+
+def hold(rig, side, hand_dir, staff_dir):
+    """Посох в кулаке — точно вдоль staff_dir; кисть (запястье → костяшки) — как можно ближе к hand_dir (сгиб в запястье)."""
+    bone = rig.pose.bones[f"hand_fk.{side}"]
+    bpy.context.view_layer.update()
+    m = bone.matrix.copy()
+    y = Vector((0, 1, 0))
+    s_local = STAFF[f"fk_axis_{side}"]
+    s_local = (s_local - y * s_local.dot(y)).normalized()
+    sd = staff_dir.normalized()
+    hd = (hand_dir - sd * hand_dir.dot(sd)).normalized()
+    local = Matrix((y, s_local, y.cross(s_local))).transposed()
+    world = Matrix((hd, sd, hd.cross(sd))).transposed()
+    new = (world @ local.transposed()).to_4x4()
+    new.translation = m.translation
+    bone.matrix = new
+    bpy.context.view_layer.update()
+
+
+def staff_line(rig):
+    """Кулак правой руки и направление посоха (к рабочему концу) в текущей позе."""
+    bpy.context.view_layer.update()
+    hand = rig.pose.bones["DEF-hand.R"].matrix
+    return hand @ STAFF["fist_local"], (hand.to_3x3() @ STAFF["axis_local"]).normalized()
+
+
+def left_grip(rig):
+    """Левая рука берётся за посох: двухзвенный IK плечо → локоть → запястье, локоть наружу-вниз."""
+    fist, axis = staff_line(rig)
+    grip = fist + axis * STAFF_GRIP
+    upper = rig.pose.bones["upper_arm_fk.L"]
+    shoulder = upper.head.copy()
+    l1 = upper.length
+    l2 = rig.pose.bones["forearm_fk.L"].length
+    to_grip = grip - shoulder
+    hand_dir = (to_grip - axis * to_grip.dot(axis)).normalized()
+    wrist = grip - hand_dir * STAFF["wrist_to_fist_L"]
+    to = wrist - shoulder
+    reach = max(abs(l1 - l2) + 1e-3, min(to.length, l1 + l2 - 1e-3))
+    d = to.normalized()
+    pole = Vector((1, 0, -0.6))
+    pole = (pole - d * pole.dot(d)).normalized()
+    cos_a = max(-1.0, min(1.0, (l1 * l1 + reach * reach - l2 * l2) / (2 * l1 * reach)))
+    elbow = shoulder + d * (l1 * cos_a) + pole * (l1 * math.sqrt(1 - cos_a * cos_a))
+    aim(rig, "upper_arm_fk.L", (elbow - shoulder).normalized())
+    elbow = rig.pose.bones["forearm_fk.L"].head.copy()
+    aim(rig, "forearm_fk.L", (wrist - elbow).normalized())
+    hold(rig, "L", hand_dir, axis)
+
+
+def staff_arms(rig, upper, fore, staff_dir):
+    aim(rig, "upper_arm_fk.R", upper)
+    aim(rig, "forearm_fk.R", fore)
+    hold(rig, "R", fore, staff_dir)
+    left_grip(rig)
+
+
+def crouch_legs(rig):
+    """Низкая стойка для подсечки: левая нога впереди, правое колено почти у пола."""
+    shift(rig, "torso", UP * -0.36)
+    aim(rig, "thigh_fk.L", v(0.12, 0.8, -0.6))
+    aim(rig, "shin_fk.L", v(0.05, -0.15, -1))
+    aim(rig, "foot_fk.L", v(0.15, 1, -0.3))
+    aim(rig, "thigh_fk.R", v(-0.12, -0.15, -1))
+    aim(rig, "shin_fk.R", v(-0.05, -1, -0.25))
+    aim(rig, "foot_fk.R", v(-0.2, 0.3, -1))
+
+
+def staff_stance(rig, bob=0.0, breathe=0.0, crouched=False):
+    """Стойка с посохом: рабочий конец вперёд-вверх на соперника, левая рука впереди на посохе."""
+    stance(rig, bob, breathe)
+    if crouched:
+        crouch_legs(rig)
+    staff_arms(rig, v(-0.30, 0.05, -0.95), v(0.8, 0.5, 0.1), v(0.05, 1, 0.5 if not crouched else 0.2))
+
+
+def staff_thrust(rig, phase):
+    stance(rig)
+    if phase == "wind":
+        turn(rig, "chest", UP, -10)
+        staff_arms(rig, v(-0.3, -0.4, -0.85), v(0.85, 0.3, 0.1), v(0.0, 1, 0.15))
+    else:  # hit
+        shift(rig, "torso", FORWARD * 0.12)
+        turn(rig, "chest", UP, 8)
+        staff_arms(rig, v(-0.2, 0.8, -0.5), v(0.6, 0.75, 0.0), v(0.03, 1, 0.04))
+
+
+def staff_swing(rig, phase):
+    stance(rig)
+    if phase == "wind":
+        turn(rig, "torso", UP, -25)
+        staff_arms(rig, v(-0.7, -0.2, -0.6), v(-0.3, 0.6, 0.4), v(-0.5, -0.8, 0.3))
+    elif phase == "hit":
+        turn(rig, "torso", UP, 15)
+        staff_arms(rig, v(-0.3, 0.7, -0.6), v(0.75, 0.6, 0.0), v(0.1, 1, 0.0))
+    elif phase == "mid":  # промежуточный ключ: без него поворот кисти идёт через верх
+        turn(rig, "torso", UP, 28)
+        staff_arms(rig, v(-0.05, 0.8, -0.55), v(0.5, 0.85, 0.05), v(0.5, 0.85, -0.03))
+    else:  # follow
+        turn(rig, "torso", UP, 40)
+        staff_arms(rig, v(0.2, 0.8, -0.5), v(0.2, 0.95, 0.1), v(0.85, 0.5, -0.05))
+
+
+def staff_sweep(rig, phase):
+    stance(rig)
+    crouch_legs(rig)
+    if phase == "wind":
+        turn(rig, "torso", UP, -25)
+        staff_arms(rig, v(-0.6, -0.4, -0.6), v(-0.3, 0.5, -0.3), v(-0.5, -0.7, -0.2))
+    elif phase == "hit":
+        turn(rig, "torso", UP, 10)
+        staff_arms(rig, v(-0.2, 0.8, -0.5), v(0.75, 0.55, -0.3), v(0.0, 1, -0.52))
+    elif phase == "mid":
+        turn(rig, "torso", UP, 22)
+        staff_arms(rig, v(0.0, 0.8, -0.55), v(0.45, 0.85, -0.3), v(0.4, 0.9, -0.45))
+    else:  # follow
+        turn(rig, "torso", UP, 35)
+        staff_arms(rig, v(0.2, 0.8, -0.5), v(0.1, 0.95, -0.3), v(0.8, 0.6, -0.25))
+
+
 def key_pose(rig, frame):
     for bone in controls(rig):
         bone.keyframe_insert("location", frame=frame)
@@ -583,6 +755,38 @@ def build_actions(rig):
             (26, thrown, {"phase": "flat", "behind": True}),
             (32, thrown, {"phase": "flat", "behind": True}),
         ]),
+        # Посох. Длины = кадры приёмов (замах + активные + восстановление): выпад 12+4+20, размах 16+6+26, подсечка 14+5+24.
+        make_action(rig, "StaffIdle", [
+            (0, staff_stance, {}),
+            (30, staff_stance, {"bob": -0.015, "breathe": 2.0}),
+            (60, staff_stance, {}),
+        ]),
+        make_action(rig, "StaffThrust", [
+            (0, staff_stance, {}),
+            (8, staff_thrust, {"phase": "wind"}),
+            (12, staff_thrust, {"phase": "hit"}),
+            (16, staff_thrust, {"phase": "hit"}),
+            (26, staff_thrust, {"phase": "wind"}),
+            (36, staff_stance, {}),
+        ]),
+        make_action(rig, "StaffSwing", [
+            (0, staff_stance, {}),
+            (10, staff_swing, {"phase": "wind"}),
+            (16, staff_swing, {"phase": "hit"}),
+            (19, staff_swing, {"phase": "mid"}),
+            (22, staff_swing, {"phase": "follow"}),
+            (34, staff_stance, {}),
+            (48, staff_stance, {}),
+        ]),
+        make_action(rig, "StaffSweep", [
+            (0, staff_stance, {"crouched": True}),
+            (8, staff_sweep, {"phase": "wind"}),
+            (14, staff_sweep, {"phase": "hit"}),
+            (17, staff_sweep, {"phase": "mid"}),
+            (19, staff_sweep, {"phase": "follow"}),
+            (30, staff_stance, {"crouched": True}),
+            (43, staff_stance, {"crouched": True}),
+        ]),
     ]
     return actions
 
@@ -605,7 +809,9 @@ def render_previews(rig, folder):
 
     shots = [(None, 0), ("Idle", 0), ("Jab", 5), ("FrontKick", 6), ("FrontKick", 9),
              ("HipThrow", 14), ("HipThrow", 22), ("HipThrown", 8), ("HipThrown", 16), ("HipThrown", 24),
-             ("BackThrow", 26), ("BackThrown", 18)]
+             ("BackThrow", 26), ("BackThrown", 18),
+             ("StaffIdle", 0), ("StaffThrust", 8), ("StaffThrust", 12), ("StaffSwing", 10), ("StaffSwing", 16),
+             ("StaffSwing", 22), ("StaffSweep", 8), ("StaffSweep", 14), ("StaffSweep", 19)]
     views = {"side": Vector((3.4, -0.3, 1.0)), "front34": Vector((2.2, -2.6, 1.2))}
     for action_name, frame in shots:
         rig.animation_data.action = bpy.data.actions[action_name] if action_name else None
@@ -623,13 +829,14 @@ def render_previews(rig, folder):
     bpy.data.objects.remove(camera, do_unlink=True)
 
 
-def export_fbx(rig, mannequin, path):
+def export_fbx(rig, meshes, path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     rig.animation_data.action = None
     reset_pose(rig)
     bpy.ops.object.select_all(action='DESELECT')
     rig.select_set(True)
-    mannequin.select_set(True)
+    for mesh in meshes:
+        mesh.select_set(True)
     bpy.context.view_layer.objects.active = rig
     bpy.ops.export_scene.fbx(
         filepath=path,
@@ -659,6 +866,7 @@ def main():
     rig = generate_rig(meta)
     broken = fix_def_hierarchy(rig)
     mannequin = build_mannequin(rig)
+    staff = build_staff(rig)
     actions = build_actions(rig)
     print("ACTIONS:", [(a.name, tuple(a.frame_range)) for a in actions])
     print("RESULT deform bones:", sum(1 for b in rig.data.bones if b.use_deform), "broken:", broken)
@@ -671,7 +879,7 @@ def main():
         bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)
         print("BLEND saved:", OUT_BLEND)
     if OUT_FBX:
-        export_fbx(rig, mannequin, OUT_FBX)
+        export_fbx(rig, [mannequin, staff], OUT_FBX)
 
 
 main()

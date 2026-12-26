@@ -337,7 +337,7 @@ namespace PutMastera.EditorTools
             animator.applyRootMotion = false;
             animator.runtimeAnimatorController = null;
 
-            var skin = instance.GetComponentInChildren<SkinnedMeshRenderer>();
+            var skin = instance.GetComponentsInChildren<SkinnedMeshRenderer>(true).FirstOrDefault(r => r.name == "Mannequin_Mesh");
             if (skin != null)
             {
                 skin.sharedMaterial = look.Body;
@@ -356,13 +356,13 @@ namespace PutMastera.EditorTools
                 guard = bar.GetComponent<Renderer>();
             }
 
-            var hand = FindDeep(instance.transform, "DEF-hand.R");
-            if (look.Staff != null && hand != null)
+            // Посох — меш модели на правой кисти (ArtSource/Blender/build_mannequin.py); у бойца без посоха скрыт.
+            var staffMesh = instance.GetComponentsInChildren<SkinnedMeshRenderer>(true).FirstOrDefault(r => r.name == StaffGrip.StaffMeshName);
+            if (staffMesh != null)
             {
-                var staff = CreatePrimitive(PrimitiveType.Cylinder, "Staff", hand, look.Staff, keepCollider: false);
-                staff.transform.SetPositionAndRotation(hand.position + visual.forward * 0.03f,
-                    visual.rotation * Quaternion.Euler(25f, 0f, 0f));
-                SetWorldScale(staff.transform, new Vector3(0.05f, 0.95f, 0.05f));
+                staffMesh.gameObject.SetActive(look.Staff != null);
+                staffMesh.sharedMaterial = look.Staff;
+                staffMesh.updateWhenOffscreen = true;
             }
 
             var driver = instance.AddComponent<FighterAnimationDriver>();
@@ -370,6 +370,8 @@ namespace PutMastera.EditorTools
             SetReference(driver, "animationSet", look.Animations);
             // После анимации: взгляд на соперника, затем стопы на пол (этап 9А).
             SetReference(instance.AddComponent<LookAtOpponent>(), "fighter", fighter);
+            if (look.Staff != null && staffMesh != null)
+                SetReference(instance.AddComponent<StaffGrip>(), "fighter", fighter);
             SetReference(instance.AddComponent<FootGrounding>(), "fighter", fighter);
             return instance;
         }

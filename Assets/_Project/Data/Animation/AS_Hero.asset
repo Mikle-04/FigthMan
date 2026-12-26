@@ -16,6 +16,7 @@ MonoBehaviour:
   walkForward: {fileID: -203655887218126122, guid: e1ad9ab39460583438f78638c04317ef, type: 3}
   walkBackward: {fileID: -203655887218126122, guid: bfdbe29abd1cc0c408d78b5d773d1fcb, type: 3}
   crouch: {fileID: -203655887218126122, guid: e67888d482f9a7541abadc10563e6a81, type: 3}
+  upperBodyStance: {fileID: 0}
   jump: {fileID: -203655887218126122, guid: 97cf7bef88ea5614990adcdef69710a9, type: 3}
   dash: {fileID: 0}
   dodgeBack: {fileID: -203655887218126122, guid: c573d2d8bbef65947b45db2f903d8eab, type: 3}
@@ -27,9 +28,9 @@ MonoBehaviour:
   hitHigh: {fileID: -203655887218126122, guid: 85c679453dd5b1b419815ba4ffc0b84f, type: 3}
   hitLow: {fileID: -203655887218126122, guid: 032251560cfc6f84392f64a76cc3cfc0, type: 3}
   hitBody: {fileID: -203655887218126122, guid: 032251560cfc6f84392f64a76cc3cfc0, type: 3}
-  hitHeavy: {fileID: -203655887218126122, guid: c051f4c670978f943b8e84cbafdf9373, type: 3}
+  hitHeavy: {fileID: 4061839508520268033, guid: c051f4c670978f943b8e84cbafdf9373, type: 3}
   stagger: {fileID: -203655887218126122, guid: 0fef41d94b9855c4ea2f0054c0721ee9, type: 3}
-  guardBroken: {fileID: -203655887218126122, guid: c051f4c670978f943b8e84cbafdf9373, type: 3}
+  guardBroken: {fileID: 4061839508520268033, guid: c051f4c670978f943b8e84cbafdf9373, type: 3}
   defeated: {fileID: -203655887218126122, guid: 120d5f3006192aa4ea51002d670c71bc, type: 3}
   grab: {fileID: 4061839508520268033, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
   throwForward: {fileID: 4061839508520268033, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}

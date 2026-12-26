@@ -44,6 +44,7 @@ namespace PutMastera.EditorTools
             ("Sweep Fall", "Swept", 0.42f, 1f, false, false),
             ("Sweep Fall", "Thrown Fall", 0.40f, 0.62f, false, false),
             ("Knocked Out", "Lying", 0.62f, 0.72f, true, false),
+            ("Stumble Backwards", "Stagger Back", 0.05f, 0.30f, false, false), // шаткий отход назад, без падения
         };
 
         private static bool IsLooping(string clipName)
