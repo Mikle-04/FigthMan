@@ -205,23 +205,63 @@ namespace PutMastera.EditorTools
             }
         }
 
+        private const string SkyHdri = "Assets/_Project/Art/Environment/Sky/kloofendal_48d_partly_cloudy_puresky_4k.hdr";
+
+        /// <summary>
+        /// Небо: панорама Poly Haven «kloofendal_48d_partly_cloudy_puresky» (CC0) — синее небо с кучевыми облаками.
+        /// Поворот −84° ставит солнце панорамы (u = 0,595, высота 47,7°) по азимуту нашего солнца — облака освещены
+        /// с той же стороны, что и сцена. Нет файла — запасной градиент PutMastera/GradientSky.
+        /// </summary>
         private static Material SkyMaterial()
         {
             var path = $"{Root}/Materials/M_Dojo_Sky.mat";
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            var hdri = File.Exists(SkyHdri) ? SkyTexture() : null;
+            var shader = Shader.Find(hdri != null ? "Skybox/Panoramic" : "PutMastera/GradientSky");
             if (mat == null)
             {
-                mat = new Material(Shader.Find("PutMastera/GradientSky"));
+                mat = new Material(shader);
                 AssetDatabase.CreateAsset(mat, path);
             }
 
-            mat.SetColor("_ZenithColor", new Color(0.3f, 0.52f, 0.9f));
-            mat.SetColor("_HorizonColor", new Color(0.88f, 0.9f, 0.95f));
-            mat.SetFloat("_Exponent", 0.55f);
+            mat.shader = shader;
+            if (hdri != null)
+            {
+                mat.SetTexture("_MainTex", hdri);
+                mat.SetFloat("_Mapping", 1f);   // широта-долгота
+                mat.SetFloat("_ImageType", 0f); // 360°
+                mat.SetFloat("_Rotation", -84f);
+                mat.SetFloat("_Exposure", 0.85f);
+                mat.SetColor("_Tint", new Color(0.5f, 0.5f, 0.52f)); // множитель 2× в шейдере — это ~1
+            }
+            else
+            {
+                mat.SetColor("_ZenithColor", new Color(0.3f, 0.52f, 0.9f));
+                mat.SetColor("_HorizonColor", new Color(0.88f, 0.9f, 0.95f));
+                mat.SetFloat("_Exponent", 0.55f);
+            }
+
             EditorUtility.SetDirty(mat);
             return mat;
         }
 
+        /// <summary>Импорт панорамы: без мип-карт (нет шва на стыке), HDR-сжатие BC6H (16 МБ в видеопамяти вместо 64).</summary>
+        private static Texture2D SkyTexture()
+        {
+            if (AssetImporter.GetAtPath(SkyHdri) is TextureImporter importer &&
+                (importer.mipmapEnabled || importer.isReadable || importer.textureCompression != TextureImporterCompression.CompressedHQ))
+            {
+                importer.isReadable = false;
+                importer.mipmapEnabled = false;
+                importer.wrapModeU = TextureWrapMode.Repeat;
+                importer.wrapModeV = TextureWrapMode.Clamp;
+                importer.maxTextureSize = 4096;
+                importer.textureCompression = TextureImporterCompression.CompressedHQ;
+                importer.SaveAndReimport();
+            }
+
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(SkyHdri);
+        }
 
         // ---------------------------------------------------------------- построение
 
