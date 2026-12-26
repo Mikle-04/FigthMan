@@ -30,6 +30,7 @@ namespace PutMastera.EditorTools
     {
         private const string Root = "Assets/_Project";
         private const string ScenePath = Root + "/Scenes/TestArena.unity";
+        private const string GardenScenePath = Root + "/Scenes/DojoGarden.unity";
         private const string MaterialsFolder = Root + "/Art/Materials";
         private const string FighterDataFolder = Root + "/Data/Fighters";
         private const string MovesFolder = Root + "/Data/Moves";
@@ -44,8 +45,15 @@ namespace PutMastera.EditorTools
         private const float ArenaHalfWidth = 9f;
 
         [MenuItem("Путь мастера/Создать тестовую арену", priority = 0)]
-        public static void Build()
+        public static void Build() => BuildScene(false);
+
+        /// <summary>Та же сцена боя, окружение — «Сад при додзё» (этап 10Е). Плоскость боя и границы те же.</summary>
+        [MenuItem("Путь мастера/Создать арену «Сад при додзё»", priority = 1)]
+        public static void BuildGarden() => BuildScene(true);
+
+        private static void BuildScene(bool garden)
         {
+            var scenePath = garden ? GardenScenePath : ScenePath;
             if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
                 return;
 
@@ -146,7 +154,10 @@ namespace PutMastera.EditorTools
                 Animations = staffAnimations,
             };
 
-            CreateEnvironment(floorMat, wallMat, pillarMat);
+            if (garden)
+                DojoGarden.Create(ArenaHalfWidth);
+            else
+                CreateEnvironment(floorMat, wallMat, pillarMat);
             var fightCamera = CreateLightAndCamera();
 
             var hero = CreateFighter("Hero", -2f, heroStats, heroStyle, heroLook, null);
@@ -183,15 +194,17 @@ namespace PutMastera.EditorTools
             VisualStyle.ApplyMaterials();
             VisualStyle.ApplyShadows();
             VisualStyle.ApplySceneLighting(Object.FindAnyObjectByType<Light>(), fightCamera.GetComponent<Camera>());
+            if (garden)
+                DojoGarden.ApplyLighting(Object.FindAnyObjectByType<Light>(), fightCamera.GetComponent<Camera>());
 
             SetReferenceArray(fightCamera, "targets", hero, enemy);
             SetFloat(fightCamera, "arenaHalfWidth", ArenaHalfWidth);
 
-            EditorSceneManager.SaveScene(scene, ScenePath);
-            AddSceneToBuildSettings(ScenePath);
+            EditorSceneManager.SaveScene(scene, scenePath);
+            AddSceneToBuildSettings(scenePath, first: !garden);
             AssetDatabase.SaveAssets();
 
-            Debug.Log($"Тестовая арена создана: {ScenePath}. Нажмите Play.");
+            Debug.Log($"{(garden ? "Арена «Сад при додзё»" : "Тестовая арена")} создана: {scenePath}. Нажмите Play.");
         }
 
         private static void CreateEnvironment(Material floorMat, Material wallMat, Material pillarMat)
@@ -1370,12 +1383,12 @@ namespace PutMastera.EditorTools
             AssetDatabase.CreateFolder(parent, System.IO.Path.GetFileName(path));
         }
 
-        private static void AddSceneToBuildSettings(string path)
+        private static void AddSceneToBuildSettings(string path, bool first)
         {
             var scenes = EditorBuildSettings.scenes.ToList();
             if (scenes.Any(s => s.path == path))
                 return;
-            scenes.Insert(0, new EditorBuildSettingsScene(path, true));
+            scenes.Insert(first ? 0 : scenes.Count, new EditorBuildSettingsScene(path, true));
             EditorBuildSettings.scenes = scenes.ToArray();
         }
 
