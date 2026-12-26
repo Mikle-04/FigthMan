@@ -7,7 +7,7 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: M_Dojo_FarGreen
+  m_Name: M_Dojo_MapleLeaf
   m_Shader: {fileID: 4800000, guid: cd7533eeaf57b9f4b9eb444ff85e271f, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
@@ -28,7 +28,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: f0e06cc47c81aad4392fe2040c207675, type: 3}
+        m_Texture: {fileID: 2800000, guid: 55c0b1cfb9d0f56408c436adfca465a3, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
@@ -52,20 +52,20 @@ Material:
     - _DetailBumpScale: 1
     - _DetailScale: 2
     - _Foliage: 1
-    - _RimPower: 3.5
-    - _RimStrength: 0.25
-    - _Smoothness: 0.25
+    - _RimPower: 2.5
+    - _RimStrength: 0.3
+    - _Smoothness: 0.3
     - _SpecStrength: 0.03
-    - _Step1: 0.02
-    - _Step2: 0.42
-    - _StepSoftness: 0.22
+    - _Step1: -0.05
+    - _Step2: 0.35
+    - _StepSoftness: 0.12
     - _Triplanar: 0
     - _TriplanarScale: 1
     - _VertexAO: 1
     m_Colors:
-    - _BaseColor: {r: 0.86, g: 0.94, b: 0.96, a: 1}
-    - _MidTint: {r: 0.86, g: 0.78, b: 0.9, a: 1}
+    - _BaseColor: {r: 1.08, g: 1.04, b: 1, a: 1}
+    - _MidTint: {r: 0.8, g: 0.68, b: 0.78, a: 1}
     - _RimColor: {r: 1, g: 0.96, b: 0.9, a: 1}
-    - _ShadowTint: {r: 0.46, g: 0.42, b: 0.72, a: 1}
+    - _ShadowTint: {r: 0.42, g: 0.3, b: 0.55, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

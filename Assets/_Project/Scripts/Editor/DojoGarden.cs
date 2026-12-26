@@ -34,7 +34,6 @@ namespace PutMastera.EditorTools
             EnsureFolder(Root + "/Textures");
             var env = new GameObject("Environment (Сад при додзё)").transform;
             Built.Clear();
-            var farGreen = Surface("FarGreen");
             var stone = Surface("Foundation");
 
             // Земля — газон; под бойцами — каменная кладка из крупных плит с бордюром, дорожка к ступеням зала.
@@ -64,7 +63,7 @@ namespace PutMastera.EditorTools
                 Tree(env, "Maple_A", new Vector3(16.5f, 0f, 6.1f), 1.1f, 140f),
                 // За стеной сада: красные кроны поверх черепичного гребня — цвет в глубине кадра.
                 Tree(env, "Maple_B", new Vector3(-12.8f, 0f, 11f), 1.35f, 200f),
-                Tree(env, "Maple_A", new Vector3(12f, 0f, 11.5f), 1.3f, 60f),
+                Tree(env, "Maple_A", new Vector3(13.6f, 0f, 11.5f), 1.2f, 60f),
                 Tree(env, "Maple_A", new Vector3(-19f, 0f, 10.5f), 1.2f, 300f),
                 Tree(env, "Maple_B", new Vector3(19.5f, 0f, 10f), 1.25f, 10f),
             };
@@ -134,12 +133,15 @@ namespace PutMastera.EditorTools
             Prop(env, "Bush_A", new Vector3(-7.6f, 0f, -4.4f), 1.2f, 0f);
             Prop(env, "Bush_B", new Vector3(8.1f, 0f, -4.7f), 1.1f, 60f);
 
-            // Задник: дальняя линия деревьев за залом и стеной, уходит в дымку, тень не бросает.
-            var treeLine = Prop(env, "TreeLine", new Vector3(0f, 3.4f, 19f), 1.5f, 0f);
-            foreach (var r in treeLine != null ? treeLine.GetComponentsInChildren<Renderer>() : new Renderer[0])
+            // Задник: ряд зелёных деревьев за стеной (за залом — дальше), уходит в дымку, тень не бросает.
+            for (var i = 0; i < 12; i++)
             {
-                r.sharedMaterials = r.sharedMaterials.Select(_ => farGreen).ToArray();
-                r.shadowCastingMode = ShadowCastingMode.Off;
+                var gx = -24f + i * 4.4f + ((float)rng.NextDouble() - 0.5f) * 1.6f;
+                var gz = (Mathf.Abs(gx) < 10.5f ? 17.5f : 13.5f) + (float)rng.NextDouble() * 2.5f;
+                var green = Prop(env, i % 2 == 0 ? "GreenTree_A" : "GreenTree_B", new Vector3(gx, 0f, gz),
+                    1.1f + (float)rng.NextDouble() * 0.35f, (float)rng.NextDouble() * 360f);
+                foreach (var r in green != null ? green.GetComponentsInChildren<Renderer>() : new Renderer[0])
+                    r.shadowCastingMode = ShadowCastingMode.Off;
             }
 
             CheckClearance(hall, trees);
@@ -356,7 +358,9 @@ namespace PutMastera.EditorTools
                 "BushLeaves" => Volume(VertexAO(Foliage(name, new Color(1.12f, 1.12f, 1.1f), LeafCards("Bush", BushPalette, 47)))),
                 "GrassBlades" => Foliage(name, new Color(0.72f, 0.8f, 0.66f), GrassBlades()),
                 "FallenLeaf" => Foliage(name, new Color(0.92f, 0.9f, 0.88f), LeafAtlas()),
-                "FarGreen" => VertexAO(Foliage(name, new Color(0.86f, 0.94f, 0.96f), LeafCards("Bush", BushPalette, 47))),
+                // Отдельные листья клёна (атлас одиночных листьев): объём кроны — из нормалей и цвета вершин модели.
+                "MapleLeaf" => Volume(VertexAO(Foliage(name, new Color(1.08f, 1.04f, 1.0f), LeafAtlas()))),
+                "GreenLeaf" => Volume(VertexAO(Foliage(name, new Color(0.86f, 0.96f, 0.86f), LeafAtlas("Green", BushPalette, 6)))),
                 "ShojiPaper" => Mat(name, new Color(0.99f, 0.97f, 0.92f), (WashiTexture(), null), 0.8f, 0f),
                 _ => Mat(name, fallback == default ? Color.gray : fallback, (null, null), 1f, 0f),
             };
@@ -579,22 +583,23 @@ namespace PutMastera.EditorTools
         }
 
         /// <summary>Атлас опавших листьев 4 × 4: в каждой ячейке один пятипалый лист с черешком, цвет — из палитры клёна.</summary>
-        private static Texture2D LeafAtlas()
+        private static Texture2D LeafAtlas(string name = "Leaf", Color[] palette = null, int seed = 4)
         {
             const int size = 512, cell = size / 4;
-            var path = $"{Root}/Textures/T_Dojo_LeafAtlas.png";
+            palette ??= MaplePalette;
+            var path = name == "Leaf" ? $"{Root}/Textures/T_Dojo_LeafAtlas.png" : $"{Root}/Textures/T_Dojo_{name}LeafAtlas.png";
             var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
             if (existing != null)
                 return existing;
 
-            var rng = new System.Random(4);
+            var rng = new System.Random(seed);
             var pixels = new Color[size * size];
             for (var k = 0; k < 16; k++)
             {
                 float cx = (k % 4 + 0.5f) * cell, cy = (k / 4 + 0.5f) * cell;
                 var radius = cell * 0.36f;
                 var turn = (float)rng.NextDouble() * Mathf.PI * 2f;
-                var colour = MaplePalette[rng.Next(MaplePalette.Length)];
+                var colour = palette[rng.Next(palette.Length)];
                 var dry = 0.8f + (float)rng.NextDouble() * 0.2f;
                 for (var y = (int)(cy - cell / 2); y < (int)(cy + cell / 2); y++)
                 {
