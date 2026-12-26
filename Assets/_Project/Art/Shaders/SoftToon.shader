@@ -101,6 +101,8 @@ Shader "PutMastera/SoftToon"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fragment _ _LIGHT_COOKIES
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
@@ -214,6 +216,13 @@ Shader "PutMastera/SoftToon"
 
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 Light mainLight = GetMainLight(shadowCoord, input.positionWS, half4(1, 1, 1, 1));
+                half indirectAO = 1;
+                #if defined(_SCREEN_SPACE_OCCLUSION)
+                    // Мягкое затенение в углах и под предметами (SSAO рендерера URP).
+                    AmbientOcclusionFactor ao = GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(input.positionCS));
+                    mainLight.color *= ao.directAmbientOcclusion;
+                    indirectAO = ao.indirectAmbientOcclusion;
+                #endif
                 half lit;
                 half3 color = Shade(mainLight, baseColor.rgb, normalWS, viewWS, lit);
 
@@ -232,7 +241,7 @@ Shader "PutMastera/SoftToon"
                 #endif
 
                 // Свет неба (сферические гармоники URP) и ободок по силуэту — со стороны света сильнее.
-                color += baseColor.rgb * SampleSH(normalWS) * _AmbientStrength * 0.6;
+                color += baseColor.rgb * SampleSH(normalWS) * _AmbientStrength * 0.6 * indirectAO;
                 half rim = pow(saturate(1 - dot(geomNormal, viewWS)), _RimPower) * _RimStrength * (0.35 + 0.65 * lit);
                 color += _RimColor.rgb * rim * mainLight.color;
 

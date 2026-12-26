@@ -120,20 +120,21 @@ namespace PutMastera.EditorTools
         public static void ApplyLighting(Light sun, Camera camera)
         {
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.62f, 0.7f, 0.82f);
-            RenderSettings.ambientEquatorColor = new Color(0.62f, 0.6f, 0.56f);
-            RenderSettings.ambientGroundColor = new Color(0.46f, 0.41f, 0.34f); // светлый песок подсвечивает снизу
+            // Стиль по референсам владельца: тёплое солнце, холодный сине-фиолетовый свет неба в тенях.
+            RenderSettings.ambientSkyColor = new Color(0.55f, 0.63f, 0.88f);
+            RenderSettings.ambientEquatorColor = new Color(0.72f, 0.64f, 0.7f);
+            RenderSettings.ambientGroundColor = new Color(0.56f, 0.47f, 0.4f); // светлый песок подсвечивает снизу
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = new Color(0.78f, 0.83f, 0.87f);
+            RenderSettings.fogColor = new Color(0.8f, 0.85f, 0.93f);
             RenderSettings.fogStartDistance = 18f;
             RenderSettings.fogEndDistance = 60f;
 
             if (sun != null)
             {
                 sun.transform.rotation = Quaternion.Euler(48f, 25f, 0f);
-                sun.color = new Color(1f, 0.96f, 0.88f);
-                sun.intensity = 1.25f;
+                sun.color = new Color(1f, 0.88f, 0.72f);
+                sun.intensity = 1.5f;
                 sun.cookie = LeafCookie();
                 var data = sun.GetUniversalAdditionalLightData();
                 data.lightCookieSize = new Vector2(5f, 5f);
@@ -142,9 +143,26 @@ namespace PutMastera.EditorTools
 
             if (camera != null)
             {
-                camera.clearFlags = CameraClearFlags.SolidColor;
-                camera.backgroundColor = new Color(0.74f, 0.82f, 0.9f);
+                camera.clearFlags = CameraClearFlags.Skybox;
+                RenderSettings.skybox = SkyMaterial();
             }
+        }
+
+        private static Material SkyMaterial()
+        {
+            var path = $"{Root}/Materials/M_Dojo_Sky.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(Shader.Find("PutMastera/GradientSky"));
+                AssetDatabase.CreateAsset(mat, path);
+            }
+
+            mat.SetColor("_ZenithColor", new Color(0.3f, 0.52f, 0.9f));
+            mat.SetColor("_HorizonColor", new Color(0.88f, 0.9f, 0.95f));
+            mat.SetFloat("_Exponent", 0.55f);
+            EditorUtility.SetDirty(mat);
+            return mat;
         }
 
         private static void EnableLightCookies()
@@ -258,8 +276,8 @@ namespace PutMastera.EditorTools
             mat.SetFloat("_TriplanarScale", perMeter);
             SetKeyword(mat, "_TRIPLANAR", "_Triplanar", maps.albedo != null);
             SetKeyword(mat, "_NORMALMAP", null, maps.normal != null && bump > 0f);
-            mat.SetColor("_ShadowTint", new Color(0.66f, 0.66f, 0.76f));
-            mat.SetColor("_MidTint", new Color(0.88f, 0.87f, 0.9f));
+            mat.SetColor("_ShadowTint", new Color(0.5f, 0.5f, 0.78f));
+            mat.SetColor("_MidTint", new Color(0.84f, 0.8f, 0.92f));
             mat.SetFloat("_SpecStrength", 0.03f);
             mat.SetFloat("_RimStrength", 0.04f);
             EditorUtility.SetDirty(mat);

@@ -105,6 +105,7 @@ namespace PutMastera.EditorTools
         /// <summary>Тени для маленькой арены: дистанция 20 м, 2 каскада — чётче на бойцах (было 50 м, 4 каскада).</summary>
         public static void ApplyShadows()
         {
+            ApplyAmbientOcclusion();
             if (GraphicsSettings.defaultRenderPipeline is UniversalRenderPipelineAsset urp)
             {
                 urp.shadowDistance = 20f;
@@ -120,6 +121,23 @@ namespace PutMastera.EditorTools
                 asset.shadowDistance = 20f;
                 asset.shadowCascadeCount = 2;
                 EditorUtility.SetDirty(asset);
+            }
+        }
+
+        /// <summary>Мягкое затенение (SSAO) в рендерерах URP: сильнее и шире, чем по умолчанию, — объём в углах и под предметами.</summary>
+        public static void ApplyAmbientOcclusion()
+        {
+            foreach (var guid in AssetDatabase.FindAssets("t:UniversalRendererData", new[] { "Assets/Settings" }))
+            {
+                var data = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(AssetDatabase.GUIDToAssetPath(guid));
+                foreach (var feature in data.rendererFeatures.Where(f => f != null && f.GetType().Name == "ScreenSpaceAmbientOcclusion"))
+                {
+                    var so = new SerializedObject(feature);
+                    so.FindProperty("m_Settings.Intensity").floatValue = 1.1f;
+                    so.FindProperty("m_Settings.Radius").floatValue = 0.5f;
+                    so.FindProperty("m_Settings.DirectLightingStrength").floatValue = 0.2f;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                }
             }
         }
 
@@ -157,28 +175,41 @@ namespace PutMastera.EditorTools
 
         private static VolumeProfile GetOrCreatePostProfile()
         {
+            // Значения задаёт генератор при каждой сборке (стиль — по референсам владельца: тёплые света,
+            // холодные сине-фиолетовые тени, насыщенный цвет, мягкое свечение).
             var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(PostProfilePath);
-            if (profile != null)
-                return profile;
+            if (profile == null)
+            {
+                profile = ScriptableObject.CreateInstance<VolumeProfile>();
+                AssetDatabase.CreateAsset(profile, PostProfilePath);
+            }
 
-            profile = ScriptableObject.CreateInstance<VolumeProfile>();
-            AssetDatabase.CreateAsset(profile, PostProfilePath);
-            var tone = profile.Add<Tonemapping>(true);
-            tone.mode.Override(TonemappingMode.Neutral);
-            var bloom = profile.Add<Bloom>(true);
-            bloom.threshold.Override(1.05f);
-            bloom.intensity.Override(0.25f);
-            bloom.scatter.Override(0.6f);
-            var color = profile.Add<ColorAdjustments>(true);
-            color.contrast.Override(8f);
-            color.saturation.Override(6f);
-            var vignette = profile.Add<Vignette>(true);
-            vignette.intensity.Override(0.18f);
+            Component<Tonemapping>(profile).mode.Override(TonemappingMode.Neutral);
+            var bloom = Component<Bloom>(profile);
+            bloom.threshold.Override(0.95f);
+            bloom.intensity.Override(0.45f);
+            bloom.scatter.Override(0.7f);
+            var color = Component<ColorAdjustments>(profile);
+            color.contrast.Override(10f);
+            color.saturation.Override(18f);
+            var split = Component<SplitToning>(profile);
+            split.shadows.Override(new Color(0.36f, 0.42f, 0.62f));
+            split.highlights.Override(new Color(1f, 0.86f, 0.7f));
+            split.balance.Override(-15f);
+            var vignette = Component<Vignette>(profile);
+            vignette.intensity.Override(0.2f);
             vignette.smoothness.Override(0.5f);
-            foreach (var component in profile.components)
-                AssetDatabase.AddObjectToAsset(component, profile);
             EditorUtility.SetDirty(profile);
             return profile;
+        }
+
+        private static T Component<T>(VolumeProfile profile) where T : VolumeComponent
+        {
+            if (profile.TryGet<T>(out var existing))
+                return existing;
+            var component = profile.Add<T>(true);
+            AssetDatabase.AddObjectToAsset(component, profile);
+            return component;
         }
     }
 }
