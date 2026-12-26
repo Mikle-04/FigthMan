@@ -14,6 +14,10 @@ Shader "PutMastera/SoftToon"
         _BumpScale ("Сила рельефа", Range(0, 2)) = 1
         [Toggle(_TRIPLANAR)] _Triplanar ("Мировая проекция (окружение без развёртки)", Float) = 0
         _TriplanarScale ("Повторов текстуры на метр", Range(0.05, 4)) = 0.5
+        [Toggle(_DETAIL)] _Detail ("Рельеф сверху (грабли по песку)", Float) = 0
+        [Normal] _DetailBumpMap ("Рельеф сверху: нормали", 2D) = "bump" {}
+        _DetailBumpScale ("Рельеф сверху: сила", Range(0, 3)) = 1
+        _DetailScale ("Рельеф сверху: повторов на метр", Range(0.1, 8)) = 2
 
         [Header(Light steps)]
         _ShadowTint ("Тень: оттенок", Color) = (0.62, 0.58, 0.66, 1)
@@ -60,12 +64,16 @@ Shader "PutMastera/SoftToon"
             float4 _BumpMap_ST;
             half _BumpScale;
             float _TriplanarScale;
+            half _DetailBumpScale;
+            float _DetailScale;
         CBUFFER_END
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
         TEXTURE2D(_BumpMap);
         SAMPLER(sampler_BumpMap);
+        TEXTURE2D(_DetailBumpMap);
+        SAMPLER(sampler_DetailBumpMap);
 
         half4 SampleBase(float2 uv)
         {
@@ -89,6 +97,7 @@ Shader "PutMastera/SoftToon"
             #pragma shader_feature_local _ALPHATEST_ON
             #pragma shader_feature_local _NORMALMAP
             #pragma shader_feature_local _TRIPLANAR
+            #pragma shader_feature_local _DETAIL
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
@@ -149,6 +158,11 @@ Shader "PutMastera/SoftToon"
                     half3 tX = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uvX), _BumpScale);
                     half3 tY = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uvY), _BumpScale);
                     half3 tZ = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uvZ), _BumpScale);
+                    #if defined(_DETAIL)
+                        // Деталь только на верхней проекции (песок), в мировых метрах, независимо от основной фактуры.
+                        half3 d = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailBumpMap, sampler_DetailBumpMap, positionWS.xz * _DetailScale), _DetailBumpScale);
+                        tY = half3(tY.xy + d.xy, tY.z * d.z);
+                    #endif
                     tX = half3(tX.xy + n.zy, abs(tX.z) * n.x);
                     tY = half3(tY.xy + n.xz, abs(tY.z) * n.y);
                     tZ = half3(tZ.xy + n.xy, abs(tZ.z) * n.z);

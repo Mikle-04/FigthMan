@@ -12,6 +12,7 @@ Material:
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:
+  - _DETAIL
   - _NORMALMAP
   - _TRIPLANAR
   m_InvalidKeywords: []
@@ -33,6 +34,10 @@ Material:
         m_Texture: {fileID: 2800000, guid: 10a83130030a0bb4391ca62c77568567, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _DetailBumpMap:
+        m_Texture: {fileID: 2800000, guid: be61e1da37eb12d4ebf55673ba6574b8, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _AlphaClip: 0
@@ -40,6 +45,9 @@ Material:
     - _BumpScale: 0.8
     - _Cull: 2
     - _Cutoff: 0.5
+    - _Detail: 1
+    - _DetailBumpScale: 1.4
+    - _DetailScale: 2
     - _RimPower: 3.5
     - _RimStrength: 0.08
     - _Smoothness: 0.25
@@ -48,7 +56,7 @@ Material:
     - _Step2: 0.42
     - _StepSoftness: 0.12
     - _Triplanar: 1
-    - _TriplanarScale: 0.35
+    - _TriplanarScale: 0.5
     m_Colors:
     - _BaseColor: {r: 1.08, g: 1.07, b: 1.05, a: 1}
     - _MidTint: {r: 0.86, g: 0.84, b: 0.86, a: 1}

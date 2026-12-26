@@ -48,6 +48,8 @@ namespace PutMastera.EditorTools
             const float wallZ = 7.2f;
             const float halfLength = 14f;
             Box(env, "Engawa", deckWood, new Vector3(0f, 0.42f, 6.1f), new Vector3(halfLength * 2f, 0.1f, 1.5f));
+            // Каменный фундамент под верандой — вместо тёмной пустоты между опорами.
+            Box(env, "Foundation", Surface("Foundation"), new Vector3(0f, 0.185f, 6.55f), new Vector3(halfLength * 2f, 0.37f, 1.4f));
             Box(env, "Wall", plaster, new Vector3(0f, 1.95f, wallZ), new Vector3(halfLength * 2f, 3.0f, 0.25f));
             for (var x = -halfLength; x <= halfLength + 0.01f; x += 2.8f)
             {
@@ -216,19 +218,22 @@ namespace PutMastera.EditorTools
             var leaves = LeafTextures();
             var m = name switch
             {
-                "Sand" => Mat(name, new Color(1.08f, 1.07f, 1.05f), PolyHaven("stadium_limestone_gravel_floor", "2k"), 0.35f, 0.8f),
+                "Sand" => Rake(Mat(name, new Color(1.08f, 1.07f, 1.05f), PolyHaven("stadium_limestone_gravel_floor", "2k"), 0.5f, 0.8f)),
                 "Plaster" => Mat(name, new Color(1.02f, 1.0f, 0.97f), PolyHaven("white_stucco"), 0.5f, 0.7f),
-                "DarkWood" => Mat(name, new Color(0.62f, 0.55f, 0.5f), PolyHaven("dark_wooden_planks"), 0.6f, 1f),
-                "DeckWood" => Mat(name, new Color(0.85f, 0.74f, 0.62f), PolyHaven("hinoki_planks"), 0.6f, 1f),
-                "RoofTile" => Mat(name, new Color(0.66f, 0.72f, 0.82f), PolyHaven("grey_roof_tiles"), 0.6f, 1.2f),
-                "Bark" => Mat(name, new Color(0.9f, 0.82f, 0.78f), PolyHaven("trident_maple_bark"), 1.2f, 1.2f),
-                "Stone" => Mat(name, new Color(0.95f, 0.94f, 0.9f), PolyHaven("rock_boulder_dry"), 0.7f, 1.2f),
-                "Bamboo" => Mat(name, new Color(0.95f, 0.9f, 0.68f), PolyHaven("bamboo_veneer"), 1.5f, 0.8f),
+                "DarkWood" => Mat(name, new Color(0.62f, 0.55f, 0.5f), PolyHaven("dark_wooden_planks"), 0.5f, 1f),
+                "DeckWood" => Mat(name, new Color(0.85f, 0.74f, 0.62f), PolyHaven("hinoki_planks"), 0.53f, 1f),
+                "RoofTile" => Mat(name, new Color(0.85f, 0.88f, 0.94f), PolyHaven("grey_roof_tiles_02"), 0.67f, 1.2f),
+                "Bark" => Mat(name, new Color(0.9f, 0.82f, 0.78f), PolyHaven("trident_maple_bark"), 0.56f, 1.2f),
+                "Stone" => Mat(name, new Color(0.95f, 0.94f, 0.9f), PolyHaven("rock_boulder_dry"), 0.56f, 1.2f),
+                // Фонарь — тёсаный камень: та же фактура мельче и серее (без «мраморных» разводов).
+                "CarvedStone" => Mat(name, new Color(0.8f, 0.82f, 0.84f), PolyHaven("rock_boulder_dry"), 1.6f, 0.8f),
+                "Foundation" => Mat(name, new Color(0.95f, 0.95f, 0.95f), PolyHaven("japanese_stone_wall"), 0.53f, 1.2f),
+                "Bamboo" => Mat(name, new Color(0.95f, 0.9f, 0.68f), PolyHaven("bamboo_veneer"), 1f, 0.8f),
                 "MapleRed" => Mat(name, new Color(0.86f, 0.24f, 0.13f), leaves, 1.6f, 1f),
                 "MapleOrange" => Mat(name, new Color(0.98f, 0.52f, 0.18f), leaves, 1.6f, 1f),
                 "Bush" => Mat(name, new Color(0.32f, 0.47f, 0.26f), leaves, 2.2f, 1f),
                 "FarGreen" => Mat(name, new Color(0.44f, 0.56f, 0.44f), leaves, 0.5f, 0.5f),
-                "ShojiPaper" => Mat(name, new Color(0.97f, 0.95f, 0.89f), (null, null), 1f, 0f),
+                "ShojiPaper" => Mat(name, new Color(0.99f, 0.97f, 0.92f), (WashiTexture(), null), 0.8f, 0f),
                 _ => Mat(name, fallback == default ? Color.gray : fallback, (null, null), 1f, 0f),
             };
             Built[name] = m;
@@ -258,6 +263,16 @@ namespace PutMastera.EditorTools
             mat.SetFloat("_SpecStrength", 0.03f);
             mat.SetFloat("_RimStrength", 0.04f);
             EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        /// <summary>Граблёные бороздки по песку — вдоль линии боя, шаг ~6 см (своя карта нормалей, слой «Рельеф сверху»).</summary>
+        private static Material Rake(Material mat)
+        {
+            mat.SetTexture("_DetailBumpMap", RakeNormal());
+            mat.SetFloat("_DetailBumpScale", 1.4f);
+            mat.SetFloat("_DetailScale", 2f);
+            SetKeyword(mat, "_DETAIL", "_Detail", true);
             return mat;
         }
 
@@ -364,6 +379,80 @@ namespace PutMastera.EditorTools
 
             var normal = SavePng(new Texture2D(size, size, TextureFormat.RGB24, false), normals, normalPath, TextureWrapMode.Repeat, true);
             return (albedo, normal);
+        }
+
+        /// <summary>Бороздки грабель: 8 желобков на тайл (тайл 0,5 м), лёгкая волна вдоль — бесшовно.</summary>
+        private static Texture2D RakeNormal()
+        {
+            const int size = 256;
+            var path = $"{Root}/Textures/T_Dojo_Rake_N.png";
+            var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (existing != null)
+                return existing;
+
+            float Height(float u, float v)
+            {
+                var wave = Mathf.Sin(u * Mathf.PI * 2f) * 0.08f + Mathf.Sin(u * Mathf.PI * 4f + 1.3f) * 0.03f;
+                var s = Mathf.Sin((v + wave) * Mathf.PI * 2f * 8f);
+                return Mathf.Sign(s) * Mathf.Pow(Mathf.Abs(s), 0.7f); // гребни чуть площе синуса
+            }
+
+            var pixels = new Color[size * size];
+            const float e = 1f / size;
+            for (var y = 0; y < size; y++)
+            {
+                for (var x = 0; x < size; x++)
+                {
+                    float u = x * e, v = y * e;
+                    var hx = Height(u + e, v) - Height(u - e, v);
+                    var hy = Height(u, v + e) - Height(u, v - e);
+                    var n = new Vector3(-hx * 1.2f, -hy * 1.2f, 1f).normalized;
+                    pixels[y * size + x] = new Color(n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f);
+                }
+            }
+
+            return SavePng(new Texture2D(size, size, TextureFormat.RGB24, false), pixels, path, TextureWrapMode.Repeat, true);
+        }
+
+        /// <summary>Бумага васи для сёдзи: мягкая облачность и длинные светлые/тёмные волокна, бесшовно.</summary>
+        private static Texture2D WashiTexture()
+        {
+            const int size = 512;
+            var path = $"{Root}/Textures/T_Dojo_Washi.png";
+            var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (existing != null)
+                return existing;
+
+            var rng = new System.Random(21);
+            var tone = new float[size * size];
+            for (var y = 0; y < size; y++)
+            {
+                for (var x = 0; x < size; x++)
+                {
+                    float u = x / (float)size * Mathf.PI * 2f, v = y / (float)size * Mathf.PI * 2f;
+                    tone[y * size + x] = 0.93f + 0.025f * Mathf.Sin(u * 3f + Mathf.Sin(v * 2f)) * Mathf.Sin(v * 4f + 0.7f)
+                                               + 0.015f * Mathf.Sin(u * 9f + v * 5f);
+                }
+            }
+
+            for (var f = 0; f < 700; f++)
+            {
+                float x = (float)rng.NextDouble() * size, y = (float)rng.NextDouble() * size;
+                var angle = (float)rng.NextDouble() * Mathf.PI * 2f;
+                var length = 20 + rng.Next(70);
+                var shade = rng.NextDouble() < 0.7 ? 0.05f : -0.06f;
+                for (var t = 0; t < length; t++)
+                {
+                    angle += ((float)rng.NextDouble() - 0.5f) * 0.25f; // волокно чуть вьётся
+                    x += Mathf.Cos(angle);
+                    y += Mathf.Sin(angle);
+                    var i = ((int)y % size + size) % size * size + ((int)x % size + size) % size;
+                    tone[i] = Mathf.Clamp01(tone[i] + shade);
+                }
+            }
+
+            return SavePng(new Texture2D(size, size, TextureFormat.RGB24, false),
+                tone.Select(v => new Color(v, v, v)).ToArray(), path, TextureWrapMode.Repeat, false);
         }
 
         /// <summary>Тени листвы для солнца: светлое поле с мягкими тёмными пятнами, бесшовное (пятна переносятся через край).</summary>

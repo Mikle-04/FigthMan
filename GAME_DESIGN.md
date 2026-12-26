@@ -385,5 +385,5 @@
 |---|---|---|---|
 | MPFB 2.0.18 (аддон Blender) | extensions.blender.org/add-ons/mpfb | код GPL-3.0; базовая сетка, морфы, системные материалы — CC0 | генерация героя (10А) |
 | MakeHuman system assets (волосы, брови, ресницы, глаза, кожа, прокси, системная одежда) | files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip (страница static.makehumancommunity.org/assets/assetpacks.html: «System assets, shared under CC0») | CC0 | волосы, брови, ресницы, глаза, временная одежда героя |
-| Poly Haven, фактуры (цвет + нормали, jpg 1k/2k): stadium_limestone_gravel_floor, white_stucco, dark_wooden_planks, hinoki_planks, grey_roof_tiles, trident_maple_bark, rock_boulder_dry, bamboo_veneer | polyhaven.com/a/<имя> (api.polyhaven.com) | CC0 | арена «Сад при додзё» (10Е): песок, стена, балки, веранда, крыша, кора, камни, бамбук |
+| Poly Haven, фактуры (цвет + нормали, jpg 1k/2k): stadium_limestone_gravel_floor, white_stucco, dark_wooden_planks, hinoki_planks, grey_roof_tiles_02, trident_maple_bark, japanese_stone_wall, rock_boulder_dry, bamboo_veneer | polyhaven.com/a/<имя> (api.polyhaven.com) | CC0 | арена «Сад при додзё» (10Е): песок, стена, балки, веранда, крыша, кора, камни, бамбук |
 | Клипы Mixamo | mixamo.com (аккаунт владельца) | условия Adobe; исходные FBX не распространяются (в .gitignore) | анимации |

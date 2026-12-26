@@ -92,6 +92,10 @@ def maple(name, seed, height=3.2):
     def grow(start, direction, length, radius, depth):
         end = start + direction.normalized() * length
         bark_faces.extend(segment(bm, start, end, radius, radius * 0.72, 10 if depth < 2 else 6))
+        # Сустав в начале ветви: без него на стыке сегментов видна ступенька.
+        joint = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=radius * 1.02)
+        bmesh.ops.translate(bm, vec=start, verts=joint["verts"])
+        bark_faces.extend({f for v in joint["verts"] for f in v.link_faces})
         if depth >= 2:
             nodes.append(end)  # листва и вдоль ветвей — крона ярусная, не «шапка»
         if depth >= 4 or length < 0.28:
@@ -141,7 +145,7 @@ def lantern():
     cyl(1.18, 0.22, 0.46, 0.06)         # крыша
     res = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=0.07)
     bmesh.ops.translate(bm, vec=Vector((0, 0, 1.44)), verts=res["verts"])
-    return new_object("Lantern", bm, [MAT["Stone"]])
+    return new_object("Lantern", bm, [MAT["CarvedStone"]])
 
 
 def rock(name, seed, size):
@@ -216,6 +220,7 @@ MAT = {
     "MapleRed": material("MapleRed", (0.72, 0.18, 0.1)),
     "MapleOrange": material("MapleOrange", (0.86, 0.42, 0.14)),
     "Stone": material("Stone", (0.55, 0.54, 0.5)),
+    "CarvedStone": material("CarvedStone", (0.6, 0.6, 0.58)),
     "Bush": material("Bush", (0.24, 0.36, 0.2)),
     "Bamboo": material("Bamboo", (0.63, 0.6, 0.38)),
     "DarkWood": material("DarkWood", (0.22, 0.16, 0.12)),
