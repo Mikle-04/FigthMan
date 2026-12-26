@@ -202,6 +202,9 @@ namespace PutMastera.EditorTools
             {
                 camera.clearFlags = CameraClearFlags.Skybox;
                 RenderSettings.skybox = SkyMaterial();
+                // Облака медленно плывут (поворот панорамы в игре, ассет неба не меняется).
+                if (camera.GetComponent<PutMastera.Effects.SkyDrift>() == null)
+                    camera.gameObject.AddComponent<PutMastera.Effects.SkyDrift>();
             }
         }
 
