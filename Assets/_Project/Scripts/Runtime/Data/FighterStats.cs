@@ -95,6 +95,16 @@ namespace PutMastera.Data
         [Tooltip("Рост в приседе, м. Высокие удары выше этого проходят сверху.")]
         [Min(0.3f)] public float crouchingHeight = 1.15f;
 
+        [Header("Зоны тела (этап 10В), доли высоты хёртбокса")]
+        [Tooltip("Стоя: корпус начинается с этой доли (ниже — ноги). Замер по тазу боевой стойки: 0,82 м из 1,8.")]
+        [Range(0f, 1f)] public float bodyZoneFrom = 0.455f;
+        [Tooltip("Стоя: голова начинается с этой доли. Замер по шее: 1,39 м из 1,8.")]
+        [Range(0f, 1f)] public float headZoneFrom = 0.775f;
+        [Tooltip("В приседе: корпус с этой доли. Замер по тазу: 0,50 м из 1,15.")]
+        [Range(0f, 1f)] public float crouchBodyZoneFrom = 0.43f;
+        [Tooltip("В приседе: голова с этой доли. Замер по шее: 1,03 м из 1,15.")]
+        [Range(0f, 1f)] public float crouchHeadZoneFrom = 0.9f;
+
         [Header("Визуал")]
         [Tooltip("Скорость разворота модели к сопернику, градусов в секунду. Логика поворачивается сразу, модель — плавно.")]
         [Min(1f)] public float visualTurnSpeed = 900f;

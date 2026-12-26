@@ -25,6 +25,7 @@ namespace PutMastera.EditorTools
     /// чтобы не терять ваши правки в Inspector.
     /// Для запуска из командной строки: -executeMethod PutMastera.EditorTools.TestArenaBuilder.Build
     /// </summary>
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup] // статическое — неизменяемые таблицы
     public static class TestArenaBuilder
     {
         private const string Root = "Assets/_Project";
@@ -166,6 +167,9 @@ namespace PutMastera.EditorTools
             SetReference(overlay, "fightCamera", fightCamera);
             SetReferenceArray(overlay, "difficulties", staffAiEasy, staffAi, staffAiHard);
             SetReference(overlay, "autoplayProfile", heroAi);
+            var contactView = systems.AddComponent<ContactDebugView>(); // отладка контакта (10В), видна с панелью F1
+            SetReference(contactView, "simulation", simulation);
+            SetReference(contactView, "overlay", overlay);
             var hitFeedback = systems.AddComponent<HitFeedback>();
             SetReference(hitFeedback, "simulation", simulation);
             SetReference(hitFeedback, "fightCamera", fightCamera);
@@ -852,6 +856,8 @@ namespace PutMastera.EditorTools
             }
 
             AssignThrows(style, hipThrow, backThrow, redirect);
+            AssignLimbs(style.moves);
+            ApplyMeasuredHitboxes(style.moves);
             if (style.gamepadBindings == null)
             {
                 style.gamepadBindings = GetOrCreateHeroBindings(jab, cross, leadKick, highKick, crouchPunch, crouchCross, lowKickLeft, lowKick,
@@ -987,6 +993,7 @@ namespace PutMastera.EditorTools
             }
 
             AssignThrows(style, shove, null, null);
+            AssignLimbs(style.moves);
             return style;
         }
 
@@ -1054,6 +1061,65 @@ namespace PutMastera.EditorTools
             };
             AssetDatabase.CreateAsset(profile, path);
             return profile;
+        }
+
+        /// <summary>
+        /// Хитбоксы по замеру анимации (этап 10В): бьющая кость в активных кадрах (pm_measure — README, «Попадания»).
+        /// Правый край — кончик конечности (+8 см кулак, +12 см стопа) + 4 см; ширина 0,28 (руки, локти, колено) / 0,32 (ноги);
+        /// высота — путь конечности в активных кадрах ± 8 см. Применяется один раз (hitboxFromAnimation), правки не перезаписываются.
+        /// </summary>
+        private static readonly Dictionary<string, (float x, float y, float w, float h)> MeasuredHitboxes =
+            new Dictionary<string, (float x, float y, float w, float h)>
+        {
+            ["MV_Hero_Jab"] = (0.63f, 1.415f, 0.28f, 0.21f), ["MV_Hero_Cross"] = (0.58f, 1.445f, 0.28f, 0.23f),
+            ["MV_Hero_FrontKick"] = (0.96f, 1.105f, 0.32f, 0.39f), ["MV_Hero_LeadKick"] = (1.04f, 1.17f, 0.32f, 0.32f),
+            ["MV_Hero_HighKick"] = (1.04f, 1.165f, 0.32f, 0.33f), ["MV_Hero_CrouchPunch"] = (0.64f, 0.92f, 0.28f, 0.2f),
+            ["MV_Hero_CrouchCross"] = (0.40f, 0.96f, 0.28f, 0.26f), ["MV_Hero_LowKick"] = (0.77f, 0.39f, 0.32f, 0.2f),
+            ["MV_Hero_LowKickLeft"] = (0.77f, 0.39f, 0.32f, 0.2f), ["MV_Hero_Sweep"] = (1.2f, 0.5f, 0.32f, 0.4f),
+            ["MV_Hero_Hook"] = (0.43f, 1.515f, 0.28f, 0.2f), ["MV_Hero_RightHook"] = (0.43f, 1.515f, 0.28f, 0.2f),
+            ["MV_Hero_LeftElbow"] = (0.41f, 1.305f, 0.28f, 0.31f), ["MV_Hero_Elbow"] = (0.41f, 1.30f, 0.28f, 0.32f),
+            ["MV_Hero_Roundhouse"] = (0.98f, 1.525f, 0.32f, 0.2f), ["MV_Hero_RightRoundhouse"] = (0.98f, 1.525f, 0.32f, 0.2f),
+            ["MV_Hero_Uppercut"] = (0.44f, 1.205f, 0.28f, 0.43f), ["MV_Hero_Knee"] = (0.54f, 1.24f, 0.28f, 0.2f),
+        };
+
+        private static void ApplyMeasuredHitboxes(IEnumerable<MoveData> moves)
+        {
+            foreach (var move in moves)
+            {
+                if (move == null || move.hitboxFromAnimation || !MeasuredHitboxes.TryGetValue(move.name, out var box))
+                    continue;
+                move.hitboxOffset = new Vector2(box.x, box.y);
+                move.hitboxSize = new Vector2(box.w, box.h);
+                move.hitboxFromAnimation = true;
+                EditorUtility.SetDirty(move);
+            }
+        }
+
+        /// <summary>Чем бьёт каждый приём (этап 10В) — по этой кости меряется визуальный контакт. Пустые поля заполняются, заданные не трогаются.</summary>
+        private static readonly Dictionary<string, StrikingLimb> Limbs = new Dictionary<string, StrikingLimb>
+        {
+            ["MV_Hero_Jab"] = StrikingLimb.LeftHand, ["MV_Hero_Cross"] = StrikingLimb.RightHand,
+            ["MV_Hero_FrontKick"] = StrikingLimb.RightFoot, ["MV_Hero_LeadKick"] = StrikingLimb.LeftFoot,
+            ["MV_Hero_HighKick"] = StrikingLimb.RightFoot, ["MV_Hero_CrouchPunch"] = StrikingLimb.LeftHand,
+            ["MV_Hero_CrouchCross"] = StrikingLimb.RightHand, ["MV_Hero_LowKick"] = StrikingLimb.RightFoot,
+            ["MV_Hero_LowKickLeft"] = StrikingLimb.LeftFoot, ["MV_Hero_Sweep"] = StrikingLimb.RightFoot,
+            ["MV_Hero_Hook"] = StrikingLimb.LeftHand, ["MV_Hero_RightHook"] = StrikingLimb.RightHand,
+            ["MV_Hero_LeftElbow"] = StrikingLimb.LeftElbow, ["MV_Hero_Elbow"] = StrikingLimb.RightElbow,
+            ["MV_Hero_Roundhouse"] = StrikingLimb.LeftFoot, ["MV_Hero_RightRoundhouse"] = StrikingLimb.RightFoot,
+            ["MV_Hero_Uppercut"] = StrikingLimb.LeftHand, ["MV_Hero_Knee"] = StrikingLimb.RightKnee,
+            ["MV_Staff_Thrust"] = StrikingLimb.Weapon, ["MV_Staff_Swing"] = StrikingLimb.Weapon, ["MV_Staff_Sweep"] = StrikingLimb.Weapon,
+        };
+
+        private static void AssignLimbs(IEnumerable<MoveData> moves)
+        {
+            foreach (var move in moves)
+            {
+                if (move != null && move.strikingLimb == StrikingLimb.None && Limbs.TryGetValue(move.name, out var limb))
+                {
+                    move.strikingLimb = limb;
+                    EditorUtility.SetDirty(move);
+                }
+            }
         }
 
         /// <summary>Дописать связки к уже настроенным (не трогая окно и существующие).</summary>

@@ -13,11 +13,15 @@ namespace PutMastera.Fighters.States
 
         public AttackWeight HitWeight { get; private set; } = AttackWeight.Light;
 
+        /// <summary>Куда пришёлся контакт (этап 10В) — по нему выбирается реакция.</summary>
+        public HitZone Zone { get; private set; } = HitZone.Body;
+
         /// <summary>Вызывается перед ChangeState вместе с StunState.Setup.</summary>
-        public void SetImpact(AttackHeight height, AttackWeight weight)
+        public void SetImpact(AttackHeight height, AttackWeight weight, HitZone zone)
         {
             HitHeight = height;
             HitWeight = weight;
+            Zone = zone;
         }
     }
 }

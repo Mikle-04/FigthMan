@@ -58,8 +58,10 @@ namespace PutMastera.Animation
         public AnimationClip hitHigh;
         [Tooltip("Пропустил удар, сидя в приседе.")]
         public AnimationClip hitLow;
-        [Tooltip("Удар в корпус (средний и низкий).")]
+        [Tooltip("Удар в корпус.")]
         public AnimationClip hitBody;
+        [Tooltip("Удар по ногам (зона ног). Пусто — реакция корпуса.")]
+        public AnimationClip hitLegs;
         [Tooltip("Тяжёлый удар — сильнее отбрасывает.")]
         public AnimationClip hitHeavy;
         public AnimationClip stagger;

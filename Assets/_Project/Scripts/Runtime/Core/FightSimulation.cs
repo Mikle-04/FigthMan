@@ -21,10 +21,34 @@ namespace PutMastera.Core
         public readonly bool CounterHit;
         public readonly bool ParryCounter;
         public readonly bool ComboBroken;
+        /// <summary>Зона тела контакта (этап 10В).</summary>
+        public readonly HitZone Zone;
+        /// <summary>Логическая точка контакта (центр пересечения хитбокса с зоной), плоскость боя X/Y.</summary>
+        public readonly Vector2 ContactPoint;
+        /// <summary>Направление удара по X: +1 / -1 (куда смотрел атакующий).</summary>
+        public readonly int Direction;
+        /// <summary>Номер исполнения приёма: одно исполнение — не больше одного контакта.</summary>
+        public readonly int AttackInstance;
+        /// <summary>Кадр приёма в момент контакта.</summary>
+        public readonly int MoveFrame;
+        public readonly int SimulationFrame;
 
         public HitInfo(Fighter attacker, Fighter defender, MoveData move, DefenseOutcome outcome, bool defeated,
             ComboHit combo = default, HitContext context = default)
+            : this(attacker, defender, move, outcome, defeated, combo, context, default, default, 0, 0, 0)
         {
+        }
+
+        public HitInfo(Fighter attacker, Fighter defender, MoveData move, DefenseOutcome outcome, bool defeated,
+            ComboHit combo, HitContext context, HitContact contact, int direction, int attackInstance, int moveFrame,
+            int simulationFrame = 0)
+        {
+            Zone = contact.Zone;
+            ContactPoint = contact.Point;
+            Direction = direction;
+            AttackInstance = attackInstance;
+            MoveFrame = moveFrame;
+            SimulationFrame = simulationFrame;
             Attacker = attacker;
             Defender = defender;
             Move = move;
@@ -176,8 +200,9 @@ namespace PutMastera.Core
 
         private void ResolveHits(Fighter a, Fighter b)
         {
-            var attackA = ConnectingAttack(a, b);
-            var attackB = ConnectingAttack(b, a);
+            // Сначала логика: кто кого достал, в какую зону и в какой точке. Презентация (реакции, эффекты) — потом, по событию.
+            var attackA = ConnectingAttack(a, b, out var contactA);
+            var attackB = ConnectingAttack(b, a, out var contactB);
             if (attackA == null && attackB == null)
                 return;
 
@@ -192,6 +217,10 @@ namespace PutMastera.Core
             var facingB = b.Motor.Facing;
             var contextA = aHits ? ContextFor(attackA, b) : default;
             var contextB = bHits ? ContextFor(attackB, a) : default;
+            var instanceA = attackA?.InstanceId ?? 0;
+            var instanceB = attackB?.InstanceId ?? 0;
+            var frameA = attackA?.FramesInState ?? 0;
+            var frameB = attackB?.FramesInState ?? 0;
 
             if (aHits)
                 attackA.RegisterHit();
@@ -199,9 +228,9 @@ namespace PutMastera.Core
                 attackB.RegisterHit();
 
             if (aHits)
-                ApplyHit(a, b, moveA, facingA, contextA);
+                ApplyHit(a, b, moveA, facingA, contextA, contactA, instanceA, frameA);
             if (bHits)
-                ApplyHit(b, a, moveB, facingB, contextB);
+                ApplyHit(b, a, moveB, facingB, contextB, contactB, instanceB, frameB);
         }
 
         /// <summary>Контрудар — защитник в замахе своего удара; контратака — удар из окна после парирования.</summary>
@@ -213,7 +242,8 @@ namespace PutMastera.Core
             return new HitContext(counterHit, attack.IsCounterAttack);
         }
 
-        private void ApplyHit(Fighter attacker, Fighter defender, MoveData move, int attackerFacing, HitContext context)
+        private void ApplyHit(Fighter attacker, Fighter defender, MoveData move, int attackerFacing, HitContext context,
+            HitContact contact, int attackInstance, int moveFrame)
         {
             var blockCost = move.damage * defender.Stats.blockStaminaMultiplier;
             var outcome = DefenseResolver.Resolve(defender.CurrentGuard, move.height, IsInFront(attacker, defender),
@@ -237,13 +267,14 @@ namespace PutMastera.Core
                     hitstop = parryHitstop;
                     break;
                 default:
-                    combo = defender.ReceiveHit(move, attackerFacing, context);
+                    combo = defender.ReceiveHit(move, attackerFacing, context, contact.Zone);
                     hitstop = move.hitstopFrames + (context.CounterHit || context.ParryCounter ? 2 : 0);
                     break;
             }
 
             hitstopFramesLeft = Mathf.Max(hitstopFramesLeft, hitstop);
-            HitLanded?.Invoke(new HitInfo(attacker, defender, move, outcome, defender.IsDefeated, combo, context));
+            HitLanded?.Invoke(new HitInfo(attacker, defender, move, outcome, defender.IsDefeated, combo, context,
+                contact, attackerFacing, attackInstance, moveFrame, Frame));
         }
 
         /// <summary>Атакующий перед защитником (защита работает только от удара спереди).</summary>
@@ -253,14 +284,19 @@ namespace PutMastera.Core
             return Mathf.Abs(dx) < 0.01f || Mathf.Sign(dx) == defender.Motor.Facing;
         }
 
-        /// <summary>Атака attacker, которая в этом кадре достаёт defender, или null.</summary>
-        private static AttackState ConnectingAttack(Fighter attacker, Fighter defender)
+        /// <summary>
+        /// Атака attacker, которая в этом кадре достаёт defender, или null. Хитбокс — со «следом» между
+        /// логическими кадрами; контакт — с зонами тела (зона и точка). Только 60 Гц симуляции, без render FPS.
+        /// </summary>
+        private static AttackState ConnectingAttack(Fighter attacker, Fighter defender, out HitContact contact)
         {
+            contact = default;
             if (!(attacker.StateMachine.Current is AttackState attack) || !attack.IsActive)
                 return null;
+            var hitbox = attack.ContactHitbox();
             if (defender.IsDefeated || defender.IsInvulnerable)
                 return null;
-            return attack.Hitbox.Overlaps(defender.Hurtbox) ? attack : null;
+            return HitZoneRules.TryContact(hitbox, defender.HurtZones, out contact) ? attack : null;
         }
 
         private void ResolveBodies(Fighter a, Fighter b)

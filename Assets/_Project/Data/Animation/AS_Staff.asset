@@ -28,6 +28,7 @@ MonoBehaviour:
   hitHigh: {fileID: -203655887218126122, guid: 85c679453dd5b1b419815ba4ffc0b84f, type: 3}
   hitLow: {fileID: -203655887218126122, guid: 032251560cfc6f84392f64a76cc3cfc0, type: 3}
   hitBody: {fileID: -203655887218126122, guid: 032251560cfc6f84392f64a76cc3cfc0, type: 3}
+  hitLegs: {fileID: 0}
   hitHeavy: {fileID: 4061839508520268033, guid: c051f4c670978f943b8e84cbafdf9373, type: 3}
   stagger: {fileID: -203655887218126122, guid: 0fef41d94b9855c4ea2f0054c0721ee9, type: 3}
   guardBroken: {fileID: 4061839508520268033, guid: c051f4c670978f943b8e84cbafdf9373, type: 3}

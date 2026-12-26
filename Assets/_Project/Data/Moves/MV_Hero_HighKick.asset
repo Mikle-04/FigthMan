@@ -18,11 +18,13 @@ MonoBehaviour:
   direction: 0
   height: 0
   weight: 1
+  strikingLimb: 8
   startupFrames: 11
   activeFrames: 4
   recoveryFrames: 18
-  hitboxOffset: {x: 1.05, y: 1.35}
-  hitboxSize: {x: 0.55, y: 0.35}
+  hitboxOffset: {x: 1.04, y: 1.165}
+  hitboxSize: {x: 0.32, y: 0.33}
+  hitboxFromAnimation: 1
   forwardMovement: 0.1
   damage: 10
   staminaCost: 9

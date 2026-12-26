@@ -59,6 +59,19 @@ namespace PutMastera.Fighters
             }
         }
 
+        /// <summary>Зоны тела (голова / корпус / ноги) — по стойке: стоя, в приседе; в прыжке — на высоте бойца.</summary>
+        public HurtZones HurtZones
+        {
+            get
+            {
+                var low = StateMachine.Current.IsLowProfile;
+                var p = Motor.Position;
+                return low
+                    ? new HurtZones(p.x, p.y, stats.hurtboxHalfWidth, stats.crouchingHeight, stats.crouchBodyZoneFrom, stats.crouchHeadZoneFrom)
+                    : new HurtZones(p.x, p.y, stats.hurtboxHalfWidth, stats.standingHeight, stats.bodyZoneFrom, stats.headZoneFrom);
+            }
+        }
+
         /// <summary>Ввод текущего кадра симуляции.</summary>
         public FighterInputFrame CurrentInput { get; private set; }
 
@@ -192,7 +205,15 @@ namespace PutMastera.Fighters
         /// Попадание с учётом серии (ComboRules): урон и оглушение уменьшаются с длиной серии,
         /// контрудар и контратака их усиливают. Попадание по свободному бойцу начинает новую серию.
         /// </summary>
-        public ComboHit ReceiveHit(MoveData move, int attackerFacing, HitContext context)
+        public ComboHit ReceiveHit(MoveData move, int attackerFacing, HitContext context) =>
+            ReceiveHit(move, attackerFacing, context, ZoneFromHeight(move.height));
+
+        /// <summary>Без геометрии контакта (тесты, старые вызовы) — зона по заявленной высоте удара.</summary>
+        public static HitZone ZoneFromHeight(AttackHeight height) =>
+            height == AttackHeight.High ? HitZone.Head : height == AttackHeight.Low ? HitZone.Legs : HitZone.Body;
+
+        /// <summary>Попадание в зону тела (этап 10В): реакция — по зоне контакта, а не по заявленной высоте удара.</summary>
+        public ComboHit ReceiveHit(MoveData move, int attackerFacing, HitContext context, HitZone zone)
         {
             if (IsDefeated)
                 return default; // по лежащему не бьём: иначе оглушение «поднимет» его
@@ -221,7 +242,7 @@ namespace PutMastera.Fighters
             {
                 var hitstun = StateMachine.Get<HitstunState>();
                 hitstun.Setup(hit.HitstunFrames, move.hitPushback * hit.PushbackScale, attackerFacing, StateMachine.Current.IsLowProfile);
-                hitstun.SetImpact(move.height, move.weight);
+                hitstun.SetImpact(move.height, move.weight, zone);
                 StateMachine.ChangeState(FighterStateId.Hitstun);
             }
 

@@ -18,11 +18,13 @@ MonoBehaviour:
   direction: 1
   height: 1
   weight: 1
+  strikingLimb: 7
   startupFrames: 10
   activeFrames: 4
   recoveryFrames: 17
-  hitboxOffset: {x: 1.05, y: 1.1}
-  hitboxSize: {x: 0.55, y: 0.35}
+  hitboxOffset: {x: 1.04, y: 1.17}
+  hitboxSize: {x: 0.32, y: 0.32}
+  hitboxFromAnimation: 1
   forwardMovement: 0.1
   damage: 9
   staminaCost: 8
@@ -30,5 +32,9 @@ MonoBehaviour:
   blockstunFrames: 12
   hitstopFrames: 6
   hitPushback: 0.5
+  knocksDown: 0
   cancelWindowStart: -1
   cancelWindowEnd: -1
+  cancelInto: []
+  cancelOnWhiff: 0
+  chainOnly: 0

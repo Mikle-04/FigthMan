@@ -18,6 +18,7 @@ MonoBehaviour:
   direction: 0
   height: 2
   weight: 1
+  strikingLimb: 9
   startupFrames: 14
   activeFrames: 5
   recoveryFrames: 24
@@ -35,3 +36,4 @@ MonoBehaviour:
   cancelWindowEnd: -1
   cancelInto: []
   cancelOnWhiff: 0
+  chainOnly: 0

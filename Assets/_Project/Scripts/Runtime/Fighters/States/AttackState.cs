@@ -40,6 +40,30 @@ namespace PutMastera.Fighters.States
 
         public CombatBox Hitbox => Move.HitboxAt(Fighter.Motor.Position, Fighter.Motor.Facing);
 
+        /// <summary>Номер исполнения приёма (растёт с каждым началом удара) — «один контакт — одно событие».</summary>
+        public int InstanceId { get; private set; }
+
+        private int instanceCounter; // номер уникален в пределах бойца
+        private CombatBox previousActiveHitbox;
+        private bool hasPreviousActiveHitbox;
+        private int previousActiveFrame = -1;
+
+        /// <summary>
+        /// Хитбокс для проверки контакта: со второго активного кадра — «след» между прошлым и текущим
+        /// логическим кадром (быстрый удар не проскакивает цель). Вызывается симуляцией раз в кадр.
+        /// </summary>
+        public CombatBox ContactHitbox()
+        {
+            var current = Hitbox;
+            var result = hasPreviousActiveHitbox && previousActiveFrame == FramesInState - 1
+                ? HitZoneRules.Sweep(previousActiveHitbox, current)
+                : current;
+            previousActiveHitbox = current;
+            previousActiveFrame = FramesInState;
+            hasPreviousActiveHitbox = true;
+            return result;
+        }
+
         /// <summary>Вызывается перед ChangeState(Attack). counterAttack — удар начат в окне контратаки.</summary>
         public void Setup(MoveData move, bool counterAttack = false)
         {
@@ -55,6 +79,9 @@ namespace PutMastera.Fighters.States
 
         public override void Enter()
         {
+            InstanceId = ++instanceCounter;
+            hasPreviousActiveHitbox = false;
+            previousActiveFrame = -1;
             HasHit = false;
             ChainLength++;
             Fighter.Motor.VelocityX = 0f;

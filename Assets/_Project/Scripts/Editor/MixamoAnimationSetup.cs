@@ -103,7 +103,8 @@ namespace PutMastera.EditorTools
                 M("MV_Hero_FrontKick", FrontKick),
                 M("MV_Hero_LeadKick", LeadKick),
                 M("MV_Hero_LowKick", LowKick),
-                M("MV_Hero_Sweep", StaffSweep),
+                // «Leg Sweep» — удар стопой вперёд-вверх по голени (не по полу): метка — где стопа уже впереди и ниже (замер 10В).
+                M("MV_Hero_Sweep", ("Leg Sweep", 0.455f, 0.49f)),
                 // Арсенал (этап 9Б): метки попадания замерены на манекене (пик выноса / скорости ударной части).
                 M("MV_Hero_Hook", ("Hook", 0.28f, 0.34f)),
                 M("MV_Hero_Roundhouse", ("Martelo 2", 0.34f, 0.46f)),

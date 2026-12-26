@@ -31,6 +31,30 @@ namespace PutMastera.Combat
         Back,
     }
 
+    /// <summary>Чем бьёт приём (этап 10В): по этой кости меряется визуальный контакт, по стороне — реакция.</summary>
+    public enum StrikingLimb
+    {
+        None = 0,
+        LeftHand = 1,
+        RightHand = 2,
+        LeftElbow = 3,
+        RightElbow = 4,
+        LeftKnee = 5,
+        RightKnee = 6,
+        LeftFoot = 7,
+        RightFoot = 8,
+        /// <summary>Оружие (посох): рабочий конец.</summary>
+        Weapon = 9,
+    }
+
+    /// <summary>Зона тела, в которую пришёлся контакт (этап 10В).</summary>
+    public enum HitZone
+    {
+        Head = 0,
+        Body = 1,
+        Legs = 2,
+    }
+
     /// <summary>Вес атаки. При одновременном попадании побеждает более тяжёлая.</summary>
     public enum AttackWeight
     {

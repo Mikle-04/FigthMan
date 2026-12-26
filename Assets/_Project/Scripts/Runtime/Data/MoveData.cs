@@ -22,6 +22,8 @@ namespace PutMastera.Data
         [Tooltip("Справочно: какой блок его остановит (этап 6). Попадание определяется геометрией хитбокса.")]
         public AttackHeight height = AttackHeight.Mid;
         public AttackWeight weight = AttackWeight.Light;
+        [Tooltip("Чем бьёт (левая/правая рука, локоть, колено, нога, оружие): по этой кости меряется визуальный контакт.")]
+        public StrikingLimb strikingLimb;
 
         [Header("Кадры")]
         [Min(1)] public int startupFrames = 6;
@@ -33,6 +35,8 @@ namespace PutMastera.Data
         public Vector2 hitboxOffset = new Vector2(0.75f, 1.4f);
         [Tooltip("Ширина и высота зоны.")]
         public Vector2 hitboxSize = new Vector2(0.4f, 0.25f);
+        [Tooltip("Хитбокс выверен по анимации (этап 10В: замер бьющей кости в активных кадрах). Генератор арены его больше не трогает.")]
+        public bool hitboxFromAnimation;
 
         [Header("Движение")]
         [Tooltip("Шаг вперёд за замах и активную фазу (перенос веса), м.")]

@@ -20,6 +20,9 @@ namespace PutMastera.Debugging
         [SerializeField] private FightSimulation simulation;
         [SerializeField] private FightCamera fightCamera;
         [SerializeField] private bool visible = true;
+
+        /// <summary>Панель F1 показана (по ней же — отладка контакта, ContactDebugView).</summary>
+        public bool Visible => visible;
         [Tooltip("Профили ИИ, между которыми переключает F7 (по кругу).")]
         [SerializeField] private AiProfile[] difficulties;
         [Tooltip("Профиль ИИ, который управляет героем в автобое (F8).")]

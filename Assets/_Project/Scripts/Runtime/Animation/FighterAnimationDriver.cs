@@ -379,9 +379,16 @@ namespace PutMastera.Animation
                 return Pick(set.hitLow, set.hitBody, set.hitHigh, set.idle);
             if (hitstun.HitWeight >= Combat.AttackWeight.Heavy)
                 return Pick(set.hitHeavy, set.hitBody, set.hitHigh, set.idle);
-            return hitstun.HitHeight == Combat.AttackHeight.High
-                ? Pick(set.hitHigh, set.hitBody, set.idle)
-                : Pick(set.hitBody, set.hitHigh, set.idle);
+            // По зоне контакта (этап 10В), а не по заявленной высоте удара.
+            switch (hitstun.Zone)
+            {
+                case Combat.HitZone.Head:
+                    return Pick(set.hitHigh, set.hitBody, set.idle);
+                case Combat.HitZone.Legs:
+                    return Pick(set.hitLegs, set.hitBody, set.hitHigh, set.idle);
+                default:
+                    return Pick(set.hitBody, set.hitHigh, set.idle);
+            }
         }
 
         /// <summary>Маска верхнего слоя: корпус, голова, руки, кисти. Ноги и корень — от нижнего слоя.</summary>
