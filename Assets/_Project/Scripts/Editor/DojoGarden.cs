@@ -527,8 +527,7 @@ namespace PutMastera.EditorTools
                         var edge = 0.45f + 0.55f * Mathf.Pow(Mathf.Abs(Mathf.Cos(angle * 2.5f)), 2f);
                         if (d > edge)
                             continue;
-                        var vein = Mathf.Abs(Mathf.Sin(angle * 2.5f)) < 0.07f && d < edge * 0.85f ? 1.12f : 1f;
-                        var shade = depth * (0.9f + 0.1f * (1f - d / edge)) * vein;
+                        var shade = depth * LeafRelief(dx / radius, dy / radius, angle, d / edge);
                         pixels[y * size + x] = new Color(colour.r * shade, colour.g * shade, colour.b * shade, 1f);
                     }
                 }
@@ -547,6 +546,23 @@ namespace PutMastera.EditorTools
             importer.alphaTestReferenceValue = 0.5f;
             importer.SaveAndReimport();
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        /// <summary>
+        /// Объём листа в цвете: лист чуть выпуклый (свет сверху-слева — светлая половина, снизу-справа — тень),
+        /// сгиб по жилкам (каждая доля — «домиком»), тонкий тёмный край — листья отделяются друг от друга.
+        /// lx, ly — координаты в радиусах листа, angle — угол с учётом поворота листа, edgeT — 0 в центре, 1 на краю.
+        /// </summary>
+        private static float LeafRelief(float lx, float ly, float angle, float edgeT)
+        {
+            var dome = Mathf.Sqrt(Mathf.Max(0f, 1f - Mathf.Min(1f, lx * lx + ly * ly)));
+            var normal = new Vector3(lx * 0.9f, ly * 0.9f, dome + 0.3f).normalized;
+            var light = Mathf.Clamp01(Vector3.Dot(normal, new Vector3(-0.45f, -0.55f, 0.7f).normalized));
+            var fold = Mathf.Abs(Mathf.Sin(angle * 2.5f));            // 0 на жилке, 1 между жилками
+            var crease = 0.86f + 0.14f * Mathf.SmoothStep(0f, 1f, fold) * Mathf.Sign(Mathf.Sin(angle * 5f) + 0.0001f) * 0.5f + 0.07f;
+            var vein = fold < 0.05f && edgeT < 0.9f ? 1.14f : 1f;
+            var rim = edgeT > 0.88f ? 0.62f : 1f;                    // тёмный контур
+            return (0.62f + 0.48f * light) * crease * vein * rim;
         }
 
         /// <summary>Атлас опавших листьев 4 × 4: в каждой ячейке один пятипалый лист с черешком, цвет — из палитры клёна.</summary>
@@ -582,8 +598,7 @@ namespace PutMastera.EditorTools
                         var stem = along > 0f && along < radius * 1.25f && across < 1.6f;
                         if (d > edge && !stem)
                             continue;
-                        var vein = Mathf.Abs(Mathf.Sin(angle * 2.5f)) < 0.06f && d < edge * 0.9f ? 1.15f : 1f;
-                        var shade = dry * (0.86f + 0.14f * (1f - Mathf.Min(d / edge, 1f))) * vein;
+                        var shade = dry * LeafRelief(dx / radius, dy / radius, angle, Mathf.Min(d / edge, 1f));
                         pixels[y * size + x] = stem
                             ? new Color(colour.r * 0.55f, colour.g * 0.45f, colour.b * 0.4f, 1f)
                             : new Color(colour.r * shade, colour.g * shade, colour.b * shade, 1f);

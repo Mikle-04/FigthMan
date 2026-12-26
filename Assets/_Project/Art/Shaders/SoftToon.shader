@@ -237,6 +237,12 @@ Shader "PutMastera/SoftToon"
                 #if defined(_VERTEX_AO)
                     baseColor.rgb *= input.color.rgb; // самозатенение кроны (к центру и снизу темнее)
                 #endif
+                #if defined(_FOLIAGE) && defined(_ALPHA_TO_MASK) && defined(_ALPHATEST_ON)
+                    // Нормаль кроны подменена, поэтому плоскость карточки — из производных позиции.
+                    // Карточка, повёрнутая к камере ребром, плавно исчезает: нет острых полос-«лезвий».
+                    float3 cardNormal = normalize(cross(ddy(input.positionWS), ddx(input.positionWS)));
+                    baseColor.a *= smoothstep(0.12, 0.38, abs(dot(cardNormal, viewWS)));
+                #endif
 
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 Light mainLight = GetMainLight(shadowCoord, input.positionWS, half4(1, 1, 1, 1));

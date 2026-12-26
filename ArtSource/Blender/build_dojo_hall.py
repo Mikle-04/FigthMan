@@ -237,9 +237,7 @@ def dojo_hall():
     # Фасад: сёдзи между столбами, центральный пролёт открыт в тёмный зал, над ними — штукатурка.
     for i, (x0, x1) in enumerate(zip(xs, xs[1:])):
         if i == 2:
-            b.span("Interior", x0, x1, 1.4, 1.5, floor, 2.7)  # глубина зала
-            b.span("Interior", x0, x1, front_y + 0.2, 1.4, floor, floor + 0.015)  # пол зала выше настила веранды — без мерцания
-            continue
+            continue  # центральный пролёт открыт — внутри настоящий зал
         a, c = x0 + 0.15, x1 - 0.15
         b.span("ShojiPaper", a, c, front_y - 0.02, front_y + 0.02, floor + 0.3, 2.7)
         b.span("DarkWood", a, c, front_y - 0.06, front_y + 0.06, floor, floor + 0.3)  # нижняя доска
@@ -251,6 +249,25 @@ def dojo_hall():
             b.span("DarkWood", a, c, front_y - 0.05, front_y - 0.02, zk - 0.022, zk + 0.022)
     for x0, x1 in zip(xs, xs[1:]):
         b.span("Plaster", x0 + 0.15, x1 - 0.15, front_y - 0.04, front_y + 0.04, 2.86, 3.55)
+
+    # Интерьер зала: дощатый потолок с тёмными рейками (закрывает изнанку крыши),
+    # полка-камидана с малым святилищем и свиток на задней стене.
+    b.span("DeckWood", -5.6, 5.6, front_y, back_y, 3.47, 3.52)
+    k = -5.6 + 0.9
+    while k < 5.6:
+        b.span("DarkWood", k - 0.04, k + 0.04, front_y, back_y, 3.42, 3.47)
+        k += 0.9
+    for yb in (front_y + 2.1, front_y + 4.2):
+        b.span("DarkWood", -5.6, 5.6, yb - 0.04, yb + 0.04, 3.42, 3.47)
+    wall = back_y - 0.06
+    b.span("DarkWood", -1.0, 1.0, wall - 0.36, wall, 2.2, 2.28)                   # полка
+    b.span("DarkWood", -0.9, -0.84, wall - 0.3, wall, 2.0, 2.2)                   # кронштейны полки
+    b.span("DarkWood", 0.84, 0.9, wall - 0.3, wall, 2.0, 2.2)
+    b.span("DeckWood", -0.32, 0.32, wall - 0.3, wall - 0.05, 2.28, 2.62)          # святилище
+    b.span("DarkWood", -0.4, 0.4, wall - 0.34, wall - 0.02, 2.62, 2.68)           # его крыша
+    b.span("ShojiPaper", -2.75, -2.15, wall - 0.03, wall - 0.01, 0.95, 2.15)      # свиток
+    for zr in (0.92, 2.18):
+        b.span("DarkWood", -2.8, -2.1, wall - 0.05, wall - 0.01, zr - 0.025, zr + 0.025)
     # Бока и тыл — штукатурка с тёмной нижней панелью.
     for x in (-5.6, 5.6):
         b.span("Plaster", x - 0.06, x + 0.06, front_y, back_y, floor + 0.9, 3.55)

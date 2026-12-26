@@ -82,9 +82,17 @@ def blob(bm, center, radius, rng, squash=0.7, subdiv=2, rough=0.18):
 
 # ---------------------------------------------------------------- листва карточками
 
-def add_card(bm, center, size, rng, faces):
-    """Квадратная карточка листвы (UV 0..1 — вся текстура кластера листьев) в случайной ориентации."""
-    q = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))).normalized().to_track_quat('Z', 'Y')
+def add_card(bm, center, size, rng, faces, outward=None):
+    """
+    Квадратная карточка листвы (UV 0..1 — вся текстура кластера листьев).
+    С outward — смотрит наружу от центра кроны с наклоном до ~40° (реже видна с ребра), иначе — в случайную сторону.
+    """
+    if outward is not None and outward.length > 1e-4:
+        jitter = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))) * 0.7
+        facing = (outward.normalized() + jitter).normalized()
+    else:
+        facing = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))).normalized()
+    q = facing.to_track_quat('Z', 'Y')
     q = q @ Matrix.Rotation(rng.uniform(0, math.tau), 3, 'Z').to_quaternion()
     h = size / 2
     corners = [Vector((-h, -h, 0)), Vector((h, -h, 0)), Vector((h, h, 0)), Vector((-h, h, 0))]
@@ -179,11 +187,13 @@ def maple(name, seed, height=3.2):
     trunk_top, trunk_dir = bent_segment(Vector((0, 0, 0.3)), lean, height * 0.32, 0.17, 0.12, 12, 4)
     grow(trunk_top, trunk_dir, height * 0.3, 0.12, 0)
 
-    # Крона: плотные пучки карточек на концах ветвей и реже — вдоль ветвей.
+    # Крона: плотные пучки карточек на концах ветвей и реже — вдоль ветвей; карточки — наружу от центра кроны.
+    crown_guess = sum(tips, Vector()) / max(len(tips), 1) - Vector((0, 0, 0.25))
     for point, count, spread in [(t, 12, 0.45) for t in tips] + [(n, 4, 0.32) for n in nodes]:
         for _ in range(count):
             offset = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.6, 0.9))) * spread
-            add_card(bm, point + offset, rng.uniform(0.42, 0.66), rng, leaf_faces)
+            p = point + offset
+            add_card(bm, p, rng.uniform(0.42, 0.66), rng, leaf_faces, outward=p - crown_guess)
 
     tag_faces(bm, bark_faces, 0)
     tag_faces(bm, leaf_faces, 1)
@@ -230,7 +240,7 @@ def bush(name, seed):
         a = rng.uniform(0, math.tau)
         r = math.sqrt(rng.random())
         p = Vector((math.cos(a) * r * 0.75, math.sin(a) * r * 0.4, 0.18 + rng.uniform(0, 0.42) * (1 - r * 0.6)))
-        add_card(bm, p, rng.uniform(0.28, 0.44), rng, faces)
+        add_card(bm, p, rng.uniform(0.28, 0.44), rng, faces, outward=p - Vector((0, 0, -0.1)))
     obj = new_object(name, bm, [MAT["BushLeaves"]])
     finish_with_foliage_normals(obj, 0, Vector((0, 0, -0.1)), Vector((1.4, 1, 0.9)))
     return obj
@@ -251,7 +261,7 @@ def tree_line(length=52.0):
     for c, r in domes:
         for _ in range(int(55 * r)):
             d = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.3, 1))).normalized()
-            add_card(bm, c + d * r * rng.uniform(0.55, 1.0), rng.uniform(0.9, 1.3), rng, faces)
+            add_card(bm, c + d * r * rng.uniform(0.55, 1.0), rng.uniform(0.9, 1.3), rng, faces, outward=d)
     obj = new_object("TreeLine", bm, [MAT["BushLeaves"]])
     # Нормали — от центра ближайшего купола: каждый купол освещён своим объёмом.
     mesh = obj.data
