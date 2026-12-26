@@ -24,6 +24,8 @@ MonoBehaviour:
   techWindowFrames: 8
   damage: 15
   knockdownFrames: 48
+  attackerClip: {fileID: -7754000622063614085, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
+  defenderClip: {fileID: -8440340790261280928, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
   attackerForward:
     serializedVersion: 2
     m_Curve:
@@ -87,26 +89,26 @@ MonoBehaviour:
     - serializedVersion: 3
       time: 0
       value: 0
-      inSlope: 2.2
-      outSlope: 2.2
+      inSlope: 1.2
+      outSlope: 1.2
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
       outWeight: 0.33333334
     - serializedVersion: 3
       time: 0.5
-      value: 1.1
-      inSlope: 0.100000024
-      outSlope: 0.100000024
+      value: 0.6
+      inSlope: 0.17142862
+      outSlope: 0.17142862
       tangentMode: 0
       weightedMode: 0
       inWeight: 0.33333334
       outWeight: 0.33333334
     - serializedVersion: 3
       time: 0.85
-      value: 0.4
-      inSlope: -2.166667
-      outSlope: -2.166667
+      value: 0.3
+      inSlope: -1.261905
+      outSlope: -1.261905
       tangentMode: 0
       weightedMode: 0
       inWeight: 0.33333334
@@ -114,8 +116,8 @@ MonoBehaviour:
     - serializedVersion: 3
       time: 1
       value: 0.05
-      inSlope: -2.3333337
-      outSlope: -2.3333337
+      inSlope: -1.666667
+      outSlope: -1.666667
       tangentMode: 0
       weightedMode: 0
       inWeight: 0.33333334

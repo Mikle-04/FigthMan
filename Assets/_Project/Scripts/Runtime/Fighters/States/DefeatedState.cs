@@ -9,6 +9,14 @@ namespace PutMastera.Fighters.States
 
         public override bool AllowsAutoFacing => false;
 
+        /// <summary>Добит броском — уже лежит, падать из стойки не нужно (для анимации).</summary>
+        public bool AlreadyDown { get; private set; }
+
+        public void Setup(bool alreadyDown)
+        {
+            AlreadyDown = alreadyDown;
+        }
+
         public override void Enter()
         {
             Fighter.Motor.VelocityX = 0f;

@@ -83,13 +83,15 @@ namespace PutMastera.EditorTools
                 set.grab = C("Guard");
                 set.throwForward = C("Guard");
                 set.throwBack = C("Guard");
-                set.thrown = C("Head Hit");
-                set.knockdown = C("Knocked Out");
-                set.getUp = OptionalClip(clips, "Getting Up") ?? OptionalClip(clips, "Stand Up");
+                set.thrown = OptionalClip(clips, "Thrown Fall") ?? C("Head Hit");
+                set.knockdown = OptionalClip(clips, "Lying") ?? C("Knocked Out");
+                set.sweptDown = OptionalClip(clips, "Swept") ?? C("Knocked Out");
+                set.getUp = OptionalClip(clips, "Get Up");
             }
 
             var hero = LoadOrCreateSet("AS_Hero");
             FillCommon(hero, "Fight Idle");
+            hero.getUp = OptionalClip(clips, "Kip") ?? hero.getUp; // мастер встаёт прыжком с лопаток
             hero.moves = new[]
             {
                 M("MV_Hero_Jab", Jab),

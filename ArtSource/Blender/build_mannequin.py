@@ -429,6 +429,77 @@ def kick_extended(rig):
     aim(rig, "foot_fk.R", v(0, 0.25, 1))
 
 
+# ---------------------------------------------------------------- парные броски (этап 8Б)
+# Тайминг совпадает с ThrowData в Unity: клип бросающего = throwFrames + attackerRecoveryFrames,
+# клип брошенного = releaseFrame. Перемещение обоих задают кривые броска в Unity — здесь только позы.
+
+def _legs(rig, left, left_shin, right, right_shin):
+    aim(rig, "thigh_fk.L", left)
+    aim(rig, "shin_fk.L", left_shin)
+    aim(rig, "thigh_fk.R", right)
+    aim(rig, "shin_fk.R", right_shin)
+
+
+def _arms(rig, upper, fore, hand=None):
+    """upper/fore/hand — функции стороны sx → направление."""
+    for s, sx in (("L", 1), ("R", -1)):
+        aim(rig, f"upper_arm_fk.{s}", upper(sx))
+        aim(rig, f"forearm_fk.{s}", fore(sx))
+        if hand:
+            aim(rig, f"hand_fk.{s}", hand(sx))
+
+
+def thrower(rig, phase, behind=False):
+    """Бросающий: reach — тянется к сопернику, load — подсаживает на бедро/разворачивается, throw — бросает, finish — довод."""
+    stance(rig)
+    side = 1 if behind else -1  # через бедро — разворот спиной к сопернику; за спину — в другую сторону
+    if phase == "reach":
+        shift(rig, "torso", FORWARD * 0.12)
+        _arms(rig, lambda sx: v(0.15 * sx, 1, 0.2), lambda sx: v(-0.1 * sx, 1, 0.3), lambda sx: v(-0.1 * sx, 1, 0.1))
+    elif phase == "load":
+        shift(rig, "torso", FORWARD * 0.2 + UP * -0.12)
+        turn(rig, "torso", UP, 55 * side)
+        _legs(rig, v(0.18, 0.2, -1), v(0.08, -0.25, -1), v(-0.18, 0.2, -1), v(-0.08, -0.25, -1))
+        _arms(rig, lambda sx: v(0.35 * sx, 0.5, -0.3), lambda sx: v(-0.7 * sx, 0.3, 0.4))
+    elif phase in ("throw", "finish"):
+        bend = 35 if phase == "throw" else 50
+        shift(rig, "torso", FORWARD * 0.22 + UP * -0.16)
+        turn(rig, "torso", UP, (85 if not behind else 140) * side)
+        turn(rig, "chest", LEFT, bend)
+        _legs(rig, v(0.2, 0.15, -1), v(0.1, -0.3, -1), v(-0.2, 0.15, -1), v(-0.1, -0.3, -1))
+        if behind:
+            _arms(rig, lambda sx: v(0.2 * sx, -0.5, 0.8), lambda sx: v(-0.3 * sx, -0.7, 0.6))
+        else:
+            _arms(rig, lambda sx: v(0.2 * sx, 0.6, -0.75), lambda sx: v(-0.2 * sx, 0.4, -0.9))
+    elif phase == "recover":
+        turn(rig, "torso", UP, 25 * side)
+        turn(rig, "chest", LEFT, 15)
+
+
+def thrown(rig, phase, behind=False):
+    """Брошенный: pulled — тянут вперёд, lifted — отрывается, over — переворачивается, flat — горизонтально на спине."""
+    stance(rig)
+    spin = (lambda k: turn(rig, "torso", UP, 180 * k)) if behind else (lambda k: None)
+    if phase == "pulled":
+        turn(rig, "torso", LEFT, 22)
+        _arms(rig, lambda sx: v(0.4 * sx, 0.6, 0.5), lambda sx: v(0.2 * sx, 0.6, 0.6))
+    elif phase == "lifted":
+        turn(rig, "torso", LEFT, -35)
+        spin(0.33)
+        _legs(rig, v(0.12, 0.8, 0.3), v(0.1, 0.5, -0.4), v(-0.12, 0.6, 0.2), v(-0.1, 0.3, -0.6))
+        _arms(rig, lambda sx: v(0.9 * sx, 0.2, 0.4), lambda sx: v(0.9 * sx, 0.1, 0.6))
+    elif phase == "over":
+        turn(rig, "torso", LEFT, -75)
+        spin(0.66)
+        _legs(rig, v(0.12, 0.4, 0.9), v(0.1, 0.7, 0.5), v(-0.12, 0.3, 0.95), v(-0.1, 0.6, 0.6))
+        _arms(rig, lambda sx: v(0.85 * sx, -0.3, 0.5), lambda sx: v(0.7 * sx, -0.5, 0.6))
+    elif phase == "flat":
+        turn(rig, "torso", LEFT, -100)
+        spin(1.0)
+        _legs(rig, v(0.12, 0.3, 0.95), v(0.1, 0.6, 0.8), v(-0.12, 0.2, 1), v(-0.1, 0.5, 0.85))
+        _arms(rig, lambda sx: v(0.8 * sx, -0.2, 0.5), lambda sx: v(0.7 * sx, -0.4, 0.4))
+
+
 def key_pose(rig, frame):
     for bone in controls(rig):
         bone.keyframe_insert("location", frame=frame)
@@ -476,6 +547,42 @@ def build_actions(rig):
             (21, kick_chamber, {}),
             (29, stance, {}),
         ]),
+        # Бросок через бедро: 36 кадров броска (отпускание 28) + 12 восстановления = 48.
+        make_action(rig, "HipThrow", [
+            (0, stance, {}),
+            (6, thrower, {"phase": "reach"}),
+            (14, thrower, {"phase": "load"}),
+            (22, thrower, {"phase": "throw"}),
+            (28, thrower, {"phase": "finish"}),
+            (38, thrower, {"phase": "recover"}),
+            (48, stance, {}),
+        ]),
+        # Брошенный через бедро: до отпускания, 28 кадров.
+        make_action(rig, "HipThrown", [
+            (0, thrown, {"phase": "pulled"}),
+            (8, thrown, {"phase": "lifted"}),
+            (16, thrown, {"phase": "over"}),
+            (24, thrown, {"phase": "flat"}),
+            (28, thrown, {"phase": "flat"}),
+        ]),
+        # Бросок за спину: 40 кадров (отпускание 32) + 12 = 52.
+        make_action(rig, "BackThrow", [
+            (0, stance, {}),
+            (6, thrower, {"phase": "reach", "behind": True}),
+            (16, thrower, {"phase": "load", "behind": True}),
+            (26, thrower, {"phase": "throw", "behind": True}),
+            (32, thrower, {"phase": "finish", "behind": True}),
+            (42, thrower, {"phase": "recover", "behind": True}),
+            (52, stance, {}),
+        ]),
+        # Брошенный за спину: 32 кадра, переворот с разворотом на 180°.
+        make_action(rig, "BackThrown", [
+            (0, thrown, {"phase": "pulled", "behind": True}),
+            (10, thrown, {"phase": "lifted", "behind": True}),
+            (18, thrown, {"phase": "over", "behind": True}),
+            (26, thrown, {"phase": "flat", "behind": True}),
+            (32, thrown, {"phase": "flat", "behind": True}),
+        ]),
     ]
     return actions
 
@@ -496,7 +603,9 @@ def render_previews(rig, folder):
     scene.collection.objects.link(camera)
     scene.camera = camera
 
-    shots = [(None, 0), ("Idle", 0), ("Jab", 5), ("FrontKick", 6), ("FrontKick", 9)]
+    shots = [(None, 0), ("Idle", 0), ("Jab", 5), ("FrontKick", 6), ("FrontKick", 9),
+             ("HipThrow", 14), ("HipThrow", 22), ("HipThrown", 8), ("HipThrown", 16), ("HipThrown", 24),
+             ("BackThrow", 26), ("BackThrown", 18)]
     views = {"side": Vector((3.4, -0.3, 1.0)), "front34": Vector((2.2, -2.6, 1.2))}
     for action_name, frame in shots:
         rig.animation_data.action = bpy.data.actions[action_name] if action_name else None

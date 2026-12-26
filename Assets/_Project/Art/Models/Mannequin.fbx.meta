@@ -18,7 +18,7 @@ ModelImporter:
     removeConstantScaleCurves: 0
     motionNodeName: 
     animationImportErrors: 
-    animationImportWarnings: "\nClip 'Mannequin_Rig|FrontKick' has import animation warnings that might lower retargeting quality:\nNote: Activate translation DOF on avatar to improve retargeting quality.\n\t'DEF-spine.004' has scale animation that will be discarded.\n\t'DEF-spine.005' has scale animation that will be discarded.\n\t'DEF-spine.006' has scale animation that will be discarded.\n\t'DEF-f_index.03.L' has scale animation that will be discarded.\n\t'DEF-f_middle.02.L' has scale animation that will be discarded.\n\t'DEF-f_middle.03.L' has scale animation that will be discarded.\n\t'DEF-f_ring.02.L' has scale animation that will be discarded.\n\t'DEF-f_ring.03.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.02.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.03.L' has scale animation that will be discarded.\n\t'DEF-f_ring.03.R' has scale animation that will be discarded.\n\t'DEF-f_pinky.02.R' has scale animation that will be discarded.\n\t'DEF-f_pinky.03.R' has scale animation that will be discarded.\n\nClip 'Mannequin_Rig|Idle' has import animation warnings that might lower retargeting quality:\nNote: Activate translation DOF on avatar to improve retargeting quality.\n\t'DEF-spine.004' has scale animation that will be discarded.\n\t'DEF-spine.005' has scale animation that will be discarded.\n\t'DEF-spine.006' has scale animation that will be discarded.\n\t'DEF-f_index.02.L' has scale animation that will be discarded.\n\t'DEF-f_index.03.L' has scale animation that will be discarded.\n\t'DEF-f_middle.02.L' has scale animation that will be discarded.\n\t'DEF-f_middle.03.L' has scale animation that will be discarded.\n\t'DEF-f_ring.03.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.01.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.02.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.03.L' has scale animation that will be discarded.\n\t'DEF-f_index.03.R' has scale animation that will be discarded.\n\t'DEF-thumb.03.R' has scale animation that will be discarded.\n\t'DEF-f_middle.03.R' has scale animation that will be discarded.\n\t'DEF-f_ring.03.R' has scale animation that will be discarded.\n\t'DEF-f_pinky.02.R' has scale animation that will be discarded.\n\t'DEF-f_pinky.03.R' has scale animation that will be discarded.\n\nClip 'Mannequin_Rig|Jab' has import animation warnings that might lower retargeting quality:\nNote: Activate translation DOF on avatar to improve retargeting quality.\n\t'DEF-spine.004' has scale animation that will be discarded.\n\t'DEF-spine.005' has scale animation that will be discarded.\n\t'DEF-spine.006' has scale animation that will be discarded.\n\t'DEF-f_index.03.L' has scale animation that will be discarded.\n\t'DEF-f_middle.03.L' has scale animation that will be discarded.\n\t'DEF-f_ring.03.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.03.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.02.R' has scale animation that will be discarded.\n\t'DEF-f_pinky.03.R' has scale animation that will be discarded.\n"
+    animationImportWarnings: "\nClip 'Mannequin_Rig|BackThrow' has import animation warnings that might lower retargeting quality:\nNote: Activate translation DOF on avatar to improve retargeting quality.\n\t'DEF-spine.002' has scale animation that will be discarded.\n\t'DEF-spine.003' has scale animation that will be discarded.\n\t'DEF-spine.004' has scale animation that will be discarded.\n\t'DEF-spine.005' has scale animation that will be discarded.\n\t'DEF-spine.006' has scale animation that will be discarded.\n\t'DEF-f_index.02.L' has scale animation that will be discarded.\n\t'DEF-f_index.03.L' has scale animation that will be discarded.\n\t'DEF-thumb.03.L' has scale animation that will be discarded.\n\t'DEF-f_middle.01.L' has scale animation that will be discarded.\n\t'DEF-f_middle.02.L' has scale animation that will be discarded.\n\t'DEF-f_middle.03.L' has scale animation that will be discarded.\n\t'DEF-f_ring.02.L' has scale animation that will be discarded.\n\t'DEF-f_ring.03.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.01.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.02.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.03.L' has scale animation that will be discarded.\n\t'DEF-f_index.03.R' has scale animation that will be discarded.\n\t'DEF-thumb.03.R' has scale animation that will be discarded.\n\t'DEF-f_middle.03.R' has scale animation that will be discarded.\n\t'DEF-f_ring.03.R' has scale animation that will be discarded.\n\t'DEF-f_pinky.01.R' has scale animation that will be discarded.\n\t'DEF-f_pinky.02.R' has scale animation that will be discarded.\n\t'DEF-f_pinky.03.R' has scale animation that will be discarded.\n\nClip 'Mannequin_Rig|BackThrown' has import animation warnings that might lower retargeting quality:\nNote: Activate translation DOF on avatar to improve retargeting quality.\n\t'DEF-spine.004' has scale animation that will be discarded.\n\t'DEF-spine.005' has scale animation that will be discarded.\n\t'DEF-spine.006' has scale animation that will be discarded.\n\t'DEF-f_index.03.L' has scale animation that will be discarded.\n\t'DEF-f_middle.03.L' has scale animation that will be discarded.\n\t'DEF-f_ring.03.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.01.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.02.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.03.L' has scale animation that will be discarded.\n\t'DEF-f_index.02.R' has scale animation that will be discarded.\n\t'DEF-f_index.03.R' has scale animation that will be discarded.\n\t'DEF-f_middle.03.R' has scale animation that will be discarded.\n\t'DEF-f_ring.03.R' has scale animation that will be discarded.\n\t'DEF-f_pinky.02.R' has scale animation that will be discarded.\n\t'DEF-f_pinky.03.R' has scale animation that will be discarded.\n\nClip 'Mannequin_Rig|FrontKick' has import animation warnings that might lower retargeting quality:\nNote: Activate translation DOF on avatar to improve retargeting quality.\n\t'DEF-spine.004' has scale animation that will be discarded.\n\t'DEF-spine.005' has scale animation that will be discarded.\n\t'DEF-spine.006' has scale animation that will be discarded.\n\t'DEF-f_index.03.L' has scale animation that will be discarded.\n\t'DEF-f_middle.02.L' has scale animation that will be discarded.\n\t'DEF-f_middle.03.L' has scale animation that will be discarded.\n\t'DEF-f_ring.02.L' has scale animation that will be discarded.\n\t'DEF-f_ring.03.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.02.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.03.L' has scale animation that will be discarded.\n\t'DEF-f_ring.03.R' has scale animation that will be discarded.\n\t'DEF-f_pinky.02.R' has scale animation that will be discarded.\n\t'DEF-f_pinky.03.R' has scale animation that will be discarded.\n\nClip 'Mannequin_Rig|HipThrow' has import animation warnings that might lower retargeting quality:\nNote: Activate translation DOF on avatar to improve retargeting quality.\n\t'DEF-spine.004' has scale animation that will be discarded.\n\t'DEF-spine.005' has scale animation that will be discarded.\n\t'DEF-spine.006' has scale animation that will be discarded.\n\t'DEF-f_index.02.L' has scale animation that will be discarded.\n\t'DEF-f_index.03.L' has scale animation that will be discarded.\n\t'DEF-thumb.01.L' has scale animation that will be discarded.\n\t'DEF-f_middle.02.L' has scale animation that will be discarded.\n\t'DEF-f_middle.03.L' has scale animation that will be discarded.\n\t'DEF-f_ring.02.L' has scale animation that will be discarded.\n\t'DEF-f_ring.03.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.01.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.02.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.03.L' has scale animation that will be discarded.\n\t'DEF-f_index.02.R' has scale animation that will be discarded.\n\t'DEF-f_index.03.R' has scale animation that will be discarded.\n\t'DEF-thumb.03.R' has scale animation that will be discarded.\n\t'DEF-f_middle.03.R' has scale animation that will be discarded.\n\t'DEF-f_ring.03.R' has scale animation that will be discarded.\n\t'DEF-f_pinky.02.R' has scale animation that will be discarded.\n\t'DEF-f_pinky.03.R' has scale animation that will be discarded.\n\nClip 'Mannequin_Rig|HipThrown' has import animation warnings that might lower retargeting quality:\nNote: Activate translation DOF on avatar to improve retargeting quality.\n\t'DEF-spine.004' has scale animation that will be discarded.\n\t'DEF-spine.005' has scale animation that will be discarded.\n\t'DEF-spine.006' has scale animation that will be discarded.\n\t'DEF-f_index.02.L' has scale animation that will be discarded.\n\t'DEF-f_index.03.L' has scale animation that will be discarded.\n\t'DEF-thumb.02.L' has scale animation that will be discarded.\n\t'DEF-thumb.03.L' has scale animation that will be discarded.\n\t'DEF-f_middle.01.L' has scale animation that will be discarded.\n\t'DEF-f_middle.02.L' has scale animation that will be discarded.\n\t'DEF-f_middle.03.L' has scale animation that will be discarded.\n\t'DEF-f_ring.02.L' has scale animation that will be discarded.\n\t'DEF-f_ring.03.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.01.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.02.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.03.L' has scale animation that will be discarded.\n\t'DEF-f_index.02.R' has scale animation that will be discarded.\n\t'DEF-f_middle.02.R' has scale animation that will be discarded.\n\t'DEF-f_middle.03.R' has scale animation that will be discarded.\n\t'DEF-f_ring.03.R' has scale animation that will be discarded.\n\t'DEF-f_pinky.01.R' has scale animation that will be discarded.\n\t'DEF-f_pinky.02.R' has scale animation that will be discarded.\n\t'DEF-f_pinky.03.R' has scale animation that will be discarded.\n\nClip 'Mannequin_Rig|Idle' has import animation warnings that might lower retargeting quality:\nNote: Activate translation DOF on avatar to improve retargeting quality.\n\t'DEF-spine.004' has scale animation that will be discarded.\n\t'DEF-spine.005' has scale animation that will be discarded.\n\t'DEF-spine.006' has scale animation that will be discarded.\n\t'DEF-f_index.02.L' has scale animation that will be discarded.\n\t'DEF-f_index.03.L' has scale animation that will be discarded.\n\t'DEF-f_middle.02.L' has scale animation that will be discarded.\n\t'DEF-f_middle.03.L' has scale animation that will be discarded.\n\t'DEF-f_ring.03.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.01.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.02.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.03.L' has scale animation that will be discarded.\n\t'DEF-f_index.03.R' has scale animation that will be discarded.\n\t'DEF-thumb.03.R' has scale animation that will be discarded.\n\t'DEF-f_middle.03.R' has scale animation that will be discarded.\n\t'DEF-f_ring.03.R' has scale animation that will be discarded.\n\t'DEF-f_pinky.02.R' has scale animation that will be discarded.\n\t'DEF-f_pinky.03.R' has scale animation that will be discarded.\n\nClip 'Mannequin_Rig|Jab' has import animation warnings that might lower retargeting quality:\nNote: Activate translation DOF on avatar to improve retargeting quality.\n\t'DEF-spine.004' has scale animation that will be discarded.\n\t'DEF-spine.005' has scale animation that will be discarded.\n\t'DEF-spine.006' has scale animation that will be discarded.\n\t'DEF-f_index.03.L' has scale animation that will be discarded.\n\t'DEF-f_middle.03.L' has scale animation that will be discarded.\n\t'DEF-f_ring.03.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.03.L' has scale animation that will be discarded.\n\t'DEF-f_pinky.02.R' has scale animation that will be discarded.\n\t'DEF-f_pinky.03.R' has scale animation that will be discarded.\n"
     animationRetargetingWarnings: 
     animationDoRetargetingWarnings: 0
     importAnimatedCustomProperties: 0
@@ -32,11 +32,127 @@ ModelImporter:
     extraUserProperties: []
     clipAnimations:
     - serializedVersion: 16
+      name: BackThrow
+      takeName: Mannequin_Rig|BackThrow
+      internalID: -7754000622063614085
+      firstFrame: 0
+      lastFrame: 52
+      wrapMode: 0
+      orientationOffsetY: 0
+      level: 0
+      cycleOffset: 0
+      loop: 0
+      hasAdditiveReferencePose: 0
+      loopTime: 0
+      loopBlend: 0
+      loopBlendOrientation: 1
+      loopBlendPositionY: 1
+      loopBlendPositionXZ: 1
+      keepOriginalOrientation: 1
+      keepOriginalPositionY: 1
+      keepOriginalPositionXZ: 1
+      heightFromFeet: 0
+      mirror: 0
+      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
+      curves: []
+      events: []
+      transformMask: []
+      maskType: 3
+      maskSource: {instanceID: 0}
+      additiveReferencePoseFrame: 0
+    - serializedVersion: 16
+      name: BackThrown
+      takeName: Mannequin_Rig|BackThrown
+      internalID: -8440340790261280928
+      firstFrame: 0
+      lastFrame: 32
+      wrapMode: 0
+      orientationOffsetY: 0
+      level: 0
+      cycleOffset: 0
+      loop: 0
+      hasAdditiveReferencePose: 0
+      loopTime: 0
+      loopBlend: 0
+      loopBlendOrientation: 1
+      loopBlendPositionY: 1
+      loopBlendPositionXZ: 1
+      keepOriginalOrientation: 1
+      keepOriginalPositionY: 1
+      keepOriginalPositionXZ: 1
+      heightFromFeet: 0
+      mirror: 0
+      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
+      curves: []
+      events: []
+      transformMask: []
+      maskType: 3
+      maskSource: {instanceID: 0}
+      additiveReferencePoseFrame: 0
+    - serializedVersion: 16
       name: FrontKick
       takeName: Mannequin_Rig|FrontKick
       internalID: 6354612968693515553
       firstFrame: 0
       lastFrame: 29
+      wrapMode: 0
+      orientationOffsetY: 0
+      level: 0
+      cycleOffset: 0
+      loop: 0
+      hasAdditiveReferencePose: 0
+      loopTime: 0
+      loopBlend: 0
+      loopBlendOrientation: 1
+      loopBlendPositionY: 1
+      loopBlendPositionXZ: 1
+      keepOriginalOrientation: 1
+      keepOriginalPositionY: 1
+      keepOriginalPositionXZ: 1
+      heightFromFeet: 0
+      mirror: 0
+      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
+      curves: []
+      events: []
+      transformMask: []
+      maskType: 3
+      maskSource: {instanceID: 0}
+      additiveReferencePoseFrame: 0
+    - serializedVersion: 16
+      name: HipThrow
+      takeName: Mannequin_Rig|HipThrow
+      internalID: 2067329532221231949
+      firstFrame: 0
+      lastFrame: 48
+      wrapMode: 0
+      orientationOffsetY: 0
+      level: 0
+      cycleOffset: 0
+      loop: 0
+      hasAdditiveReferencePose: 0
+      loopTime: 0
+      loopBlend: 0
+      loopBlendOrientation: 1
+      loopBlendPositionY: 1
+      loopBlendPositionXZ: 1
+      keepOriginalOrientation: 1
+      keepOriginalPositionY: 1
+      keepOriginalPositionXZ: 1
+      heightFromFeet: 0
+      mirror: 0
+      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
+      curves: []
+      events: []
+      transformMask: []
+      maskType: 3
+      maskSource: {instanceID: 0}
+      additiveReferencePoseFrame: 0
+    - serializedVersion: 16
+      name: HipThrown
+      takeName: Mannequin_Rig|HipThrown
+      internalID: -7067486289016260926
+      firstFrame: 0
+      lastFrame: 28
       wrapMode: 0
       orientationOffsetY: 0
       level: 0

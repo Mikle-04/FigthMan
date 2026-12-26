@@ -540,14 +540,14 @@ namespace PutMastera.EditorTools
             {
                 t.throwFrames = 36; t.releaseFrame = 28; t.damage = 14f; t.knockdownFrames = 46;
                 t.defenderForward = AnimationCurve.EaseInOut(0f, 0.7f, 1f, 1.4f);
-                t.defenderHeight = Curve((0f, 0f), (0.4f, 1.0f), (0.75f, 0.5f), (1f, 0.05f));
+                t.defenderHeight = Curve((0f, 0f), (0.4f, 0.55f), (0.75f, 0.3f), (1f, 0.05f));
             });
             var backThrow = GetOrCreateThrow("TH_Hero_BackThrow", "Бросок за спину", t =>
             {
                 t.throwsBehind = true;
                 t.throwFrames = 40; t.releaseFrame = 32; t.damage = 15f; t.knockdownFrames = 48;
                 t.defenderForward = Curve((0f, 0.7f), (0.5f, 0.1f), (1f, -1.2f));
-                t.defenderHeight = Curve((0f, 0f), (0.5f, 1.1f), (0.85f, 0.4f), (1f, 0.05f));
+                t.defenderHeight = Curve((0f, 0f), (0.5f, 0.6f), (0.85f, 0.3f), (1f, 0.05f));
             });
             var redirect = GetOrCreateThrow("TH_Hero_Redirect", "Перенаправление", t =>
             {
@@ -581,6 +581,10 @@ namespace PutMastera.EditorTools
             }
 
             AssignThrows(style, hipThrow, backThrow, redirect);
+            // Парные клипы бросков (этап 8Б) — из манекена, ArtSource/Blender/build_mannequin.py.
+            AssignThrowClips(hipThrow, "HipThrow", "HipThrown");
+            AssignThrowClips(backThrow, "BackThrow", "BackThrown");
+            AssignThrowClips(redirect, "BackThrow", "BackThrown");
             return style;
         }
 
@@ -593,6 +597,25 @@ namespace PutMastera.EditorTools
             if (style.counterThrow == null && counter != null) { style.counterThrow = counter; changed = true; }
             if (changed)
                 EditorUtility.SetDirty(style);
+        }
+
+        /// <summary>Пустые слоты парных клипов броска заполняем клипами манекена.</summary>
+        private static void AssignThrowClips(ThrowData data, string attackerClip, string defenderClip)
+        {
+            var clips = AssetDatabase.LoadAllAssetsAtPath(MannequinSetup.ModelPath).OfType<AnimationClip>().ToList();
+            var changed = false;
+            if (data.attackerClip == null)
+            {
+                data.attackerClip = clips.FirstOrDefault(c => c.name == attackerClip);
+                changed |= data.attackerClip != null;
+            }
+            if (data.defenderClip == null)
+            {
+                data.defenderClip = clips.FirstOrDefault(c => c.name == defenderClip);
+                changed |= data.defenderClip != null;
+            }
+            if (changed)
+                EditorUtility.SetDirty(data);
         }
 
         private static ThrowData GetOrCreateThrow(string assetName, string displayName, System.Action<ThrowData> setup)

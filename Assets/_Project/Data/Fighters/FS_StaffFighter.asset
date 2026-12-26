@@ -19,4 +19,39 @@ MonoBehaviour:
   staminaRegenDelayFrames: 36
   walkForwardSpeed: 1.8
   walkBackwardSpeed: 1.4
+  jumpHeight: 1.3
+  jumpAirFrames: 42
+  jumpForwardSpeed: 3.2
+  jumpBackwardSpeed: 2.6
+  preJumpFrames: 4
+  landingFrames: 5
+  dashDistance: 1.6
+  dashFrames: 12
+  dashRecoveryFrames: 6
+  dashStaminaCost: 6
+  doubleTapWindowFrames: 14
+  dodgeDistance: 1.4
+  dodgeFrames: 16
+  dodgeInvulnerableStart: 2
+  dodgeInvulnerableEnd: 12
+  dodgeRecoveryFrames: 8
+  dodgeStaminaCost: 15
+  blockStaminaMultiplier: 1.2
+  blockPushbackScale: 0.8
+  guardBreakFrames: 45
+  parryWindowStart: 2
+  parryWindowEnd: 9
+  parryTotalFrames: 24
+  parryStaminaCost: 5
+  parryStaggerFrames: 34
+  parryStaminaReward: 10
+  parryCounterWindowFrames: 30
+  sweepKnockdownFrames: 36
+  getUpFrames: 42
+  getUpInvulnerableFrames: 30
+  throwTechStunFrames: 14
+  pushboxHalfWidth: 0.35
+  hurtboxHalfWidth: 0.3
+  standingHeight: 1.8
+  crouchingHeight: 1.15
   visualTurnSpeed: 900

@@ -189,12 +189,13 @@ namespace PutMastera.Fighters
             var defeated = Resources.ApplyDamage(hit.Damage);
             if (defeated)
             {
+                StateMachine.Get<DefeatedState>().Setup(alreadyDown: false);
                 StateMachine.ChangeState(FighterStateId.Defeated);
             }
             else if (move.knocksDown)
             {
                 // Подсечка: падает и встаёт; серия на этом заканчивается (лежачего не бьют).
-                StateMachine.Get<KnockdownState>().Setup(stats.sweepKnockdownFrames, move.hitPushback, attackerFacing);
+                StateMachine.Get<KnockdownState>().Setup(stats.sweepKnockdownFrames, move.hitPushback, attackerFacing, fromSweep: true);
                 StateMachine.ChangeState(FighterStateId.Knockdown);
                 KnockedDown?.Invoke();
             }
@@ -243,13 +244,14 @@ namespace PutMastera.Fighters
             var defeated = Resources.ApplyDamage(damage);
             if (defeated)
             {
+                StateMachine.Get<DefeatedState>().Setup(alreadyDown: true);
                 StateMachine.ChangeState(FighterStateId.Defeated);
             }
             else
             {
                 // Отлетает дальше в сторону броска: вперёд от бросающего или ему за спину.
                 var direction = data.throwsBehind ? -throwerFacing : throwerFacing;
-                StateMachine.Get<KnockdownState>().Setup(data.knockdownFrames, 0.4f, direction);
+                StateMachine.Get<KnockdownState>().Setup(data.knockdownFrames, 0.4f, direction, fromSweep: false);
                 StateMachine.ChangeState(FighterStateId.Knockdown);
             }
 

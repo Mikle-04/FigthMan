@@ -57,8 +57,10 @@ namespace PutMastera.Animation
         public AnimationClip throwBack;
         [Tooltip("Брошенный: от захвата до отпускания.")]
         public AnimationClip thrown;
-        [Tooltip("Падение и лежание (держится последний кадр).")]
+        [Tooltip("Лежит после броска (уже на земле — петля или держится последний кадр).")]
         public AnimationClip knockdown;
+        [Tooltip("Сбит подсечкой: падение из стойки и лежание.")]
+        public AnimationClip sweptDown;
         public AnimationClip getUp;
 
         [Header("Удары")]

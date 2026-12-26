@@ -38,6 +38,12 @@ namespace PutMastera.EditorTools
             ("Left Block", "Parry", 0.40f, 0.85f, false, false),
             ("Lead Jab", "Cross (mirror)", 0f, 1f, false, true),
             ("Mma Kick (1)", "Lead Kick (mirror)", 0f, 1f, false, true),
+            // Этап 8: границы по высоте головы на манекене (лёжа ≈ 0–0,2 м, стоя ≈ 1,4 м).
+            ("Getting Up", "Get Up", 0.30f, 0.72f, false, false),
+            ("Kip Up", "Kip", 0.40f, 0.88f, false, false),
+            ("Sweep Fall", "Swept", 0.42f, 1f, false, false),
+            ("Sweep Fall", "Thrown Fall", 0.40f, 0.62f, false, false),
+            ("Knocked Out", "Lying", 0.62f, 0.72f, true, false),
         };
 
         private static bool IsLooping(string clipName)

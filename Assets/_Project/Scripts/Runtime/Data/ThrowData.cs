@@ -36,6 +36,12 @@ namespace PutMastera.Data
         [Tooltip("Сколько кадров защитник лежит после броска.")]
         [Min(1)] public int knockdownFrames = 46;
 
+        [Header("Парные анимации (растягиваются на кадры броска — синхронны по построению)")]
+        [Tooltip("Бросающий: на весь бросок (throwFrames + attackerRecoveryFrames).")]
+        public AnimationClip attackerClip;
+        [Tooltip("Брошенный: от захвата до отпускания (releaseFrame).")]
+        public AnimationClip defenderClip;
+
         [Header("Траектория (доля броска 0..1 → метры, в направлении взгляда бросающего)")]
         [Tooltip("Шаг бросающего вперёд.")]
         public AnimationCurve attackerForward = AnimationCurve.EaseInOut(0f, 0f, 1f, 0.15f);

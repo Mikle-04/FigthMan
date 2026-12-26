@@ -160,22 +160,26 @@ namespace PutMastera.Animation
                     return Stretch(hitstun.IsLowProfile ? Pick(set.hitLow, set.hitHigh, set.idle) : Pick(set.hitHigh, set.idle),
                         frame, frame + hitstun.RemainingFrames);
 
-                case DefeatedState _:
-                    return Hold(Pick(set.defeated, set.hitHigh, set.idle), seconds);
+                case DefeatedState defeated:
+                    // Добит броском — уже лежит; иначе падает из стойки.
+                    return Hold(defeated.AlreadyDown ? Pick(set.knockdown, set.defeated, set.idle) : Pick(set.defeated, set.hitHigh, set.idle), seconds);
 
                 case GrabState grab when grab.Throw != null:
                     return Stretch(Pick(set.grab, set.block, set.idle), frame, grab.Throw.grabStartupFrames + grab.Throw.whiffRecoveryFrames);
 
                 case ThrowingState throwing when throwing.Throw != null:
-                    return Stretch(throwing.Throw.throwsBehind ? Pick(set.throwBack, set.throwForward, set.grab, set.idle)
-                        : Pick(set.throwForward, set.grab, set.idle), frame, throwing.Throw.TotalAttackerFrames);
+                    // Парный клип броска важнее общего клипа набора.
+                    return Stretch(Pick(throwing.Throw.attackerClip,
+                            throwing.Throw.throwsBehind ? set.throwBack : set.throwForward, set.throwForward, set.grab, set.idle),
+                        frame, throwing.Throw.TotalAttackerFrames);
 
                 case ThrownState thrown when thrown.Thrower != null && thrown.Thrower.StateMachine.Current is ThrowingState by && by.Throw != null:
                     // Синхронно с бросающим: клип брошенного растянут до кадра отпускания.
-                    return Stretch(Pick(set.thrown, set.hitHigh, set.idle), frame, by.Throw.releaseFrame);
+                    return Stretch(Pick(by.Throw.defenderClip, set.thrown, set.hitHigh, set.idle), frame, by.Throw.releaseFrame);
 
-                case KnockdownState _:
-                    return Hold(Pick(set.knockdown, set.defeated, set.idle), seconds);
+                case KnockdownState down:
+                    return Hold(down.FromSweep ? Pick(set.sweptDown, set.knockdown, set.defeated, set.idle)
+                        : Pick(set.knockdown, set.defeated, set.idle), seconds);
 
                 case GetUpState _:
                     return Stretch(Pick(set.getUp, set.idle), frame, stats.getUpFrames);

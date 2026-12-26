@@ -32,9 +32,10 @@ MonoBehaviour:
   grab: {fileID: 4061839508520268033, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
   throwForward: {fileID: 4061839508520268033, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
   throwBack: {fileID: 4061839508520268033, guid: 7050fb983a022ca4898a54d09ecec013, type: 3}
-  thrown: {fileID: -203655887218126122, guid: 85c679453dd5b1b419815ba4ffc0b84f, type: 3}
-  knockdown: {fileID: -203655887218126122, guid: 120d5f3006192aa4ea51002d670c71bc, type: 3}
-  getUp: {fileID: 0}
+  thrown: {fileID: -2061910772549006292, guid: aec3318025be50d46a8ec58387357d2e, type: 3}
+  knockdown: {fileID: 4061839508520268033, guid: 120d5f3006192aa4ea51002d670c71bc, type: 3}
+  sweptDown: {fileID: 4061839508520268033, guid: aec3318025be50d46a8ec58387357d2e, type: 3}
+  getUp: {fileID: 4061839508520268033, guid: 4c3c129b9a4bc3948bdf018d827aeed7, type: 3}
   moves:
   - move: {fileID: 11400000, guid: afc90e0232b0bf94eacaa1c7575a369b, type: 2}
     clip: {fileID: -203655887218126122, guid: 8ab9c79fcb168d64396e3089809e9e9d, type: 3}

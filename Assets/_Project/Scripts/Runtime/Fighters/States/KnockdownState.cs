@@ -24,9 +24,13 @@ namespace PutMastera.Fighters.States
 
         public override bool IsThrowable => false;
 
+        /// <summary>Сбит подсечкой из стойки (а не брошен) — для выбора анимации падения.</summary>
+        public bool FromSweep { get; private set; }
+
         /// <summary>Вызывается перед ChangeState. slideDistance — на сколько проскользит после падения, direction ±1.</summary>
-        public void Setup(int frames, float slideDistance, int direction)
+        public void Setup(int frames, float slideDistance, int direction, bool fromSweep)
         {
+            FromSweep = fromSweep;
             durationFrames = frames;
             slideVelocity = direction * slideDistance * FightSimulation.FramesPerSecond / SlideFrames;
         }
