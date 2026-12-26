@@ -30,8 +30,16 @@ namespace PutMastera.Effects
         [SerializeField] private float parrySlowMotionSeconds = 0.25f;
         [Tooltip("С какого удара серии камера слегка наезжает.")]
         [SerializeField] private int focusFromComboHit = 3;
+        [Header("Выбор контратаки (этап 10Д)")]
+        [Tooltip("Окно ответа после парирования, выбирает игрок: темп игры (0,25 — вчетверо медленнее). 1 — без замедления.")]
+        [Range(0.05f, 1f)] [SerializeField] private float counterChoiceSlowMotion = 0.25f;
+        [Tooltip("Сколько длится замедление выбора, секунды реального времени (кончается раньше, если ответ выбран).")]
+        [SerializeField] private float counterChoiceSeconds = 2f;
 
         private Coroutine slowMotion;
+        private bool choosing;
+        private bool slowing;
+        private float choiceStart;
 
         private void OnEnable()
         {
@@ -99,6 +107,56 @@ namespace PutMastera.Effects
         {
             Time.timeScale = 1f;
             slowMotion = null;
+        }
+
+        /// <summary>
+        /// Окно ответа (цепочка контратак): пока выбирает игрок — замедление на counterChoiceSeconds реального времени,
+        /// чтобы успеть выбрать A / B / X / Y. Темп всей симуляции, поэтому ИИ (реакция в кадрах боя) преимущества не получает.
+        /// Выбрал ответ / цепочка кончилась / время вышло — обычный темп. Каждое новое окно (после перехвата) — заново.
+        /// </summary>
+        private void Update()
+        {
+            var window = PlayerChoosingCounter();
+            if (window && !choosing)
+            {
+                // Новое окно выбора (первое или после перехвата) — замедление с начала.
+                choiceStart = Time.unscaledTime;
+                slowing = true;
+                if (slowMotion != null)
+                {
+                    StopCoroutine(slowMotion);
+                    slowMotion = null;
+                }
+            }
+
+            choosing = window;
+            var keep = window && Time.unscaledTime - choiceStart < counterChoiceSeconds;
+            if (keep)
+                Time.timeScale = counterChoiceSlowMotion;
+            else if (slowing)
+            {
+                slowing = false; // выбрал, цепочка кончилась или время вышло — обычный темп
+                if (slowMotion == null)
+                    Time.timeScale = 1f;
+            }
+        }
+
+        private bool PlayerChoosingCounter()
+        {
+            if (simulation == null || counterChoiceSlowMotion >= 1f)
+                return false;
+            foreach (var fighter in simulation.Fighters)
+            {
+                if (fighter == null || !(fighter.InputSource is PutMastera.Controls.PlayerInputSource))
+                    continue;
+                var session = fighter.Session;
+                // Выбирает: окно ответа, отвечает он, своего приёма ещё нет.
+                var ownAction = session != null && session.TryGetAction(fighter, out _, out _, out var isOwner) && isOwner;
+                return session != null && !session.Ended && session.Node == PutMastera.Data.ContextNode.CounterOffer &&
+                       session.Controller == fighter && !ownAction;
+            }
+
+            return false;
         }
 
         private Vector2 ShakeFor(HitInfo hit)
