@@ -352,8 +352,8 @@ namespace PutMastera.EditorTools
                 "CarvedStone" => Mat(name, new Color(0.8f, 0.82f, 0.84f), PolyHaven("rock_boulder_dry"), 1.6f, 0.8f),
                 "Foundation" => Mat(name, new Color(0.95f, 0.95f, 0.95f), PolyHaven("japanese_stone_wall"), 0.53f, 1.2f),
                 "Bamboo" => Mat(name, new Color(0.95f, 0.9f, 0.68f), PolyHaven("bamboo_veneer"), 1f, 0.8f),
-                "MapleLeaves" => VertexAO(Foliage(name, new Color(1.12f, 1.08f, 1.05f), LeafCards("Maple", MaplePalette, 31))),
-                "BushLeaves" => VertexAO(Foliage(name, new Color(1.1f, 1.1f, 1.1f), LeafCards("Bush", BushPalette, 47))),
+                "MapleLeaves" => Volume(VertexAO(Foliage(name, new Color(1.15f, 1.1f, 1.06f), LeafCards("Maple", MaplePalette, 31)))),
+                "BushLeaves" => Volume(VertexAO(Foliage(name, new Color(1.12f, 1.12f, 1.1f), LeafCards("Bush", BushPalette, 47)))),
                 "GrassBlades" => Foliage(name, new Color(0.72f, 0.8f, 0.66f), GrassBlades()),
                 "FallenLeaf" => Foliage(name, new Color(0.92f, 0.9f, 0.88f), LeafAtlas()),
                 "FarGreen" => VertexAO(Foliage(name, new Color(0.86f, 0.94f, 0.96f), LeafCards("Bush", BushPalette, 47))),
@@ -435,6 +435,19 @@ namespace PutMastera.EditorTools
         private static Material VertexAO(Material mat)
         {
             SetKeyword(mat, "_VERTEX_AO", "_VertexAO", true);
+            return mat;
+        }
+
+        /// <summary>Объём кроны: чёткий переход свет/тень у каждой шапки, глубокая тёплая тень, ободок на силуэте.</summary>
+        private static Material Volume(Material mat)
+        {
+            mat.SetFloat("_Step1", -0.05f);
+            mat.SetFloat("_Step2", 0.35f);
+            mat.SetFloat("_StepSoftness", 0.12f);
+            mat.SetColor("_ShadowTint", new Color(0.42f, 0.3f, 0.55f));
+            mat.SetColor("_MidTint", new Color(0.8f, 0.68f, 0.78f));
+            mat.SetFloat("_RimStrength", 0.3f);
+            mat.SetFloat("_RimPower", 2.5f);
             return mat;
         }
 

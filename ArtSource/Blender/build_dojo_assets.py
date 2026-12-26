@@ -138,6 +138,36 @@ def finish_with_foliage_normals(obj, leaf_material_index, crown_center, stretch=
     mesh.normals_split_custom_set(normals)
 
 
+def finish_clumped(obj, face_clump, crown_center, clump_radius):
+    """
+    Крона из «шапок»: у каждого пучка листьев свой объём — нормаль от центра шапки (с вкладом центра кроны и неба),
+    затенение (цвет вершин) — к центру шапки и в глубину кроны темнее, снизу темнее.
+    face_clump: индекс грани → центр её шапки; остальные грани (кора) — белые, с обычными нормалями.
+    """
+    mesh = obj.data
+    leaf_pts = [mesh.vertices[mesh.loops[li].vertex_index].co for fi in face_clump for li in mesh.polygons[fi].loop_indices]
+    crown_radius = max(((p - crown_center).length for p in leaf_pts), default=1.0)
+    colors = mesh.color_attributes.new(name="Col", type='BYTE_COLOR', domain='CORNER')
+    normals = []
+    for poly in mesh.polygons:
+        clump = face_clump.get(poly.index)
+        for li in poly.loop_indices:
+            v = mesh.vertices[mesh.loops[li].vertex_index].co
+            if clump is None:
+                normals.append(mesh.corner_normals[li].vector.copy())
+                colors.data[li].color = (1, 1, 1, 1)
+                continue
+            to_clump, to_crown = v - clump, v - crown_center
+            fc = min(1.0, to_clump.length / clump_radius)
+            fcrown = min(1.0, to_crown.length / crown_radius)
+            below = max(0.0, min(1.0, (clump.z - v.z) / clump_radius))
+            n = (to_clump.normalized() * 0.75 + to_crown.normalized() * 0.45 + Vector((0, 0, 0.25))).normalized()
+            ao = (0.5 + 0.5 * fc ** 0.8) * (0.62 + 0.38 * fcrown) * (1.0 - 0.3 * below)
+            normals.append(n)
+            colors.data[li].color = (ao, ao, ao, 1)
+    mesh.normals_split_custom_set(normals)
+
+
 # ---------------------------------------------------------------- клён
 
 def maple(name, seed, height=3.2):
@@ -187,20 +217,30 @@ def maple(name, seed, height=3.2):
     trunk_top, trunk_dir = bent_segment(Vector((0, 0, 0.3)), lean, height * 0.32, 0.17, 0.12, 12, 4)
     grow(trunk_top, trunk_dir, height * 0.3, 0.12, 0)
 
-    # Крона: плотные пучки карточек на концах ветвей и реже — вдоль ветвей; карточки — наружу от центра кроны.
-    crown_guess = sum(tips, Vector()) / max(len(tips), 1) - Vector((0, 0, 0.25))
-    for point, count, spread in [(t, 12, 0.45) for t in tips] + [(n, 4, 0.32) for n in nodes]:
-        for _ in range(count):
-            offset = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.6, 0.9))) * spread
-            p = point + offset
-            add_card(bm, p, rng.uniform(0.42, 0.66), rng, leaf_faces, outward=p - crown_guess)
+    # Крона из «шапок»: на конце каждой ветви — плотный пучок карточек вокруг центра шапки (чуть выше конца ветви),
+    # вдоль ветвей — редкие карточки той же шапки.
+    crown = sum(tips, Vector()) / max(len(tips), 1) - Vector((0, 0, 0.25))
+    clump_of = []  # центр шапки для каждой карточки (в порядке создания)
+    clump_radius = 0.55
+    clumps = [t + Vector((0, 0, 0.12)) for t in tips]
+    for c in clumps:
+        for _ in range(19):
+            d = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.55, 1))).normalized()
+            p = c + d * rng.uniform(0.18, 0.46)
+            f = add_card(bm, p, rng.uniform(0.4, 0.62), rng, leaf_faces, outward=(p - c) * 0.7 + (p - crown) * 0.3)
+            clump_of.append((f, c))
+    for n in nodes:
+        c = min(clumps, key=lambda q: (q - n).length)
+        p = n + Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.4, 0.8))) * 0.3
+        f = add_card(bm, p, rng.uniform(0.4, 0.58), rng, leaf_faces, outward=p - crown)
+        clump_of.append((f, c))
 
     tag_faces(bm, bark_faces, 0)
     tag_faces(bm, leaf_faces, 1)
-    crown = sum(tips, Vector()) / max(len(tips), 1)
-    crown.z -= 0.25
+    bm.faces.index_update()
+    face_clump = {f.index: c for f, c in clump_of}
     obj = new_object(name, bm, [MAT["Bark"], MAT["MapleLeaves"]])
-    finish_with_foliage_normals(obj, 1, crown)
+    finish_clumped(obj, face_clump, crown, clump_radius)
     return obj
 
 
@@ -236,13 +276,19 @@ def bush(name, seed):
     rng = random.Random(seed)
     bm = bmesh.new()
     faces = []
+    clumps = [Vector((rng.uniform(-0.45, 0.45), rng.uniform(-0.2, 0.2), rng.uniform(0.3, 0.42))) for _ in range(3)]
+    clump_of = []
     for _ in range(80):
         a = rng.uniform(0, math.tau)
         r = math.sqrt(rng.random())
         p = Vector((math.cos(a) * r * 0.75, math.sin(a) * r * 0.4, 0.18 + rng.uniform(0, 0.42) * (1 - r * 0.6)))
-        add_card(bm, p, rng.uniform(0.28, 0.44), rng, faces, outward=p - Vector((0, 0, -0.1)))
+        c = min(clumps, key=lambda q: (q - p).length)
+        f = add_card(bm, p, rng.uniform(0.28, 0.44), rng, faces, outward=(p - c) * 0.7 + p * 0.3)
+        clump_of.append((f, c))
+    bm.faces.index_update()
+    face_clump = {f.index: c for f, c in clump_of}
     obj = new_object(name, bm, [MAT["BushLeaves"]])
-    finish_with_foliage_normals(obj, 0, Vector((0, 0, -0.1)), Vector((1.4, 1, 0.9)))
+    finish_clumped(obj, face_clump, Vector((0, 0, 0.1)), 0.45)
     return obj
 
 
