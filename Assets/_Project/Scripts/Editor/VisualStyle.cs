@@ -107,31 +107,44 @@ namespace PutMastera.EditorTools
                 Set(new Color(0.62f, 0.6f, 0.68f), new Color(0.86f, 0.84f, 0.86f), 0.06f, 0.25f, 0.08f); // арена, посох, манекен
         }
 
-        /// <summary>Тени для маленькой арены: дистанция 20 м, 2 каскада — чётче на бойцах (было 50 м, 4 каскада).</summary>
+        /// <summary>
+        /// Пресеты качества (этап 10Е, срез 3): уровни QualitySettings «Низкое» (Mobile_RPAsset) и «Высокое» (PC_RPAsset).
+        /// Высокое: MSAA 4× (края листвы — alpha-to-coverage), тени 20 м / 2 каскада / 4096, мягкие тени «высоко», SSAO.
+        /// Низкое: без MSAA, тени 15 м / 1 каскад / 2048, мягкие «низко», без SSAO (в его рендерере нет эффекта).
+        /// Частицы и размытие на «Низком» уменьшает ArenaAtmosphere; F11 в игре — переключение.
+        /// </summary>
         public static void ApplyShadows()
         {
             ApplyAmbientOcclusion();
-            if (GraphicsSettings.defaultRenderPipeline is UniversalRenderPipelineAsset urp)
-            {
-                urp.shadowDistance = 20f;
-                urp.shadowCascadeCount = 2;
-                EditorUtility.SetDirty(urp);
-            }
-
             foreach (var asset in AssetDatabase.FindAssets("t:UniversalRenderPipelineAsset", new[] { "Assets/Settings" })
                          .Select(g => AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(AssetDatabase.GUIDToAssetPath(g))))
             {
                 if (asset == null)
                     continue;
-                asset.shadowDistance = 20f;
-                asset.shadowCascadeCount = 2;
-                // Чёткость: MSAA 4× (края листвы — alpha-to-coverage), тени 4096.
-                asset.msaaSampleCount = 4;
+                var low = asset.name.StartsWith("Mobile");
+                asset.shadowDistance = low ? 15f : 20f;
+                asset.shadowCascadeCount = low ? 1 : 2;
+                asset.msaaSampleCount = low ? 1 : 4;
                 var so = new SerializedObject(asset);
-                so.FindProperty("m_MainLightShadowmapResolution").intValue = 4096;
+                so.FindProperty("m_MainLightShadowmapResolution").intValue = low ? 2048 : 4096;
+                so.FindProperty("m_SoftShadowsSupported").boolValue = true;
+                so.FindProperty("m_SoftShadowQuality").intValue = low ? 1 : 3;
                 so.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(asset);
             }
+
+            // Имена уровней — по-русски: «Низкое» (0) и «Высокое» (1).
+            var quality = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/QualitySettings.asset")[0]);
+            var levels = quality.FindProperty("m_QualitySettings");
+            for (var i = 0; i < levels.arraySize; i++)
+            {
+                var level = levels.GetArrayElementAtIndex(i);
+                level.FindPropertyRelative("name").stringValue = i == 0 ? "Низкое" : "Высокое";
+                if (i == 0)
+                    level.FindPropertyRelative("excludedTargetPlatforms").ClearArray(); // «Низкое» доступно и на ПК (F11)
+            }
+
+            quality.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>Мягкое затенение (SSAO) в рендерерах URP: сильнее и шире, чем по умолчанию, — объём в углах и под предметами.</summary>

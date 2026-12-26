@@ -344,7 +344,7 @@ namespace PutMastera.Debugging
                 y += 118f;
             }
 
-            GUI.Box(new Rect(10, y, width, lineBox), "F1 панель  F2 тряска  F5 заново  F6 ИИ  F7 сложность  F8 автобой  F9 вид  F10 тренировка контратак", style);
+            GUI.Box(new Rect(10, y, width, lineBox * 2f), "F1 панель  F2 тряска  F5 заново  F6 ИИ  F7 сложность  F8 автобой\nF9 вид  F10 тренировка контратак  F11 качество", style);
         }
 
         private void DrawCallout()
