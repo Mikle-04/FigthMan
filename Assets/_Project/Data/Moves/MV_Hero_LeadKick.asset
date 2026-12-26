@@ -19,17 +19,18 @@ MonoBehaviour:
   height: 1
   weight: 1
   strikingLimb: 7
-  startupFrames: 10
-  activeFrames: 4
-  recoveryFrames: 17
+  startupFrames: 18
+  activeFrames: 5
+  recoveryFrames: 22
+  chainSkipFrames: 8
   hitboxOffset: {x: 1.04, y: 1.17}
   hitboxSize: {x: 0.32, y: 0.32}
   hitboxFromAnimation: 1
   forwardMovement: 0.1
   damage: 9
   staminaCost: 8
-  hitstunFrames: 20
-  blockstunFrames: 12
+  hitstunFrames: 26
+  blockstunFrames: 18
   hitstopFrames: 6
   hitPushback: 0.5
   knocksDown: 0

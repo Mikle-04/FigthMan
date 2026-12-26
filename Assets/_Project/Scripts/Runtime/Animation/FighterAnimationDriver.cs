@@ -367,11 +367,18 @@ namespace PutMastera.Animation
                     return Stretched(Pick(set.jump, set.idle), frame, stats.preJumpFrames + stats.jumpAirFrames + stats.landingFrames);
 
                 case DashState _:
-                    return WithUpperStance(Stretched(Pick(set.dash, set.walkForward, set.idle), frame, stats.dashFrames + stats.dashRecoveryFrames),
-                        fightSeconds);
+                {
+                    // Рывок — один шаг-выпад на всё действие (а не петля шага в родном темпе под скользящим корпусом).
+                    var dashClip = Pick(set.dash, set.walkForward, set.idle);
+                    float dashFrames = stats.dashFrames + stats.dashRecoveryFrames;
+                    var dashPose = simulation.SmoothAnimation
+                        ? new Pose(dashClip, AnimationTiming.StretchedNormalizedTime(frame, dashFrames))
+                        : Stretched(dashClip, frame, dashFrames);
+                    return WithUpperStance(dashPose, fightSeconds);
+                }
 
                 case DodgeState dodge:
-                    return Stretched(Pick(dodge.IsForward ? set.dodgeForward : set.dodgeBack, set.idle), frame,
+                    return Spanned(Pick(dodge.IsForward ? set.dodgeForward : set.dodgeBack, set.idle), frame,
                         stats.dodgeFrames + stats.dodgeRecoveryFrames);
 
                 case BlockState block:
@@ -440,7 +447,7 @@ namespace PutMastera.Animation
                 }
 
                 case GetUpState _:
-                    return Stretched(Pick(set.getUp, set.idle), frame, stats.getUpFrames);
+                    return Spanned(Pick(set.getUp, set.idle), frame, stats.getUpFrames);
 
                 case ClinchEnterState _ when fighter.Style != null && fighter.Style.contextGraph != null:
                 {
@@ -555,6 +562,17 @@ namespace PutMastera.Animation
             clip != null && clip.isLooping
                 ? AnimationTiming.LoopNormalizedTime(frame / FightSimulation.FramesPerSecond, clip.length)
                 : AnimationTiming.StretchedNormalizedTime(frame, durationFrames);
+
+        /// <summary>
+        /// Разовое действие (уклон, подъём): в плавном режиме на его кадры ложится только участок клипа с самим движением
+        /// (FighterAnimationSet.spans), а не весь клип с ожиданием до и после.
+        /// </summary>
+        private Pose Spanned(AnimationClip clip, float frame, float durationFrames)
+        {
+            if (clip != null && !clip.isLooping && simulation.SmoothAnimation && animationSet.TryGetSpan(clip, out var start, out var end))
+                return new Pose(clip, Mathf.Lerp(start, end, AnimationTiming.StretchedNormalizedTime(frame, durationFrames)));
+            return Stretched(clip, frame, durationFrames);
+        }
 
         /// <summary>Реакция на удар: в плавном режиме — быстрый пик и неторопливый возврат (если клип размечен), иначе — растянуть.</summary>
         private float Reaction(AnimationClip clip, float frame, float stunFrames)

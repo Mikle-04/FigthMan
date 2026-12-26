@@ -129,6 +129,18 @@ namespace PutMastera.Tests
         }
 
         [Test]
+        public void ChainSkip_ShortensStartupInSeries_NotBelowOneFrame()
+        {
+            // Фронт-кик с места 16 кадров замаха; в серии подготовка (7) пропускается — как прежние 9.
+            var kick = ScriptableObject.CreateInstance<MoveData>();
+            kick.startupFrames = 16;
+            kick.chainSkipFrames = 7;
+            Assert.AreEqual(9, kick.ChainedStartupFrames);
+            kick.chainSkipFrames = 40;
+            Assert.AreEqual(1, kick.ChainedStartupFrames, "хотя бы один кадр замаха остаётся");
+        }
+
+        [Test]
         public void HeroChain_JabCross_LandsBeforeHitstunEnds()
         {
             // Джеб 5/3/10, оглушение 15: попал на кадре 5 → соперник оглушён до кадра 20 от начала джеба.

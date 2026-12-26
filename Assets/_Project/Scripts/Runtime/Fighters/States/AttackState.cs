@@ -85,7 +85,13 @@ namespace PutMastera.Fighters.States
             HasHit = false;
             ChainLength++;
             Fighter.Motor.VelocityX = 0f;
+            // В серии и в контратаке подготовка пропускается: приём начинается с кадра chainSkipFrames
+            // (машина состояний поставила -1 перед Enter; первый Tick увидит skippedFrames).
+            skippedFrames = Move != null && (ChainLength > 1 || IsCounterAttack) ? Move.startupFrames - Move.ChainedStartupFrames : 0;
+            FramesInState = skippedFrames - 1;
         }
+
+        private int skippedFrames;
 
         /// <summary>Вторая кнопка захвата успевает прийти за столько кадров после первой — удар превращается в захват.</summary>
         private const int GrabConversionFrames = 2;
@@ -98,9 +104,10 @@ namespace PutMastera.Fighters.States
                 return;
 
             var motor = Fighter.Motor;
+            // Шаг вперёд — за замах и активную фазу; в серии замах короче, а шаг тот же.
             var movingFrames = Move.startupFrames + Move.activeFrames;
             motor.VelocityX = FramesInState < movingFrames
-                ? motor.Facing * Move.forwardMovement * FightSimulation.FramesPerSecond / movingFrames
+                ? motor.Facing * Move.forwardMovement * FightSimulation.FramesPerSecond / (movingFrames - skippedFrames)
                 : 0f;
 
             if (FramesInState + 1 < Move.TotalFrames)

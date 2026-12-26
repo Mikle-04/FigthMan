@@ -100,3 +100,10 @@ MonoBehaviour:
     peak: 0.24166666
   - clip: {fileID: 465341254812965728, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
     peak: 0.35
+  spans:
+  - clip: {fileID: -203655887218126122, guid: c573d2d8bbef65947b45db2f903d8eab, type: 3}
+    start: 0.0024055003
+    end: 0.58685565
+  - clip: {fileID: 4061839508520268033, guid: 4c3c129b9a4bc3948bdf018d827aeed7, type: 3}
+    start: 0.5815476
+    end: 0.9452381

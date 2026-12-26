@@ -22,6 +22,7 @@ namespace PutMastera.Animation
 
         private Transform chest, neck, head, leftShoulder, rightShoulder;
         private float weight;
+        private float smoothYaw, smoothPitch;
 
         private void Awake()
         {
@@ -55,8 +56,16 @@ namespace PutMastera.Animation
             if (bodyForward.sqrMagnitude < 1e-6f || flatTarget.sqrMagnitude < 1e-6f)
                 return;
 
-            var yaw = Mathf.Clamp(Vector3.SignedAngle(bodyForward, flatTarget, Vector3.up), -maxYaw, maxYaw) * weight;
-            var pitch = Mathf.Clamp(-Mathf.Atan2(toTarget.y, flatTarget.magnitude) * Mathf.Rad2Deg, -maxPitch, maxPitch) * weight;
+            // Соперник за спиной (разворот в подсечке, круговой удар): взгляд плавно отпускается. Раньше на переходе
+            // через 180° угол менял знак, и голова за кадр перебрасывалась с +50° на −50°.
+            var angle = Vector3.SignedAngle(bodyForward, flatTarget, Vector3.up);
+            var inFront = Mathf.InverseLerp(150f, 95f, Mathf.Abs(angle));
+            var follow = 1f - Mathf.Exp(-14f * Time.deltaTime);
+            smoothYaw = Mathf.Lerp(smoothYaw, Mathf.Clamp(angle, -maxYaw, maxYaw) * inFront, follow);
+            smoothPitch = Mathf.Lerp(smoothPitch,
+                Mathf.Clamp(-Mathf.Atan2(toTarget.y, flatTarget.magnitude) * Mathf.Rad2Deg, -maxPitch, maxPitch) * inFront, follow);
+            var yaw = smoothYaw * weight;
+            var pitch = smoothPitch * weight;
 
             Rotate(chest, yaw * yawShare.x, 0f, shoulders);
             Rotate(neck, yaw * yawShare.y, pitch * 0.4f, shoulders);

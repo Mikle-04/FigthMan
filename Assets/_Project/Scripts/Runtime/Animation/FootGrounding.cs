@@ -40,6 +40,8 @@ namespace PutMastera.Animation
 
         private Leg[] legs;
         private Quaternion lastRotation;
+        private PutMastera.Core.FightSimulation simulation;
+        private float lastRenderFrame;
 
         private void Awake()
         {
@@ -50,6 +52,18 @@ namespace PutMastera.Animation
                 MakeLeg(animator, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot),
             };
             lastRotation = transform.rotation;
+            simulation = FindAnyObjectByType<PutMastera.Core.FightSimulation>();
+        }
+
+        /// <summary>Шаг времени боя: в стоп-кадре (hitstop) поза замирает — стопы тоже не доезжают и не плывут.</summary>
+        private float FightDeltaTime()
+        {
+            if (simulation == null)
+                return Time.deltaTime;
+            var frame = simulation.RenderFrame;
+            var delta = Mathf.Clamp((frame - lastRenderFrame) / PutMastera.Core.FightSimulation.FramesPerSecond, 0f, 0.1f);
+            lastRenderFrame = frame;
+            return delta;
         }
 
         private Leg MakeLeg(Animator animator, HumanBodyBones upper, HumanBodyBones lower, HumanBodyBones foot)
@@ -74,8 +88,9 @@ namespace PutMastera.Animation
             var turning = Quaternion.Angle(lastRotation, transform.rotation) > releaseTurnDegrees;
             lastRotation = transform.rotation;
             var floor = fighter.Motor.Position.y;
-            var blend = 1f - Mathf.Exp(-blendSpeed * Time.deltaTime);
-            var release = Mathf.Exp(-releaseSpeed * Time.deltaTime);
+            var deltaTime = FightDeltaTime();
+            var blend = 1f - Mathf.Exp(-blendSpeed * deltaTime);
+            var release = Mathf.Exp(-releaseSpeed * deltaTime);
 
             foreach (var leg in legs)
             {

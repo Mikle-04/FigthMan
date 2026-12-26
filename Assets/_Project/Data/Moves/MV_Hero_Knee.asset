@@ -19,9 +19,10 @@ MonoBehaviour:
   height: 1
   weight: 2
   strikingLimb: 6
-  startupFrames: 7
+  startupFrames: 12
   activeFrames: 3
   recoveryFrames: 18
+  chainSkipFrames: 5
   hitboxOffset: {x: 0.54, y: 1.24}
   hitboxSize: {x: 0.28, y: 0.2}
   hitboxFromAnimation: 1

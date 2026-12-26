@@ -106,6 +106,38 @@ namespace PutMastera.Animation
         [Header("Плавная анимация: пик отклонения в клипах реакций (заполняет «Подключить анимации Mixamo»)")]
         public ReactionMark[] reactions;
 
+        [Serializable]
+        public struct ClipSpan
+        {
+            public AnimationClip clip;
+            [Tooltip("Где в клипе начинается само движение (0..1).")]
+            [Range(0f, 1f)] public float start;
+            [Tooltip("Где движение закончилось (0..1).")]
+            [Range(0f, 1f)] public float end;
+        }
+
+        [Header("Плавная анимация: где в клипе само движение (уклон, подъём) — ожидание до и после не играется")]
+        public ClipSpan[] spans;
+
+        /// <summary>Участок клипа с самим движением; false — не размечен (играется целиком).</summary>
+        public bool TryGetSpan(AnimationClip clip, out float start, out float end)
+        {
+            start = 0f;
+            end = 1f;
+            if (spans == null || clip == null)
+                return false;
+            foreach (var span in spans)
+            {
+                if (span.clip != clip || span.end <= span.start)
+                    continue;
+                start = span.start;
+                end = span.end;
+                return true;
+            }
+
+            return false;
+        }
+
         /// <summary>Пик отклонения в клипе реакции (доля клипа); 0 — не размечен (клип растягивается на всё оглушение).</summary>
         public float ReactionPeak(AnimationClip clip)
         {

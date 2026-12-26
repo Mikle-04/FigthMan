@@ -21,15 +21,16 @@ MonoBehaviour:
   strikingLimb: 1
   startupFrames: 5
   activeFrames: 3
-  recoveryFrames: 10
+  recoveryFrames: 14
+  chainSkipFrames: 0
   hitboxOffset: {x: 0.63, y: 1.415}
   hitboxSize: {x: 0.28, y: 0.21}
   hitboxFromAnimation: 1
   forwardMovement: 0.05
   damage: 5
   staminaCost: 4
-  hitstunFrames: 15
-  blockstunFrames: 9
+  hitstunFrames: 19
+  blockstunFrames: 13
   hitstopFrames: 4
   hitPushback: 0.25
   knocksDown: 0

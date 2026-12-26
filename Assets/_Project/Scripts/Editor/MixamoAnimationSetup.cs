@@ -177,6 +177,17 @@ namespace PutMastera.EditorTools
                     .Where(m => m.peak > 0f).ToArray();
             }
 
+            // Плавная анимация: участок с самим движением в клипах уклона и подъёма.
+            foreach (var set in new[] { hero, staff })
+            {
+                set.spans = new[] { set.dodgeBack, set.dodgeForward, set.getUp }
+                    .Where(c => c != null).Distinct()
+                    .Select(c => ClipMotionAnalysis.TryMeasureSpan(heroModel, c, out var a, out var b)
+                        ? new FighterAnimationSet.ClipSpan { clip = c, start = a, end = b }
+                        : default)
+                    .Where(s => s.clip != null).ToArray();
+            }
+
             EditorUtility.SetDirty(hero);
             EditorUtility.SetDirty(staff);
             AssetDatabase.SaveAssets();

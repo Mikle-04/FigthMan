@@ -29,6 +29,9 @@ namespace PutMastera.Data
         [Min(1)] public int startupFrames = 6;
         [Min(1)] public int activeFrames = 3;
         [Min(0)] public int recoveryFrames = 12;
+        [Tooltip("Сколько кадров замаха пропускается, когда приём продолжает серию или идёт контратакой: " +
+                 "предыдущий удар уже зарядил корпус, полный замах не нужен. С места приём идёт целиком.")]
+        [Min(0)] public int chainSkipFrames;
 
         [Header("Хитбокс (зона удара), м")]
         [Tooltip("Центр зоны: X — вперёд от центра бойца, Y — высота от пола.")]
@@ -68,6 +71,9 @@ namespace PutMastera.Data
 
         public int TotalFrames => startupFrames + activeFrames + recoveryFrames;
 
+        /// <summary>Замах в серии / контратаке: без пропускаемой подготовки (не меньше одного кадра).</summary>
+        public int ChainedStartupFrames => Mathf.Max(1, startupFrames - chainSkipFrames);
+
         public bool IsStartup(int frame) => frame >= 0 && frame < startupFrames;
 
         public bool IsActive(int frame) => frame >= startupFrames && frame < startupFrames + activeFrames;
@@ -100,6 +106,7 @@ namespace PutMastera.Data
         {
             if (cancelWindowStart >= 0 && cancelWindowEnd < cancelWindowStart)
                 cancelWindowEnd = cancelWindowStart;
+            chainSkipFrames = Mathf.Clamp(chainSkipFrames, 0, Mathf.Max(0, startupFrames - 1));
         }
     }
 }

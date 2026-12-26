@@ -158,6 +158,71 @@ namespace PutMastera.EditorTools
             }
         }
 
+        /// <summary>
+        /// Участок клипа с самим движением (уклон, подъём): от первого до последнего момента, когда тело движется быстрее
+        /// 35 % своей пиковой скорости (сумма скоростей кистей, стоп, головы и таза), с запасом 0,05 с до и 0,1 с после.
+        /// Порог высокий намеренно: покачивание после уклона и ворочание перед подъёмом — это 20–30 % пика.
+        /// false — клип и так почти весь движение (обрезать нечего) или не Humanoid.
+        /// </summary>
+        public static bool TryMeasureSpan(GameObject modelAsset, AnimationClip clip, out float start, out float end)
+        {
+            start = 0f;
+            end = 1f;
+            if (modelAsset == null || clip == null || clip.isLooping)
+                return false;
+            var go = Object.Instantiate(modelAsset);
+            go.hideFlags = HideFlags.HideAndDontSave;
+            try
+            {
+                var animator = go.GetComponent<Animator>();
+                if (animator == null || !animator.isHuman)
+                    return false;
+                var tracked = new[]
+                {
+                    HumanBodyBones.LeftHand, HumanBodyBones.RightHand, HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot,
+                    HumanBodyBones.Head, HumanBodyBones.Hips,
+                };
+                const int n = 240;
+                var dt = clip.length / n;
+                var previous = new Vector3[tracked.Length];
+                var speed = new float[n];
+                var peak = 0f;
+                for (var i = 0; i <= n; i++)
+                {
+                    clip.SampleAnimation(go, i * dt);
+                    var sum = 0f;
+                    for (var k = 0; k < tracked.Length; k++)
+                    {
+                        var p = go.transform.InverseTransformPoint(animator.GetBoneTransform(tracked[k]).position);
+                        if (i > 0)
+                            sum += (p - previous[k]).magnitude / dt;
+                        previous[k] = p;
+                    }
+
+                    if (i > 0)
+                    {
+                        speed[i - 1] = sum;
+                        peak = Mathf.Max(peak, sum);
+                    }
+                }
+
+                if (peak <= 0f)
+                    return false;
+                int first = 0, last = n - 1;
+                while (first < n - 1 && speed[first] < 0.35f * peak)
+                    first++;
+                while (last > first && speed[last] < 0.35f * peak)
+                    last--;
+                start = Mathf.Max(0f, first / (float)n - 0.05f / clip.length);
+                end = Mathf.Min(1f, (last + 1) / (float)n + 0.1f / clip.length);
+                return end - start < 0.92f;
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
         /// <summary>Заполнить разметку варианта клипа; не получилось измерить — метки нулевые (клип играется целиком, как раньше).</summary>
         public static FighterAnimationSet.MoveAnimation Mark(FighterAnimationSet.MoveAnimation entry, GameObject modelAsset)
         {

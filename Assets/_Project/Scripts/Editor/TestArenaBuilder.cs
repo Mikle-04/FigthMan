@@ -190,6 +190,9 @@ namespace PutMastera.EditorTools
             foreach (var driver in Object.FindObjectsByType<FighterAnimationDriver>(FindObjectsInactive.Include))
                 SetReference(driver, "simulation", simulation);
 
+            // Реалистичный темп (вариант B): приёмы созданы с базовыми кадрами и маршрутами — перевод по таблице MoveRetiming.
+            MoveRetiming.Apply();
+
             // Визуальный стиль (этап 10Е): мягкий тун, свет, атмосфера неба, постобработка, тени.
             VisualStyle.ApplyMaterials();
             VisualStyle.ApplyShadows();
