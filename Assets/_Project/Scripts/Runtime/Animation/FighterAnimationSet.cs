@@ -21,6 +21,15 @@ namespace PutMastera.Animation
             [Range(0f, 1f)] public float impactStart;
             [Tooltip("Где в клипе кончается попадание (0..1). Сюда ложится конец активных кадров.")]
             [Range(0f, 1f)] public float impactEnd;
+            [Tooltip("Вариант по дистанции до соперника в начале удара, м: от. 0 — без ограничения.")]
+            [Min(0f)] public float minDistance;
+            [Tooltip("До. 0 — без ограничения.")]
+            [Min(0f)] public float maxDistance;
+            [Tooltip("Клип только для рук и корпуса: ноги остаются в стойке или приседе (удар из приседа).")]
+            public bool upperBodyOnly;
+
+            public bool FitsDistance(float distance) =>
+                (minDistance <= 0f || distance >= minDistance) && (maxDistance <= 0f || distance <= maxDistance);
         }
 
         [Header("Стойки и передвижение (петли)")]
@@ -42,9 +51,15 @@ namespace PutMastera.Animation
         public AnimationClip blockHit;
         public AnimationClip parry;
 
-        [Header("Реакции")]
+        [Header("Реакции (по месту и силе попадания)")]
+        [Tooltip("Удар в голову (высокий).")]
         public AnimationClip hitHigh;
+        [Tooltip("Пропустил удар, сидя в приседе.")]
         public AnimationClip hitLow;
+        [Tooltip("Удар в корпус (средний и низкий).")]
+        public AnimationClip hitBody;
+        [Tooltip("Тяжёлый удар — сильнее отбрасывает.")]
+        public AnimationClip hitHeavy;
         public AnimationClip stagger;
         public AnimationClip guardBroken;
         public AnimationClip defeated;
@@ -70,17 +85,30 @@ namespace PutMastera.Animation
         [Tooltip("Если у приёма нет своего клипа: удары ногой.")]
         public MoveAnimation genericKick;
 
-        public bool TryGetMove(MoveData move, out MoveAnimation animation)
+        public bool TryGetMove(MoveData move, out MoveAnimation animation) => TryGetMove(move, 0f, out animation);
+
+        /// <summary>Клип приёма с учётом дистанции до соперника: первый подходящий вариант, иначе первый без ограничений.</summary>
+        public bool TryGetMove(MoveData move, float distance, out MoveAnimation animation)
         {
             if (moves != null)
             {
+                MoveAnimation? fallback = null;
                 foreach (var entry in moves)
                 {
-                    if (entry.move == move && entry.clip != null)
+                    if (entry.move != move || entry.clip == null)
+                        continue;
+                    if (entry.FitsDistance(distance))
                     {
                         animation = entry;
                         return true;
                     }
+                    fallback ??= entry;
+                }
+
+                if (fallback.HasValue)
+                {
+                    animation = fallback.Value;
+                    return true;
                 }
             }
 

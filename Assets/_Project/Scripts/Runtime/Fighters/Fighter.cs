@@ -201,8 +201,9 @@ namespace PutMastera.Fighters
             }
             else
             {
-                StateMachine.Get<HitstunState>().Setup(hit.HitstunFrames, move.hitPushback * hit.PushbackScale, attackerFacing,
-                    StateMachine.Current.IsLowProfile);
+                var hitstun = StateMachine.Get<HitstunState>();
+                hitstun.Setup(hit.HitstunFrames, move.hitPushback * hit.PushbackScale, attackerFacing, StateMachine.Current.IsLowProfile);
+                hitstun.SetImpact(move.height, move.weight);
                 StateMachine.ChangeState(FighterStateId.Hitstun);
             }
 

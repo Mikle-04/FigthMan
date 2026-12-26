@@ -368,6 +368,9 @@ namespace PutMastera.EditorTools
             var driver = instance.AddComponent<FighterAnimationDriver>();
             SetReference(driver, "fighter", fighter);
             SetReference(driver, "animationSet", look.Animations);
+            // После анимации: взгляд на соперника, затем стопы на пол (этап 9А).
+            SetReference(instance.AddComponent<LookAtOpponent>(), "fighter", fighter);
+            SetReference(instance.AddComponent<FootGrounding>(), "fighter", fighter);
             return instance;
         }
 

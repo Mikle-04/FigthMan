@@ -73,6 +73,8 @@ namespace PutMastera.EditorTools
                 set.parry = C("Parry");
                 set.hitHigh = C("Head Hit");
                 set.hitLow = C("Stomach Hit");
+                set.hitBody = C("Stomach Hit");
+                set.hitHeavy = C("Stumble Backwards");
                 set.stagger = C("Stunned");
                 set.guardBroken = C("Stumble Backwards");
                 set.defeated = C("Knocked Out");
@@ -100,6 +102,7 @@ namespace PutMastera.EditorTools
                 M("MV_Hero_LeadKick", LeadKick),
                 M("MV_Hero_LowKick", LowKick),
                 M("MV_Hero_Sweep", StaffSweep),
+                Upper(M("MV_Hero_CrouchPunch", Jab)), // удар из приседа: руки — джеб, ноги остаются в приседе
             };
 
             var staff = LoadOrCreateSet("AS_Staff");
@@ -118,6 +121,12 @@ namespace PutMastera.EditorTools
             if (notFound.Count > 0)
                 Debug.LogWarning($"Анимации Mixamo: не найдены клипы {string.Join(", ", notFound)} — для них останутся запасные.");
             Debug.Log($"Анимации Mixamo подключены: AS_Hero, AS_Staff ({clips.Count} клипов в папке).");
+        }
+
+        private static FighterAnimationSet.MoveAnimation Upper(FighterAnimationSet.MoveAnimation entry)
+        {
+            entry.upperBodyOnly = true;
+            return entry;
         }
 
         /// <summary>Клип, который может быть ещё не скачан — без предупреждения.</summary>

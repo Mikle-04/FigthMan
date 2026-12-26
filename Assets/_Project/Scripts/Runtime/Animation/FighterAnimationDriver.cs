@@ -13,7 +13,8 @@ namespace PutMastera.Animation
     ///  — удар в анимации совпадает с активными кадрами логики;
     ///  — в hitstop поза замирает сама (кадры симуляции стоят);
     ///  — Root Motion не используется: бойца двигает FighterMotor.
-    /// Висит на корне модели манекена (там Animator с Humanoid Avatar).
+    /// Два слоя: всё тело и верх тела (маска Avatar) — например, ноги в приседе, руки в блоке.
+    /// Висит на корне модели манекена (там Animator с Humanoid Avatar). После него — LookAtOpponent и FootGrounding.
     /// </summary>
     [RequireComponent(typeof(Animator))]
     public sealed class FighterAnimationDriver : MonoBehaviour
@@ -21,20 +22,99 @@ namespace PutMastera.Animation
         [SerializeField] private Fighter fighter;
         [SerializeField] private FightSimulation simulation;
         [SerializeField] private FighterAnimationSet animationSet;
-        [Tooltip("Длительность перехода между клипами, кадры симуляции.")]
+        [Tooltip("Переход между клипами по умолчанию, кадры симуляции (у разных состояний — своё время, см. BlendFor).")]
         [SerializeField] private float blendFrames = 5f;
+
+        /// <summary>Что играть в этом кадре: всё тело и, при необходимости, верх тела поверх.</summary>
+        private struct Pose
+        {
+            public AnimationClip Clip;
+            public float Time;
+            public AnimationClip Upper;
+            public float UpperTime;
+
+            public Pose(AnimationClip clip, float time, AnimationClip upper = null, float upperTime = 0f)
+            {
+                Clip = clip;
+                Time = time;
+                Upper = upper;
+                UpperTime = upperTime;
+            }
+        }
+
+        /// <summary>Слой с плавным переходом между двумя клипами.</summary>
+        private sealed class CrossfadeLayer
+        {
+            private readonly PlayableGraph graph;
+            private readonly AnimationClipPlayable[] slots = new AnimationClipPlayable[2];
+            private readonly AnimationClip[] clips = new AnimationClip[2];
+            private int active = -1;
+            private float blendStart;
+            private float blendLength;
+
+            public CrossfadeLayer(PlayableGraph graph)
+            {
+                this.graph = graph;
+                Mixer = AnimationMixerPlayable.Create(graph, 2);
+            }
+
+            public AnimationMixerPlayable Mixer { get; }
+
+            public AnimationClip Current => active >= 0 ? clips[active] : null;
+
+            public void Show(AnimationClip clip, float normalized, bool restart, float renderFrame, float blend)
+            {
+                if (active < 0 || clip != clips[active] || (restart && !clip.isLooping))
+                    Start(clip, renderFrame, blend);
+
+                slots[active].SetTime(normalized * clip.length);
+
+                var other = 1 - active;
+                var hasPrevious = slots[other].IsValid();
+                var weight = !hasPrevious || blendLength <= 0f ? 1f : Mathf.Clamp01((renderFrame - blendStart) / blendLength);
+                Mixer.SetInputWeight(active, weight);
+                if (hasPrevious)
+                    Mixer.SetInputWeight(other, 1f - weight);
+            }
+
+            private void Start(AnimationClip clip, float renderFrame, float blend)
+            {
+                var next = active < 0 ? 0 : 1 - active;
+                if (slots[next].IsValid())
+                {
+                    graph.Disconnect(Mixer, next);
+                    slots[next].Destroy();
+                }
+
+                var playable = AnimationClipPlayable.Create(graph, clip);
+                playable.SetApplyFootIK(false);
+                playable.SetApplyPlayableIK(false);
+                graph.Connect(playable, 0, Mixer, next);
+
+                slots[next] = playable;
+                clips[next] = clip;
+                active = next;
+                blendStart = renderFrame;
+                blendLength = blend;
+            }
+        }
 
         private Animator animator;
         private PlayableGraph graph;
-        private AnimationMixerPlayable mixer;
-        private readonly AnimationClipPlayable[] slots = new AnimationClipPlayable[2];
-        private readonly AnimationClip[] slotClips = new AnimationClip[2];
-        private int active = -1;
-        private float blendStartFrame;
+        private AnimationLayerMixerPlayable layers;
+        private CrossfadeLayer body;
+        private CrossfadeLayer upper;
+        private float upperWeight;
+
         private FighterState lastState;
         private int lastFramesInState;
+        private float lastRenderFrame;
+        private float walkPhase;
 
-        public AnimationClip CurrentClip => active >= 0 ? slotClips[active] : null;
+        private FighterAnimationSet.MoveAnimation attackAnimation;
+        private bool hasAttackAnimation;
+
+        public AnimationClip CurrentClip => body?.Current;
         public float CurrentNormalizedTime { get; private set; }
         public FighterAnimationSet AnimationSet => animationSet;
 
@@ -47,8 +127,16 @@ namespace PutMastera.Animation
             graph = PlayableGraph.Create($"{name} Fighter Animation");
             graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
             var output = AnimationPlayableOutput.Create(graph, "Fighter", animator);
-            mixer = AnimationMixerPlayable.Create(graph, 2);
-            output.SetSourcePlayable(mixer);
+
+            body = new CrossfadeLayer(graph);
+            upper = new CrossfadeLayer(graph);
+            layers = AnimationLayerMixerPlayable.Create(graph, 2);
+            graph.Connect(body.Mixer, 0, layers, 0);
+            graph.Connect(upper.Mixer, 0, layers, 1);
+            layers.SetInputWeight(0, 1f);
+            layers.SetInputWeight(1, 0f);
+            layers.SetLayerMaskFromAvatarMask(1, UpperBodyMask());
+            output.SetSourcePlayable(layers);
             graph.Play();
         }
 
@@ -64,53 +152,106 @@ namespace PutMastera.Animation
                 return;
 
             var state = fighter.StateMachine.Current;
-            var (clip, normalized) = Resolve(state);
-            if (clip == null)
-                return;
-
-            // Новый клип — или тот же, но действие началось заново (джеб после джеба).
+            var renderFrame = simulation.RenderFrame;
             var restarted = state != lastState || state.FramesInState < lastFramesInState;
-            if (active < 0 || clip != slotClips[active] || (restarted && !clip.isLooping))
-                StartClip(clip);
+            if (restarted)
+                OnStateStarted(state);
+
+            AdvanceWalkPhase(state, renderFrame - lastRenderFrame);
+            lastRenderFrame = renderFrame;
+
+            var pose = Resolve(state);
             lastState = state;
             lastFramesInState = state.FramesInState;
+            if (pose.Clip == null)
+                return;
 
-            CurrentNormalizedTime = normalized;
-            slots[active].SetTime(normalized * clip.length);
+            var blend = BlendFor(state);
+            CurrentNormalizedTime = pose.Time;
+            body.Show(pose.Clip, pose.Time, restarted, renderFrame, blend);
 
-            var other = 1 - active;
-            var hasPrevious = slots[other].IsValid();
-            var weight = !hasPrevious || blendFrames <= 0f
-                ? 1f
-                : Mathf.Clamp01((simulation.RenderFrame - blendStartFrame) / blendFrames);
-            mixer.SetInputWeight(active, weight);
-            if (hasPrevious)
-                mixer.SetInputWeight(other, 1f - weight);
+            if (pose.Upper != null)
+                upper.Show(pose.Upper, pose.UpperTime, restarted, renderFrame, blend);
+
+            // Вес верхнего слоя тоже меняется плавно — по времени боя, чтобы замирать в hitstop.
+            var step = blend > 0f ? Mathf.Abs(renderFrame - lastBlendFrame) / blend : 1f;
+            upperWeight = Mathf.MoveTowards(upperWeight, pose.Upper != null ? 1f : 0f, step);
+            lastBlendFrame = renderFrame;
+            layers.SetInputWeight(1, upperWeight);
 
             graph.Evaluate(0f);
         }
 
-        private void StartClip(AnimationClip clip)
+        private float lastBlendFrame;
+
+        /// <summary>Начало нового состояния: для удара выбираем вариант клипа по дистанции до соперника.</summary>
+        private void OnStateStarted(FighterState state)
         {
-            var next = active < 0 ? 0 : 1 - active;
-            if (slots[next].IsValid())
+            hasAttackAnimation = false;
+            if (state is AttackState attack && attack.Move != null)
             {
-                graph.Disconnect(mixer, next);
-                slots[next].Destroy();
+                var distance = fighter.Opponent != null
+                    ? Mathf.Abs(fighter.Opponent.Motor.Position.x - fighter.Motor.Position.x)
+                    : 0f;
+                hasAttackAnimation = animationSet.TryGetMove(attack.Move, distance, out attackAnimation);
             }
-
-            var playable = AnimationClipPlayable.Create(graph, clip);
-            playable.SetApplyFootIK(false);
-            playable.SetApplyPlayableIK(false);
-            graph.Connect(playable, 0, mixer, next);
-
-            slots[next] = playable;
-            slotClips[next] = clip;
-            active = next;
-            blendStartFrame = simulation.RenderFrame;
         }
 
-        private (AnimationClip clip, float normalized) Resolve(FighterState state)
+        /// <summary>
+        /// Шаг идёт по пройденному расстоянию: скорость клипа (средняя скорость корпуса в нём) подгоняется
+        /// под скорость бойца — ноги не скользят. Время боя, поэтому в hitstop шаг замирает.
+        /// </summary>
+        private void AdvanceWalkPhase(FighterState state, float renderFrames)
+        {
+            if (!(state is WalkState walk) || renderFrames <= 0f)
+                return;
+
+            var clip = WalkClip(walk);
+            if (clip == null)
+                return;
+
+            var clipSpeed = clip.averageSpeed.magnitude;
+            var rate = clipSpeed > 0.05f ? Mathf.Abs(fighter.Motor.VelocityX) / clipSpeed : 1f;
+            walkPhase = Mathf.Repeat(walkPhase + renderFrames / FightSimulation.FramesPerSecond * rate / clip.length, 1f);
+        }
+
+        private AnimationClip WalkClip(WalkState walk) =>
+            walk.RelativeDirection >= 0 ? Pick(animationSet.walkForward, animationSet.idle) : Pick(animationSet.walkBackward, animationSet.idle);
+
+        /// <summary>Время перехода под тип состояния: реакции — резко, стойки — мягко.</summary>
+        private float BlendFor(FighterState state)
+        {
+            switch (state)
+            {
+                case HitstunState _:
+                case BlockstunState _:
+                case ParriedState _:
+                case GuardBrokenState _:
+                case ThrownState _:
+                case ThrowingState _:
+                    return 2f;
+                case AttackState _:
+                case ParryState _:
+                case DodgeState _:
+                case DashState _:
+                case GrabState _:
+                case BlockState _:
+                    return 3f;
+                case KnockdownState _:
+                case DefeatedState _:
+                case GetUpState _:
+                case JumpState _:
+                    return 4f;
+                case IdleState _:
+                case WalkState _:
+                case CrouchState _:
+                    return 6f;
+                default:
+                    return blendFrames;
+            }
+        }
+
+        private Pose Resolve(FighterState state)
         {
             var set = animationSet;
             var stats = fighter.Stats;
@@ -118,75 +259,132 @@ namespace PutMastera.Animation
             var frame = Mathf.Max(0f, state.FramesInState - 1 + simulation.RenderAlpha);
             var seconds = frame / FightSimulation.FramesPerSecond;
             var fightSeconds = simulation.RenderFrame / FightSimulation.FramesPerSecond;
+            var crouch = Pick(set.crouch, set.idle);
 
             switch (state)
             {
-                case AttackState attack when attack.Move != null && set.TryGetMove(attack.Move, out var move):
-                    return (move.clip, AnimationTiming.MoveNormalizedTime(attack.Move, frame, move.impactStart, move.impactEnd));
+                case AttackState attack when attack.Move != null && hasAttackAnimation:
+                {
+                    var t = AnimationTiming.MoveNormalizedTime(attack.Move, frame, attackAnimation.impactStart, attackAnimation.impactEnd);
+                    if (!attackAnimation.upperBodyOnly)
+                        return new Pose(attackAnimation.clip, t);
+                    // Удар только руками поверх стойки: из приседа — ноги в приседе.
+                    var stance = attack.IsLowProfile ? crouch : set.idle;
+                    return new Pose(stance, Loop(stance, fightSeconds), attackAnimation.clip, t);
+                }
 
                 case WalkState walk:
-                    return Loop(walk.RelativeDirection >= 0 ? Pick(set.walkForward, set.idle) : Pick(set.walkBackward, set.idle), fightSeconds);
+                    return new Pose(WalkClip(walk), walkPhase);
 
                 case CrouchState _:
-                    return Loop(Pick(set.crouch, set.idle), fightSeconds);
+                    return new Pose(crouch, Loop(crouch, fightSeconds));
 
                 case JumpState _:
-                    return Stretch(Pick(set.jump, set.idle), frame, stats.preJumpFrames + stats.jumpAirFrames + stats.landingFrames);
+                    return Stretched(Pick(set.jump, set.idle), frame, stats.preJumpFrames + stats.jumpAirFrames + stats.landingFrames);
 
                 case DashState _:
-                    return Stretch(Pick(set.dash, set.walkForward, set.idle), frame, stats.dashFrames + stats.dashRecoveryFrames);
+                    return Stretched(Pick(set.dash, set.walkForward, set.idle), frame, stats.dashFrames + stats.dashRecoveryFrames);
 
                 case DodgeState dodge:
-                    return Stretch(Pick(dodge.IsForward ? set.dodgeForward : set.dodgeBack, set.idle), frame,
+                    return Stretched(Pick(dodge.IsForward ? set.dodgeForward : set.dodgeBack, set.idle), frame,
                         stats.dodgeFrames + stats.dodgeRecoveryFrames);
 
                 case BlockState block:
-                    return Hold(block.IsLowProfile ? Pick(set.crouchBlock, set.block, set.idle) : Pick(set.block, set.idle), seconds);
+                {
+                    var guard = Pick(set.block, set.idle);
+                    // В приседе: ноги — присед, руки — блок (верхний слой).
+                    return block.IsLowProfile
+                        ? new Pose(crouch, Loop(crouch, fightSeconds), guard, Hold(guard, seconds))
+                        : new Pose(guard, Hold(guard, seconds));
+                }
 
                 case BlockstunState blockstun:
-                    return Stretch(Pick(set.blockHit, blockstun.IsLowProfile ? set.crouchBlock : set.block, set.idle), frame,
-                        frame + blockstun.RemainingFrames);
+                {
+                    var hitClip = Pick(set.blockHit, set.block, set.idle);
+                    var t = Stretch(hitClip, frame, frame + blockstun.RemainingFrames);
+                    return blockstun.IsLowProfile
+                        ? new Pose(crouch, Loop(crouch, fightSeconds), hitClip, t)
+                        : new Pose(hitClip, t);
+                }
 
-                case ParryState _:
-                    return Stretch(Pick(set.parry, set.block, set.idle), frame, stats.parryTotalFrames);
+                case ParryState parry:
+                {
+                    var parryClip = Pick(set.parry, set.block, set.idle);
+                    var t = Stretch(parryClip, frame, stats.parryTotalFrames);
+                    return parry.IsLowProfile
+                        ? new Pose(crouch, Loop(crouch, fightSeconds), parryClip, t)
+                        : new Pose(parryClip, t);
+                }
 
                 case ParriedState parried:
-                    return Stretch(Pick(set.stagger, set.hitHigh, set.idle), frame, frame + parried.RemainingFrames);
+                    return Stretched(Pick(set.stagger, set.hitHigh, set.idle), frame, frame + parried.RemainingFrames);
 
                 case GuardBrokenState broken:
-                    return Stretch(Pick(set.guardBroken, set.stagger, set.hitHigh, set.idle), frame, frame + broken.RemainingFrames);
+                    return Stretched(Pick(set.guardBroken, set.stagger, set.hitHigh, set.idle), frame, frame + broken.RemainingFrames);
 
                 case HitstunState hitstun:
-                    return Stretch(hitstun.IsLowProfile ? Pick(set.hitLow, set.hitHigh, set.idle) : Pick(set.hitHigh, set.idle),
-                        frame, frame + hitstun.RemainingFrames);
+                    return Stretched(HitReaction(hitstun), frame, frame + hitstun.RemainingFrames);
 
                 case DefeatedState defeated:
+                {
                     // Добит броском — уже лежит; иначе падает из стойки.
-                    return Hold(defeated.AlreadyDown ? Pick(set.knockdown, set.defeated, set.idle) : Pick(set.defeated, set.hitHigh, set.idle), seconds);
+                    var clip = defeated.AlreadyDown ? Pick(set.knockdown, set.defeated, set.idle) : Pick(set.defeated, set.hitHigh, set.idle);
+                    return new Pose(clip, Hold(clip, seconds));
+                }
 
                 case GrabState grab when grab.Throw != null:
-                    return Stretch(Pick(set.grab, set.block, set.idle), frame, grab.Throw.grabStartupFrames + grab.Throw.whiffRecoveryFrames);
+                    return Stretched(Pick(set.grab, set.block, set.idle), frame, grab.Throw.grabStartupFrames + grab.Throw.whiffRecoveryFrames);
 
                 case ThrowingState throwing when throwing.Throw != null:
                     // Парный клип броска важнее общего клипа набора.
-                    return Stretch(Pick(throwing.Throw.attackerClip,
+                    return Stretched(Pick(throwing.Throw.attackerClip,
                             throwing.Throw.throwsBehind ? set.throwBack : set.throwForward, set.throwForward, set.grab, set.idle),
                         frame, throwing.Throw.TotalAttackerFrames);
 
                 case ThrownState thrown when thrown.Thrower != null && thrown.Thrower.StateMachine.Current is ThrowingState by && by.Throw != null:
                     // Синхронно с бросающим: клип брошенного растянут до кадра отпускания.
-                    return Stretch(Pick(by.Throw.defenderClip, set.thrown, set.hitHigh, set.idle), frame, by.Throw.releaseFrame);
+                    return Stretched(Pick(by.Throw.defenderClip, set.thrown, set.hitHigh, set.idle), frame, by.Throw.releaseFrame);
 
                 case KnockdownState down:
-                    return Hold(down.FromSweep ? Pick(set.sweptDown, set.knockdown, set.defeated, set.idle)
-                        : Pick(set.knockdown, set.defeated, set.idle), seconds);
+                {
+                    var clip = down.FromSweep ? Pick(set.sweptDown, set.knockdown, set.defeated, set.idle) : Pick(set.knockdown, set.defeated, set.idle);
+                    return new Pose(clip, Hold(clip, seconds));
+                }
 
                 case GetUpState _:
-                    return Stretch(Pick(set.getUp, set.idle), frame, stats.getUpFrames);
+                    return Stretched(Pick(set.getUp, set.idle), frame, stats.getUpFrames);
 
                 default:
-                    return Loop(set.idle, fightSeconds);
+                    return new Pose(set.idle, Loop(set.idle, fightSeconds));
             }
+        }
+
+        /// <summary>Реакция по месту и силе попадания: в приседе — своя, тяжёлый — отбрасывает, высокий — в голову, иначе — в корпус.</summary>
+        private AnimationClip HitReaction(HitstunState hitstun)
+        {
+            var set = animationSet;
+            if (hitstun.IsLowProfile)
+                return Pick(set.hitLow, set.hitBody, set.hitHigh, set.idle);
+            if (hitstun.HitWeight >= Combat.AttackWeight.Heavy)
+                return Pick(set.hitHeavy, set.hitBody, set.hitHigh, set.idle);
+            return hitstun.HitHeight == Combat.AttackHeight.High
+                ? Pick(set.hitHigh, set.hitBody, set.idle)
+                : Pick(set.hitBody, set.hitHigh, set.idle);
+        }
+
+        /// <summary>Маска верхнего слоя: корпус, голова, руки, кисти. Ноги и корень — от нижнего слоя.</summary>
+        private static AvatarMask UpperBodyMask()
+        {
+            var mask = new AvatarMask();
+            for (var part = AvatarMaskBodyPart.Root; part < AvatarMaskBodyPart.LastBodyPart; part++)
+                mask.SetHumanoidBodyPartActive(part, false);
+            mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.Body, true);
+            mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.Head, true);
+            mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftArm, true);
+            mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.RightArm, true);
+            mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftFingers, true);
+            mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.RightFingers, true);
+            return mask;
         }
 
         private static AnimationClip Pick(params AnimationClip[] options)
@@ -200,17 +398,20 @@ namespace PutMastera.Animation
             return null;
         }
 
-        private static (AnimationClip, float) Loop(AnimationClip clip, float seconds) =>
-            (clip, clip != null ? AnimationTiming.LoopNormalizedTime(seconds, clip.length) : 0f);
+        private static float Loop(AnimationClip clip, float seconds) =>
+            clip != null ? AnimationTiming.LoopNormalizedTime(seconds, clip.length) : 0f;
 
-        private static (AnimationClip, float) Stretch(AnimationClip clip, float frame, float durationFrames) =>
-            (clip, clip != null && clip.isLooping
+        private static float Hold(AnimationClip clip, float seconds) =>
+            clip == null ? 0f
+            : clip.isLooping ? AnimationTiming.LoopNormalizedTime(seconds, clip.length)
+            : AnimationTiming.HoldNormalizedTime(seconds, clip.length);
+
+        private static float Stretch(AnimationClip clip, float frame, float durationFrames) =>
+            clip != null && clip.isLooping
                 ? AnimationTiming.LoopNormalizedTime(frame / FightSimulation.FramesPerSecond, clip.length)
-                : AnimationTiming.StretchedNormalizedTime(frame, durationFrames));
+                : AnimationTiming.StretchedNormalizedTime(frame, durationFrames);
 
-        private static (AnimationClip, float) Hold(AnimationClip clip, float seconds) =>
-            (clip, clip != null && clip.isLooping
-                ? AnimationTiming.LoopNormalizedTime(seconds, clip.length)
-                : AnimationTiming.HoldNormalizedTime(seconds, clip != null ? clip.length : 0f));
+        private static Pose Stretched(AnimationClip clip, float frame, float durationFrames) =>
+            new Pose(clip, Stretch(clip, frame, durationFrames));
     }
 }
