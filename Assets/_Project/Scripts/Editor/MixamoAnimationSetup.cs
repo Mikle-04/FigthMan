@@ -121,6 +121,10 @@ namespace PutMastera.EditorTools
                 Upper(M("MV_Hero_CrouchPunch", Jab)), // удар из приседа: руки — джеб, ноги остаются в приседе
             };
 
+            // Плавная анимация (вариант A): разметка каждого клипа по самому движению — где конечность трогается и где возвращается.
+            var heroModel = AssetDatabase.LoadAssetAtPath<GameObject>(MannequinSetup.HeroModelPath);
+            hero.moves = hero.moves.Select(m => ClipMotionAnalysis.Mark(m, heroModel)).ToArray();
+
             var staff = LoadOrCreateSet("AS_Staff");
             FillCommon(staff, "Bouncing Fight Idle");
             // Посох — клипы манекена из Blender (этап 9Б); метки попадания = кадры приёмов (замах / замах + активные) / длина.
@@ -163,6 +167,15 @@ namespace PutMastera.EditorTools
             var staffContext = UnityEditor.AssetDatabase.LoadAssetAtPath<ContextGraph>("Assets/_Project/Data/Context/CG_Staff.asset");
             if (staffContext != null)
                 FillContextClips(staffContext, name => OptionalClip(clips, name), Model);
+
+            // Плавная анимация: пик отклонения в клипах реакций на удар (по модели героя — клипы общие).
+            foreach (var set in new[] { hero, staff })
+            {
+                set.reactions = new[] { set.hitHigh, set.hitBody, set.hitLow, set.hitLegs, set.hitHeavy, set.blockHit }
+                    .Where(c => c != null).Distinct()
+                    .Select(c => new FighterAnimationSet.ReactionMark { clip = c, peak = ClipMotionAnalysis.ReactionPeak(heroModel, c) })
+                    .Where(m => m.peak > 0f).ToArray();
+            }
 
             EditorUtility.SetDirty(hero);
             EditorUtility.SetDirty(staff);

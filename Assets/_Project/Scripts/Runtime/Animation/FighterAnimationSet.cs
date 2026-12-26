@@ -21,6 +21,12 @@ namespace PutMastera.Animation
             [Range(0f, 1f)] public float impactStart;
             [Tooltip("Где в клипе кончается попадание (0..1). Сюда ложится конец активных кадров.")]
             [Range(0f, 1f)] public float impactEnd;
+            [Tooltip("Плавная анимация: где в клипе начинается само движение приёма (0..1) — ожидание в стойке до этого не играется. 0 — с начала.")]
+            [Range(0f, 1f)] public float trimIn;
+            [Tooltip("Плавная анимация: где ударная конечность трогается с места (0..1). 0 — не размечено.")]
+            [Range(0f, 1f)] public float launch;
+            [Tooltip("Плавная анимация: где боец вернулся в стойку (0..1) — покачивание после этого не играется. 0 — до конца клипа.")]
+            [Range(0f, 1f)] public float trimOut;
             [Tooltip("Вариант по дистанции до соперника в начале удара, м: от. 0 — без ограничения.")]
             [Min(0f)] public float minDistance;
             [Tooltip("До. 0 — без ограничения.")]
@@ -88,6 +94,32 @@ namespace PutMastera.Animation
         public MoveAnimation genericPunch;
         [Tooltip("Если у приёма нет своего клипа: удары ногой.")]
         public MoveAnimation genericKick;
+
+        [Serializable]
+        public struct ReactionMark
+        {
+            public AnimationClip clip;
+            [Tooltip("Где в клипе реакции наибольшее отклонение (0..1).")]
+            [Range(0f, 1f)] public float peak;
+        }
+
+        [Header("Плавная анимация: пик отклонения в клипах реакций (заполняет «Подключить анимации Mixamo»)")]
+        public ReactionMark[] reactions;
+
+        /// <summary>Пик отклонения в клипе реакции (доля клипа); 0 — не размечен (клип растягивается на всё оглушение).</summary>
+        public float ReactionPeak(AnimationClip clip)
+        {
+            if (reactions != null && clip != null)
+            {
+                foreach (var mark in reactions)
+                {
+                    if (mark.clip == clip)
+                        return mark.peak;
+                }
+            }
+
+            return 0f;
+        }
 
         public bool TryGetMove(MoveData move, out MoveAnimation animation) => TryGetMove(move, 0f, out animation);
 

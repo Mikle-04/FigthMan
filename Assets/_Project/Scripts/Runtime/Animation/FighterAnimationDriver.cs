@@ -14,6 +14,8 @@ namespace PutMastera.Animation
     ///  — в hitstop поза замирает сама (кадры симуляции стоят);
     ///  — Root Motion не используется: бойца двигает FighterMotor.
     /// Два слоя: всё тело и верх тела (маска Avatar) — например, ноги в приседе, руки в блоке.
+    /// Плавная анимация (FightSimulation.SmoothAnimation, F3): переходы — инерционные (PoseInertializer), клип удара
+    /// играется от trimIn до trimOut по плавной кривой времени. Выключено — прежние смешивание и ломаная.
     /// Висит на корне модели манекена (там Animator с Humanoid Avatar). После него — LookAtOpponent и FootGrounding.
     /// </summary>
     [RequireComponent(typeof(Animator))]
@@ -62,9 +64,11 @@ namespace PutMastera.Animation
 
             public AnimationClip Current => active >= 0 ? clips[active] : null;
 
-            public void Show(AnimationClip clip, float normalized, bool restart, float renderFrame, float blend)
+            /// <summary>Возвращает true, если в этом кадре начался новый клип (или тот же перезапущен).</summary>
+            public bool Show(AnimationClip clip, float normalized, bool restart, float renderFrame, float blend)
             {
-                if (active < 0 || clip != clips[active] || (restart && !clip.isLooping))
+                var started = active < 0 || clip != clips[active] || (restart && !clip.isLooping);
+                if (started)
                     Start(clip, renderFrame, blend);
 
                 slots[active].SetTime(normalized * clip.length);
@@ -75,6 +79,7 @@ namespace PutMastera.Animation
                 Mixer.SetInputWeight(active, weight);
                 if (hasPrevious)
                     Mixer.SetInputWeight(other, 1f - weight);
+                return started;
             }
 
             private void Start(AnimationClip clip, float renderFrame, float blend)
@@ -105,6 +110,9 @@ namespace PutMastera.Animation
         private CrossfadeLayer body;
         private CrossfadeLayer upper;
         private float upperWeight;
+        private PoseInertializer inertializer;
+        private bool wasSmooth;
+        private bool hadUpper;
 
         private FighterState lastState;
         private int lastFramesInState;
@@ -138,7 +146,10 @@ namespace PutMastera.Animation
             layers.SetLayerMaskFromAvatarMask(1, UpperBodyMask());
             output.SetSourcePlayable(layers);
             graph.Play();
+            inertializer = new PoseInertializer(animator);
         }
+
+        private void OnEnable() => inertializer?.Reset();
 
         private void OnDestroy()
         {
@@ -152,6 +163,7 @@ namespace PutMastera.Animation
                 return;
 
             var state = fighter.StateMachine.Current;
+            var previousState = lastState;
             var renderFrame = simulation.RenderFrame;
             var restarted = state != lastState || state.FramesInState < lastFramesInState;
             if (restarted)
@@ -166,20 +178,88 @@ namespace PutMastera.Animation
             if (pose.Clip == null)
                 return;
 
-            var blend = BlendFor(state);
             CurrentNormalizedTime = pose.Time;
-            body.Show(pose.Clip, pose.Time, restarted, renderFrame, blend);
+            var smooth = simulation.SmoothAnimation;
+            if (smooth != wasSmooth)
+            {
+                wasSmooth = smooth;
+                inertializer.Reset();
+            }
+
+            if (smooth)
+            {
+                // Клипы переключаются сразу, плавность даёт инерционная поправка поверх готовой позы (до IK).
+                var blend = SmoothBlendFor(state, previousState);
+                var switched = body.Show(pose.Clip, pose.Time, restarted, renderFrame, 0f);
+                if (pose.Upper != null)
+                    switched |= upper.Show(pose.Upper, pose.UpperTime, restarted, renderFrame, 0f);
+                switched |= hadUpper != (pose.Upper != null);
+                hadUpper = pose.Upper != null;
+                upperWeight = hadUpper ? 1f : 0f;
+                layers.SetInputWeight(1, upperWeight);
+                lastBlendFrame = renderFrame;
+
+                graph.Evaluate(0f);
+                inertializer.Apply(renderFrame, switched, blend);
+                return;
+            }
+
+            var legacyBlend = BlendFor(state);
+            body.Show(pose.Clip, pose.Time, restarted, renderFrame, legacyBlend);
 
             if (pose.Upper != null)
-                upper.Show(pose.Upper, pose.UpperTime, restarted, renderFrame, blend);
+                upper.Show(pose.Upper, pose.UpperTime, restarted, renderFrame, legacyBlend);
+            hadUpper = pose.Upper != null;
 
             // Вес верхнего слоя тоже меняется плавно — по времени боя, чтобы замирать в hitstop.
-            var step = blend > 0f ? Mathf.Abs(renderFrame - lastBlendFrame) / blend : 1f;
+            var step = legacyBlend > 0f ? Mathf.Abs(renderFrame - lastBlendFrame) / legacyBlend : 1f;
             upperWeight = Mathf.MoveTowards(upperWeight, pose.Upper != null ? 1f : 0f, step);
             lastBlendFrame = renderFrame;
             layers.SetInputWeight(1, upperWeight);
 
             graph.Evaluate(0f);
+        }
+
+        /// <summary>
+        /// Время гашения инерционной поправки, кадры боя, по тому, куда и откуда переходим:
+        /// реакция на удар — почти сразу (читается попадание); вход в удар — не дольше замаха (к первому активному кадру
+        /// конечность уже на своей траектории); серия удар → удар — коротко; возврат в стойку — длинно и мягко.
+        /// </summary>
+        private static float SmoothBlendFor(FighterState state, FighterState from)
+        {
+            switch (state)
+            {
+                case HitstunState _:
+                case BlockstunState _:
+                case ParriedState _:
+                case GuardBrokenState _:
+                    return 2f;
+                case ThrownState _:
+                case ThrowingState _:
+                    return 3f;
+                case AttackState attack:
+                    if (from is AttackState)
+                        return 3f;
+                    return attack.Move != null ? Mathf.Clamp(attack.Move.startupFrames - 1, 2, 4) : 3f;
+                case ParryState _:
+                case BlockState _:
+                case GrabState _:
+                case DodgeState _:
+                case DashState _:
+                    return 3f;
+                case KnockdownState _:
+                case DefeatedState _:
+                case GetUpState _:
+                case JumpState _:
+                    return 4f;
+                case IdleState _:
+                case WalkState _:
+                case CrouchState _:
+                    // Из реакции — дольше: клип реакции ещё не вернулся в стойку, остаток гасится здесь.
+                    return from is HitstunState || from is BlockstunState ? 8f : from is BlockState || from is ParryState ? 5f : 7f;
+                default:
+                    return 5f;
+            }
         }
 
         private float lastBlendFrame;
@@ -265,7 +345,11 @@ namespace PutMastera.Animation
             {
                 case AttackState attack when attack.Move != null && hasAttackAnimation:
                 {
-                    var t = AnimationTiming.MoveNormalizedTime(attack.Move, frame, attackAnimation.impactStart, attackAnimation.impactEnd);
+                    // Клипы без разметки (свои, сделанные сразу под кадры приёма) играются как раньше.
+                    var t = simulation.SmoothAnimation && (attackAnimation.trimOut > 0f || attackAnimation.trimIn > 0f)
+                        ? AnimationTiming.MoveSmoothNormalizedTime(attack.Move, frame, attackAnimation.trimIn, attackAnimation.launch,
+                            attackAnimation.impactStart, attackAnimation.impactEnd, attackAnimation.trimOut)
+                        : AnimationTiming.MoveNormalizedTime(attack.Move, frame, attackAnimation.impactStart, attackAnimation.impactEnd);
                     if (!attackAnimation.upperBodyOnly)
                         return new Pose(attackAnimation.clip, t);
                     // Удар только руками поверх стойки: из приседа — ноги в приседе.
@@ -302,7 +386,7 @@ namespace PutMastera.Animation
                 case BlockstunState blockstun:
                 {
                     var hitClip = Pick(set.blockHit, set.block, set.idle);
-                    var t = Stretch(hitClip, frame, frame + blockstun.RemainingFrames);
+                    var t = Reaction(hitClip, frame, frame + blockstun.RemainingFrames);
                     return blockstun.IsLowProfile
                         ? new Pose(crouch, Loop(crouch, fightSeconds), hitClip, t)
                         : new Pose(hitClip, t);
@@ -324,7 +408,10 @@ namespace PutMastera.Animation
                     return Stretched(Pick(set.guardBroken, set.stagger, set.hitHigh, set.idle), frame, frame + broken.RemainingFrames);
 
                 case HitstunState hitstun:
-                    return Stretched(HitReaction(hitstun), frame, frame + hitstun.RemainingFrames);
+                {
+                    var reaction = HitReaction(hitstun);
+                    return new Pose(reaction, Reaction(reaction, frame, frame + hitstun.RemainingFrames));
+                }
 
                 case DefeatedState defeated:
                 {
@@ -468,6 +555,15 @@ namespace PutMastera.Animation
             clip != null && clip.isLooping
                 ? AnimationTiming.LoopNormalizedTime(frame / FightSimulation.FramesPerSecond, clip.length)
                 : AnimationTiming.StretchedNormalizedTime(frame, durationFrames);
+
+        /// <summary>Реакция на удар: в плавном режиме — быстрый пик и неторопливый возврат (если клип размечен), иначе — растянуть.</summary>
+        private float Reaction(AnimationClip clip, float frame, float stunFrames)
+        {
+            var peak = simulation.SmoothAnimation ? animationSet.ReactionPeak(clip) : 0f;
+            return peak > 0f && clip != null && !clip.isLooping
+                ? AnimationTiming.ReactionNormalizedTime(frame, stunFrames, clip.length, peak)
+                : Stretch(clip, frame, stunFrames);
+        }
 
         private static Pose Stretched(AnimationClip clip, float frame, float durationFrames) =>
             new Pose(clip, Stretch(clip, frame, durationFrames));

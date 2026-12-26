@@ -7,7 +7,9 @@ namespace PutMastera.Animation
     /// <summary>
     /// Стопы на полу: после анимации (драйвер) — двухзвенный IK ног.
     ///  — опорная стопа фиксируется в мире, пока стоит на полу (нет скольжения),
-    ///  — стопа не проваливается в пол.
+    ///  — стопа не проваливается в пол;
+    ///  — отпущенная стопа не перескакивает к анимации, а доезжает до неё плавно (смещение гаснет за ~0,15 с),
+    ///    и новая фиксация начинается там, где стопа сейчас показана. Раньше отпускание давало скачок до 22 см за кадр.
     /// Отключается в воздухе, в бросках, лёжа и при подъёме. Висит на корне манекена.
     /// </summary>
     [DefaultExecutionOrder(100)]
@@ -22,6 +24,8 @@ namespace PutMastera.Animation
         [Tooltip("Разворот модели быстрее этого (градусов за кадр) отпускает стопы, чтобы ноги не перекручивало.")]
         [SerializeField] private float releaseTurnDegrees = 1.5f;
         [SerializeField] private float blendSpeed = 10f;
+        [Tooltip("Как быстро отпущенная стопа доезжает до анимации (1/с): 18 — почти вся разница за 0,15 с.")]
+        [SerializeField] private float releaseSpeed = 18f;
 
         private sealed class Leg
         {
@@ -30,6 +34,8 @@ namespace PutMastera.Animation
             public bool Locked;
             public Vector3 LockPosition;
             public float Weight;
+            /// <summary>Насколько показанная стопа смещена от анимации (мир). В фиксации — до точки фиксации, после — гаснет.</summary>
+            public Vector3 Offset;
         }
 
         private Leg[] legs;
@@ -69,6 +75,7 @@ namespace PutMastera.Animation
             lastRotation = transform.rotation;
             var floor = fighter.Motor.Position.y;
             var blend = 1f - Mathf.Exp(-blendSpeed * Time.deltaTime);
+            var release = Mathf.Exp(-releaseSpeed * Time.deltaTime);
 
             foreach (var leg in legs)
             {
@@ -85,15 +92,24 @@ namespace PutMastera.Animation
                 }
                 else if (!leg.Locked)
                 {
+                    // Фиксируем там, где стопа показана сейчас (анимация + ещё не погасшее смещение), — без скачка.
                     leg.Locked = true;
-                    leg.LockPosition = new Vector3(animated.x, ground, animated.z);
+                    var shown = animated + leg.Offset;
+                    leg.LockPosition = new Vector3(shown.x, ground, shown.z);
                 }
                 else if (HorizontalDistance(leg.LockPosition, animated) > releaseDistance)
                 {
                     leg.Locked = false;
                 }
 
-                var target = leg.Locked ? leg.LockPosition : animated;
+                if (leg.Locked)
+                    leg.Offset = leg.LockPosition - animated;
+                else
+                    leg.Offset *= release;
+                if (!active && leg.Weight < 0.01f)
+                    leg.Offset = Vector3.zero;
+
+                var target = animated + leg.Offset;
                 if (active)
                     target.y = Mathf.Max(target.y, ground);
 

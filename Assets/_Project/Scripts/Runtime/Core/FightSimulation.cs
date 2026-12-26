@@ -104,6 +104,21 @@ namespace PutMastera.Core
 
         private int hitstopFramesLeft;
 
+        // Такт был пропущен из-за hitstop: кадр отрисовки держим на месте до следующего реального продвижения Frame.
+        // Без этого на последнем такте паузы (счётчик уже 0, Frame ещё не вырос) время отрисовки откатывалось почти на кадр назад.
+        private bool visualHold;
+
+        [Tooltip("Плавная анимация (этап «боевая система», вариант A): часы без отката после hitstop, инерционные переходы, " +
+                 "разметка клипов и плавная подгонка времени. Выключено — прежнее поведение для сравнения (F3 в игре).")]
+        [SerializeField] private bool smoothAnimation = true;
+
+        /// <summary>Плавная анимация включена (F3 — сравнить с прежней). Только визуал: на симуляцию не влияет.</summary>
+        public bool SmoothAnimation
+        {
+            get => smoothAnimation;
+            set => smoothAnimation = value;
+        }
+
         /// <summary>Номер текущего кадра симуляции с начала боя (во время hitstop не растёт).</summary>
         public int Frame { get; private set; }
 
@@ -116,7 +131,7 @@ namespace PutMastera.Core
         /// Совпадает с интерполяцией визуала в FighterMotor; в hitstop — 1 (поза замирает на последнем кадре).
         /// </summary>
         public float RenderAlpha =>
-            IsInHitstop || Time.fixedDeltaTime <= 0f
+            IsInHitstop || (visualHold && smoothAnimation) || Time.fixedDeltaTime <= 0f
                 ? 1f
                 : Mathf.Clamp01((Time.time - Time.fixedTime) / Time.fixedDeltaTime);
 
@@ -175,6 +190,7 @@ namespace PutMastera.Core
             if (hitstopFramesLeft > 0)
             {
                 hitstopFramesLeft--;
+                visualHold = true;
                 foreach (var fighter in fighters)
                 {
                     if (fighter != null)
@@ -183,6 +199,7 @@ namespace PutMastera.Core
                 return;
             }
 
+            visualHold = false;
             Frame++;
             var deltaTime = Time.fixedDeltaTime;
             foreach (var fighter in fighters)

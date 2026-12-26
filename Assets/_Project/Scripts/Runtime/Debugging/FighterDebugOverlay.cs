@@ -12,7 +12,7 @@ namespace PutMastera.Debugging
 {
     /// <summary>
     /// Отладочная панель: состояние, ресурсы, ввод и решения ИИ каждого бойца, итог боя.
-    /// F1 — показать/скрыть, F2 — проверочная тряска камеры, F5 — начать бой заново, F6 — ИИ вкл/выкл,
+    /// F1 — показать/скрыть, F2 — проверочная тряска камеры, F3 — плавная анимация вкл/выкл, F5 — начать бой заново, F6 — ИИ вкл/выкл,
     /// F7 — следующая сложность ИИ, F8 — автобой (героем управляет ИИ), F9 — вид: человек → манекен → капсулы.
     /// </summary>
     public sealed class FighterDebugOverlay : MonoBehaviour
@@ -153,6 +153,13 @@ namespace PutMastera.Debugging
                 }
 
                 Callout(on ? "<color=#FFD54A>ТРЕНИРОВКА КОНТРАТАК: ИИ всегда перехватывает</color>" : "тренировка контратак выключена");
+            }
+
+            // F3 — плавная анимация вкл/выкл (сравнить с прежней). Только визуал.
+            if (keyboard.f3Key.wasPressedThisFrame && simulation != null)
+            {
+                simulation.SmoothAnimation = !simulation.SmoothAnimation;
+                Callout(simulation.SmoothAnimation ? "<color=#7FDBFF>ПЛАВНАЯ АНИМАЦИЯ</color>" : "прежняя анимация (для сравнения)");
             }
 
             if (keyboard.f2Key.wasPressedThisFrame && fightCamera != null)
@@ -344,7 +351,7 @@ namespace PutMastera.Debugging
                 y += 118f;
             }
 
-            GUI.Box(new Rect(10, y, width, lineBox * 2f), "F1 панель  F2 тряска  F5 заново  F6 ИИ  F7 сложность  F8 автобой\nF9 вид  F10 тренировка контратак  F11 качество", style);
+            GUI.Box(new Rect(10, y, width, lineBox * 2f), "F1 панель  F2 тряска  F3 плавность  F5 заново  F6 ИИ  F7 сложность  F8 автобой\nF9 вид  F10 тренировка контратак  F11 качество", style);
         }
 
         private void DrawCallout()

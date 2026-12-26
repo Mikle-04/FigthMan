@@ -45,6 +45,9 @@ MonoBehaviour:
     clip: {fileID: -7783361933089926010, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
     impactStart: 0.33333334
     impactEnd: 0.44444445
+    trimIn: 0
+    launch: 0
+    trimOut: 0
     minDistance: 0
     maxDistance: 0
     upperBodyOnly: 0
@@ -52,6 +55,9 @@ MonoBehaviour:
     clip: {fileID: -480315629774023230, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
     impactStart: 0.33333334
     impactEnd: 0.45833334
+    trimIn: 0
+    launch: 0
+    trimOut: 0
     minDistance: 0
     maxDistance: 0
     upperBodyOnly: 0
@@ -59,6 +65,9 @@ MonoBehaviour:
     clip: {fileID: 8684503220605044383, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
     impactStart: 0.3255814
     impactEnd: 0.44186047
+    trimIn: 0
+    launch: 0
+    trimOut: 0
     minDistance: 0
     maxDistance: 0
     upperBodyOnly: 0
@@ -67,6 +76,9 @@ MonoBehaviour:
     clip: {fileID: -203655887218126122, guid: 7485188458e76064fa13efcd81f5a851, type: 3}
     impactStart: 0.24
     impactEnd: 0.31
+    trimIn: 0
+    launch: 0
+    trimOut: 0
     minDistance: 0
     maxDistance: 0
     upperBodyOnly: 0
@@ -75,6 +87,16 @@ MonoBehaviour:
     clip: {fileID: -203655887218126122, guid: 1d5b914cef2d2c647a56c5955e2df954, type: 3}
     impactStart: 0.28
     impactEnd: 0.4
+    trimIn: 0
+    launch: 0
+    trimOut: 0
     minDistance: 0
     maxDistance: 0
     upperBodyOnly: 0
+  reactions:
+  - clip: {fileID: -203655887218126122, guid: 85c679453dd5b1b419815ba4ffc0b84f, type: 3}
+    peak: 0.30833334
+  - clip: {fileID: -203655887218126122, guid: 032251560cfc6f84392f64a76cc3cfc0, type: 3}
+    peak: 0.24166666
+  - clip: {fileID: 465341254812965728, guid: b2780cb0f96111048bc62c38a7cc9cca, type: 3}
+    peak: 0.35
