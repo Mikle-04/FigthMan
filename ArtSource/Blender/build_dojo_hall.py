@@ -93,7 +93,7 @@ class Builder:
 
 # ---------------------------------------------------------------- крыша
 
-def hip_roof(b, xe, ye, yc, ze, zr, xr, upturn, thickness=0.2):
+def hip_roof(b, xe, ye, yc, ze, zr, xr, upturn, thickness=0.3):
     """
     Вальмовая крыша с вогнутым профилем (пологая у свеса, крутая у конька) и поднятыми углами.
     Черепица — в геометрии: желобки поперёк ската и ступеньки рядов вдоль. Снизу — дощатая подшивка, по краю — доска свеса.
@@ -102,8 +102,8 @@ def hip_roof(b, xe, ye, yc, ze, zr, xr, upturn, thickness=0.2):
         return ze + (zr - ze) * v ** 1.7 + upturn * edge ** 3 * (1 - v) ** 2
 
     def tiles(across, along, edge=0.0):
-        channel = abs(math.sin(math.pi * across / 0.3)) * 0.06       # полукруглые черепицы
-        row = (along / 0.36) % 1.0 * 0.035                             # нахлёст рядов
+        channel = abs(math.sin(math.pi * across / 0.3)) * 0.1        # полукруглые черепицы
+        row = (along / 0.32) % 1.0 * 0.06                              # нахлёст рядов
         fade = max(0.0, min(1.0, (1.0 - edge) / 0.04))                 # к ребру вальмы — на нет: скаты сходятся без щели
         return (channel + row) * fade
 
@@ -152,8 +152,9 @@ def hip_roof(b, xe, ye, yc, ze, zr, xr, upturn, thickness=0.2):
         b.grid("DarkWood", 60, 12, under(plain_front(sign)), flip=sign < 0)
         b.grid("DarkWood", 40, 12, under(plain_side(sign)), flip=sign > 0)
         # доска свеса — лента по нижнему краю ската
-        b.grid("DarkWood", 180, 1, lambda s, t, sg=sign: front(sg)(s, 0) * (1 - t) + (plain_front(sg)(s, 0) - Vector((0, 0, thickness + 0.06))) * t, flip=sign > 0)
-        b.grid("DarkWood", 120, 1, lambda s, t, sg=sign: side(sg)(s, 0) * (1 - t) + (plain_side(sg)(s, 0) - Vector((0, 0, thickness + 0.06))) * t, flip=sign < 0)
+        # доска свеса смотрит наружу (по формулам: без разворота фронтальная лента смотрит в +Y, боковая — в −X)
+        b.grid("DarkWood", 180, 1, lambda s, t, sg=sign: front(sg)(s, 0) * (1 - t) + (plain_front(sg)(s, 0) - Vector((0, 0, thickness + 0.06))) * t, flip=sign < 0)
+        b.grid("DarkWood", 120, 1, lambda s, t, sg=sign: side(sg)(s, 0) * (1 - t) + (plain_side(sg)(s, 0) - Vector((0, 0, thickness + 0.06))) * t, flip=sign > 0)
 
     def soffit(x, y):
         """Высота подшивки (низа крыши) над точкой (x, y)."""
@@ -167,6 +168,23 @@ def hip_roof(b, xe, ye, yc, ze, zr, xr, upturn, thickness=0.2):
             hy = ye + (0.18 - ye) * ts
             z = height(ts, min(1.0, dy / hy))
         return z - thickness - 0.06
+
+    # Торцы черепицы по краю свеса: круглый торец на каждом желобке — толщина и «зубчатый» край крыши.
+    def caps(edge_point, count_len, sign_dir):
+        n = int(count_len / 0.3)
+        for k in range(n):
+            s0 = (k + 0.5) / n
+            p = edge_point(s0, 0.0)
+            if abs(s0 * 2 - 1) > 0.95:
+                continue  # у рёбер вальм черепица сходит на нет
+            q = edge_point(s0, 0.035)
+            d = (q - p).normalized()  # вверх по скату
+            base = p + Vector((0, 0, 0.05))
+            b.tube("RoofKawara", [base + d * 0.3, base - d * 0.07], 0.085, segments=10)
+
+    for sign in (-1, 1):
+        caps(front(sign), 2 * xe, sign)
+        caps(side(sign), 2 * ye, sign)
 
     # Конёк с торцевыми «они-гавара» и рёбра по вальмам.
     b.span("RoofKawara", -xr - 0.35, xr + 0.35, yc - 0.32, yc + 0.32, zr - 0.05, zr + 0.42)
