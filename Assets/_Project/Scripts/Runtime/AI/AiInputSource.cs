@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using PutMastera.Combat;
 using PutMastera.Controls;
+using PutMastera.Data;
 using PutMastera.Fighters;
 using PutMastera.Fighters.States;
 using UnityEngine;
@@ -141,15 +142,7 @@ namespace PutMastera.AI
                     break;
 
                 case AiAction.Attack when decision.Move != null:
-                    var button = decision.Move.button;
-                    var held = button;
-                    if (decision.Move.stance == MoveStance.Crouching)
-                        held |= FighterButtons.Down;
-                    // «Вперёд + J» и т.п.: направление зажимается в том же кадре, что и кнопка.
-                    var moveX = decision.Move.direction == MoveDirection.Forward ? forward
-                        : decision.Move.direction == MoveDirection.Back ? -forward
-                        : 0;
-                    scriptedFrames.Enqueue(new FighterInputFrame(moveX, held, button));
+                    scriptedFrames.Enqueue(AttackFrame(decision.Move));
                     break;
 
                 case AiAction.Throw:
@@ -197,16 +190,38 @@ namespace PutMastera.AI
             if (next == null || self.Resources.Stamina - next.staminaCost < profile.staminaReserve)
                 return false;
 
-            var held = next.button;
-            if (next.stance == MoveStance.Crouching)
-                held |= FighterButtons.Down;
-            var forward = self.Motor.Facing;
-            var moveX = next.direction == MoveDirection.Forward ? forward
-                : next.direction == MoveDirection.Back ? -forward
-                : 0;
-            frame = new FighterInputFrame(moveX, held, next.button);
+            frame = AttackFrame(next);
             LastDecision = new AiDecision(AiAction.Attack, "продолжает серию", next);
             return true;
+        }
+
+        /// <summary>
+        /// Кадр ввода для приёма — та же смысловая команда, что у игрока: по раскладке геймпада
+        /// (слот + удержанные модификатор и «вниз» + направление), если приём в ней есть; иначе — J/K + направление.
+        /// Направление и модификаторы зажаты в том же кадре, что и кнопка.
+        /// </summary>
+        private FighterInputFrame AttackFrame(MoveData move)
+        {
+            var forward = self.Motor.Facing;
+            int Direction(MoveDirection d) => d == MoveDirection.Forward ? forward : d == MoveDirection.Back ? -forward : 0;
+
+            var profile = self.Style != null ? self.Style.gamepadBindings : null;
+            if (profile != null && profile.TryFindBinding(move, InputContextKind.Normal, out var binding))
+            {
+                var slotHeld = binding.slot;
+                if (binding.stance == MoveStance.Crouching)
+                    slotHeld |= FighterButtons.Down;
+                if (binding.modifier == BindingModifier.RB)
+                    slotHeld |= FighterButtons.ModRB;
+                else if (binding.modifier == BindingModifier.LB)
+                    slotHeld |= FighterButtons.ModLB;
+                return new FighterInputFrame(Direction(binding.direction), slotHeld, binding.slot);
+            }
+
+            var held = move.button;
+            if (move.stance == MoveStance.Crouching)
+                held |= FighterButtons.Down;
+            return new FighterInputFrame(Direction(move.direction), held, move.button);
         }
 
         /// <summary>

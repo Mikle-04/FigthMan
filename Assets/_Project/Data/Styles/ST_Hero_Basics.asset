@@ -24,6 +24,16 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 9e000b1fbb6748b468d86054e43e13ca, type: 2}
   - {fileID: 11400000, guid: f3bc4e13f7f683f4f98bf76525222c21, type: 2}
   - {fileID: 11400000, guid: 059492b6788798842aee0090e89cb87e, type: 2}
+  - {fileID: 11400000, guid: 262f00590feb4fd4cb5614b4ac47cc64, type: 2}
+  - {fileID: 11400000, guid: 0c63a04a30aba114791d4bdd77afe51f, type: 2}
+  - {fileID: 11400000, guid: 2394fb28a64dc434f8b24bee1927e82c, type: 2}
+  - {fileID: 11400000, guid: 1da3fa75b29d69c4d9f9662c0f023074, type: 2}
+  - {fileID: 11400000, guid: 2bf3697e705e1fb44ac66a46eeac2ae9, type: 2}
+  - {fileID: 11400000, guid: 60f1b13dad80bd5458cedcc5a89fcfdd, type: 2}
+  - {fileID: 11400000, guid: 44dad70effedabc4385376287e85d442, type: 2}
+  - {fileID: 11400000, guid: 25b32137f7942084b9be192e71109505, type: 2}
+  - {fileID: 11400000, guid: 148b1aa21d00e45498cfaa04ea24f9d3, type: 2}
+  gamepadBindings: {fileID: 11400000, guid: 01e6c0ddac1667f4c9f65e0be1871b4f, type: 2}
   forwardThrow: {fileID: 11400000, guid: eb68d293fe202984e980124b9c1cdb8f, type: 2}
   backThrow: {fileID: 11400000, guid: 211f4228e28a55c4f825f8447e1980ab, type: 2}
   counterThrow: {fileID: 11400000, guid: 3c141c9cdfad482478b0fef5caf9714d, type: 2}

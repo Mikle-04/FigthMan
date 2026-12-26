@@ -7,11 +7,20 @@ namespace PutMastera.Controls
     /// Ввод игрока через Input System.
     /// Нажатия копятся каждый кадр отрисовки (Update) и отдаются симуляции в Sample(),
     /// поэтому короткое нажатие между двумя кадрами симуляции не теряется.
+    /// Клавиатура — прежняя схема (J/K + направление), геймпад Xbox — A/B/X/Y и модификаторы RB/LB (этап 10Б).
+    /// Горизонталь стика — с гистерезисом: направление включается дальше, чем выключается, —
+    /// дрожь стика у порога не даёт ложных «нажатий» направления (и ложных двойных тапов).
     /// </summary>
     public sealed class PlayerInputSource : MonoBehaviour, IFighterInputSource
     {
         [SerializeField] private InputActionAsset actions;
         [SerializeField] private string actionMapName = "Fighter";
+        [Tooltip("Стик дальше этого — направление включилось.")]
+        [SerializeField, Range(0.1f, 0.95f)] private float stickPressThreshold = 0.5f;
+        [Tooltip("Стик ближе этого — направление отпущено (меньше порога включения).")]
+        [SerializeField, Range(0.05f, 0.9f)] private float stickReleaseThreshold = 0.3f;
+
+        private int stickDirection;
 
         private InputActionMap map;
         private InputAction move;
@@ -50,6 +59,12 @@ namespace PutMastera.Controls
                 new ButtonBinding(FighterButtons.Parry, map.FindAction("Parry", true)),
                 new ButtonBinding(FighterButtons.Block, map.FindAction("Block", true)),
                 new ButtonBinding(FighterButtons.Dodge, map.FindAction("Dodge", true)),
+                new ButtonBinding(FighterButtons.SlotA, map.FindAction("SlotA", true)),
+                new ButtonBinding(FighterButtons.SlotB, map.FindAction("SlotB", true)),
+                new ButtonBinding(FighterButtons.SlotX, map.FindAction("SlotX", true)),
+                new ButtonBinding(FighterButtons.SlotY, map.FindAction("SlotY", true)),
+                new ButtonBinding(FighterButtons.ModRB, map.FindAction("ModRB", true)),
+                new ButtonBinding(FighterButtons.ModLB, map.FindAction("ModLB", true)),
             };
         }
 
@@ -78,9 +93,20 @@ namespace PutMastera.Controls
                     held |= binding.Button;
             }
 
-            var frame = new FighterInputFrame(move.ReadValue<float>(), held, pendingPresses);
+            var frame = new FighterInputFrame(StickDirection(move.ReadValue<float>()), held, pendingPresses);
             pendingPresses = FighterButtons.None;
             return frame;
+        }
+
+        /// <summary>Горизонталь с гистерезисом: -1 / 0 / +1.</summary>
+        private float StickDirection(float x)
+        {
+            var magnitude = Mathf.Abs(x);
+            if (magnitude >= stickPressThreshold)
+                stickDirection = x > 0f ? 1 : -1;
+            else if (magnitude <= stickReleaseThreshold || (stickDirection != 0 && Mathf.Sign(x) != stickDirection))
+                stickDirection = 0;
+            return stickDirection;
         }
     }
 }

@@ -89,6 +89,23 @@ namespace PutMastera.Fighters
         /// <summary>Сбит с ног подсечкой.</summary>
         public event Action KnockedDown;
 
+        /// <summary>Аккорд RB + LB (клинч — этап 10Г). true — соперник на дистанции захвата.</summary>
+        public event Action<bool> ClinchRequested;
+
+        /// <summary>Нажат слот, которому в раскладке ничего не назначено (для отладки и подсказок).</summary>
+        public event Action<FighterButtons, BindingModifier> UnassignedPressed;
+
+        /// <summary>RB + LB: сейчас только сообщение (вблизи / вне дистанции); сама механика клинча — этап 10Г.</summary>
+        public void RequestClinch()
+        {
+            var range = Style != null && Style.forwardThrow != null ? Style.forwardThrow.range : 1f;
+            var inRange = opponent != null && Mathf.Abs(opponent.Motor.Position.x - Motor.Position.x) <= range;
+            ClinchRequested?.Invoke(inRange);
+        }
+
+        public void ReportUnassigned(in BufferedPress press) =>
+            UnassignedPressed?.Invoke(press.Button, MoveBindingProfile.ModifierOf(press.Held));
+
         /// <summary>Идёт бросок с участием бойца — тела не расталкиваются, позицию ведёт бросок.</summary>
         public bool IsInThrowSequence =>
             StateMachine.Current is ThrownState ||
@@ -151,7 +168,8 @@ namespace PutMastera.Fighters
         {
             SimulationFrame = frame;
             CurrentInput = inputSource?.Sample() ?? FighterInputFrame.Neutral;
-            InputBuffer.Record(CurrentInput.Pressed, frame);
+            // Обстановка нажатия (присед, RB/LB, направление к сопернику) запоминается сейчас, а не при применении.
+            InputBuffer.Record(CurrentInput.Pressed, CurrentInput.Held, RelativeMoveDirection, frame);
             DirectionTaps.Record(CurrentInput.MoveDirection, frame);
 
             if (StateMachine.Current.AllowsAutoFacing)
@@ -304,8 +322,15 @@ namespace PutMastera.Fighters
             if (opponent == null)
                 return;
             var dx = opponent.Motor.Position.x - Motor.Position.x;
-            if (Mathf.Abs(dx) > 0.01f)
-                Motor.SetFacing(dx > 0f ? 1 : -1);
+            if (Mathf.Abs(dx) <= 0.01f)
+                return;
+            var facing = dx > 0f ? 1 : -1;
+            if (facing == Motor.Facing)
+                return;
+            Motor.SetFacing(facing);
+            // Стороны поменялись: «вперёд/назад» буферизованных нажатий и недоигранный двойной тап больше не верны.
+            InputBuffer.ClearDirections();
+            DirectionTaps.Reset();
         }
     }
 }

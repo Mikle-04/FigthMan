@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aa8198375219cb94185231f004f3d422, type: 3}
+  m_Name: MV_Hero_RightRoundhouse
+  m_EditorClassIdentifier: PutMastera.Runtime::PutMastera.Data.MoveData
+  displayName: "\u041A\u0440\u0443\u0433\u043E\u0432\u043E\u0439 \u043F\u0440\u0430\u0432\u043E\u0439"
+  button: 8
+  stance: 0
+  direction: 2
+  height: 0
+  weight: 2
+  startupFrames: 15
+  activeFrames: 4
+  recoveryFrames: 23
+  hitboxOffset: {x: 1.05, y: 1.5}
+  hitboxSize: {x: 0.6, y: 0.35}
+  forwardMovement: 0.15
+  damage: 14
+  staminaCost: 13
+  hitstunFrames: 25
+  blockstunFrames: 17
+  hitstopFrames: 9
+  hitPushback: 0.85
+  knocksDown: 0
+  cancelWindowStart: -1
+  cancelWindowEnd: -1
+  cancelInto: []
+  cancelOnWhiff: 0
+  chainOnly: 0

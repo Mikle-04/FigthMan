@@ -14,6 +14,15 @@ namespace PutMastera.Controls
         private int previousTapDirection;
         private int previousTapFrame = NoFrame;
 
+        /// <summary>Стороны поменялись: недоигранный двойной тап больше не значит «вперёд/назад».</summary>
+        public void Reset()
+        {
+            tapDirection = 0;
+            previousTapDirection = 0;
+            tapFrame = NoFrame;
+            previousTapFrame = NoFrame;
+        }
+
         public void Record(int direction, int frame)
         {
             if (direction != 0 && direction != lastDirection)

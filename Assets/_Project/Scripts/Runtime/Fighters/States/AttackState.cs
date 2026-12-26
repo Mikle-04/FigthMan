@@ -13,8 +13,6 @@ namespace PutMastera.Fighters.States
     /// </summary>
     public sealed class AttackState : FighterState
     {
-        private static readonly FighterButtons[] AttackButtons = { FighterButtons.Punch, FighterButtons.Kick };
-
         public AttackState(Fighter fighter) : base(fighter) { }
 
         public override FighterStateId Id => FighterStateId.Attack;
@@ -103,7 +101,8 @@ namespace PutMastera.Fighters.States
             if (style == null || style.forwardThrow == null)
                 return false;
 
-            var partner = Move.button == FighterButtons.Punch ? FighterButtons.Kick : FighterButtons.Punch;
+            // Вторая половина пары: к удару рукой — нога (K / X / Y), к удару ногой — рука (J / A / B).
+            var partner = Move.button == FighterButtons.Punch ? FighterButtonGroups.LegPresses : FighterButtonGroups.HandPresses;
             if (!Fighter.InputBuffer.TryConsume(partner, Fighter.SimulationFrame, GrabConversionFrames + 1))
                 return false;
 
@@ -122,30 +121,32 @@ namespace PutMastera.Fighters.States
                 return false;
 
             var frame = Fighter.SimulationFrame;
-            var stance = Fighter.CurrentInput.IsHeld(FighterButtons.Down) ? MoveStance.Crouching : MoveStance.Standing;
-            var direction = MoveSelector.DirectionFromInput(Fighter.RelativeMoveDirection);
+            var buffer = Fighter.InputBuffer;
+            if (!buffer.TryPeekOldest(FighterButtonGroups.Attacks, frame, out var press, out var handle))
+                return false;
 
-            foreach (var button in AttackButtons)
+            var next = AttackInput.Resolve(Fighter, press, Move);
+            if (next == null)
             {
-                if (!Fighter.InputBuffer.TryConsume(button, frame))
-                    continue;
-
-                var next = MoveSelector.FindChainOnly(Move, button, stance, direction) ?? MoveSelector.Find(Fighter.Style, button, stance, direction);
-                if (next == null || !(IsCounterAttack || Move.CanCancelInto(next)))
-                    return false;
-                if (!Fighter.Resources.TrySpendStamina(next.staminaCost))
-                    return false;
-
-                // Тот же объект состояния: Setup меняет приём, ChangeState перезапускает отсчёт кадров.
-                var chain = ChainLength;
-                var counter = IsCounterAttack;
-                Setup(next, counter);
-                ChainLength = chain;
-                Machine.ChangeState(FighterStateId.Attack);
-                return true;
+                buffer.Commit(handle); // слот не назначен
+                Fighter.ReportUnassigned(press);
+                return false;
             }
 
-            return false;
+            // Не продолжает серию — нажатие остаётся в буфере и сработает после приёма (обычная буферизация).
+            if (!(IsCounterAttack || Move.CanCancelInto(next)))
+                return false;
+            if (!Fighter.Resources.TrySpendStamina(next.staminaCost))
+                return false;
+
+            buffer.Commit(handle);
+            // Тот же объект состояния: Setup меняет приём, ChangeState перезапускает отсчёт кадров.
+            var chain = ChainLength;
+            var counter = IsCounterAttack;
+            Setup(next, counter);
+            ChainLength = chain;
+            Machine.ChangeState(FighterStateId.Attack);
+            return true;
         }
     }
 }

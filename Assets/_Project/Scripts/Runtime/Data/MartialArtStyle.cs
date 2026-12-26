@@ -9,6 +9,8 @@ namespace PutMastera.Data
         public string displayName = "Стиль";
         [TextArea(2, 6)] public string description;
         public MoveData[] moves;
+        [Tooltip("Раскладка геймпада Xbox (A/B/X/Y + RB/LB). Пусто — только клавиатурная схема (J/K + направление).")]
+        public MoveBindingProfile gamepadBindings;
 
         [Header("Броски (J + K)")]
         [Tooltip("Нейтраль или вперёд + J + K.")]

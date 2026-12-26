@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aa8198375219cb94185231f004f3d422, type: 3}
+  m_Name: MV_Hero_LowKickLeft
+  m_EditorClassIdentifier: PutMastera.Runtime::PutMastera.Data.MoveData
+  displayName: "\u041B\u043E\u0443-\u043A\u0438\u043A \u043B\u0435\u0432\u043E\u0439"
+  button: 8
+  stance: 1
+  direction: 0
+  height: 2
+  weight: 1
+  startupFrames: 8
+  activeFrames: 4
+  recoveryFrames: 18
+  hitboxOffset: {x: 0.95, y: 0.2}
+  hitboxSize: {x: 0.7, y: 0.25}
+  forwardMovement: 0.05
+  damage: 7
+  staminaCost: 7
+  hitstunFrames: 18
+  blockstunFrames: 12
+  hitstopFrames: 5
+  hitPushback: 0.35
+  knocksDown: 0
+  cancelWindowStart: -1
+  cancelWindowEnd: -1
+  cancelInto: []
+  cancelOnWhiff: 0
+  chainOnly: 0

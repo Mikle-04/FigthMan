@@ -1,0 +1,135 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 46cd228df0a3e194f82edbdcf367d1d9, type: 3}
+  m_Name: BP_Hero_Gamepad
+  m_EditorClassIdentifier: PutMastera.Runtime::PutMastera.Data.MoveBindingProfile
+  chordWindowFrames: 4
+  bindings:
+  - context: 0
+    slot: 128
+    modifier: 0
+    stance: 0
+    direction: 0
+    move: {fileID: 11400000, guid: 0f7580c61430a8d45a53a51d37ea83fc, type: 2}
+    proposal: 0
+  - context: 0
+    slot: 256
+    modifier: 0
+    stance: 0
+    direction: 0
+    move: {fileID: 11400000, guid: 6ed31829b2ed5d54991113d56a249040, type: 2}
+    proposal: 0
+  - context: 0
+    slot: 512
+    modifier: 0
+    stance: 0
+    direction: 0
+    move: {fileID: 11400000, guid: 15c6bb1ccf3d4b743856144bac99a66f, type: 2}
+    proposal: 0
+  - context: 0
+    slot: 1024
+    modifier: 0
+    stance: 0
+    direction: 0
+    move: {fileID: 11400000, guid: 60f1b13dad80bd5458cedcc5a89fcfdd, type: 2}
+    proposal: 0
+  - context: 0
+    slot: 128
+    modifier: 0
+    stance: 1
+    direction: 0
+    move: {fileID: 11400000, guid: ef6a2261c3c95904e8021fc74365aa22, type: 2}
+    proposal: 0
+  - context: 0
+    slot: 256
+    modifier: 0
+    stance: 1
+    direction: 0
+    move: {fileID: 11400000, guid: 2bf3697e705e1fb44ac66a46eeac2ae9, type: 2}
+    proposal: 0
+  - context: 0
+    slot: 512
+    modifier: 0
+    stance: 1
+    direction: 0
+    move: {fileID: 11400000, guid: 1da3fa75b29d69c4d9f9662c0f023074, type: 2}
+    proposal: 0
+  - context: 0
+    slot: 1024
+    modifier: 0
+    stance: 1
+    direction: 0
+    move: {fileID: 11400000, guid: af9759ce3fac3bb46ac038449c94716b, type: 2}
+    proposal: 0
+  - context: 0
+    slot: 1024
+    modifier: 0
+    stance: 1
+    direction: 2
+    move: {fileID: 11400000, guid: 9e000b1fbb6748b468d86054e43e13ca, type: 2}
+    proposal: 1
+  - context: 0
+    slot: 128
+    modifier: 1
+    stance: 0
+    direction: 0
+    move: {fileID: 11400000, guid: 059492b6788798842aee0090e89cb87e, type: 2}
+    proposal: 0
+  - context: 0
+    slot: 256
+    modifier: 1
+    stance: 0
+    direction: 0
+    move: {fileID: 11400000, guid: 262f00590feb4fd4cb5614b4ac47cc64, type: 2}
+    proposal: 0
+  - context: 0
+    slot: 512
+    modifier: 1
+    stance: 0
+    direction: 0
+    move: {fileID: 11400000, guid: 0c63a04a30aba114791d4bdd77afe51f, type: 2}
+    proposal: 1
+  - context: 0
+    slot: 1024
+    modifier: 1
+    stance: 0
+    direction: 0
+    move: {fileID: 11400000, guid: 44dad70effedabc4385376287e85d442, type: 2}
+    proposal: 1
+  - context: 0
+    slot: 512
+    modifier: 2
+    stance: 0
+    direction: 0
+    move: {fileID: 11400000, guid: f3bc4e13f7f683f4f98bf76525222c21, type: 2}
+    proposal: 0
+  - context: 0
+    slot: 1024
+    modifier: 2
+    stance: 0
+    direction: 0
+    move: {fileID: 11400000, guid: 2394fb28a64dc434f8b24bee1927e82c, type: 2}
+    proposal: 0
+  - context: 0
+    slot: 128
+    modifier: 2
+    stance: 0
+    direction: 0
+    move: {fileID: 11400000, guid: 25b32137f7942084b9be192e71109505, type: 2}
+    proposal: 1
+  - context: 0
+    slot: 256
+    modifier: 2
+    stance: 0
+    direction: 0
+    move: {fileID: 11400000, guid: 148b1aa21d00e45498cfaa04ea24f9d3, type: 2}
+    proposal: 1

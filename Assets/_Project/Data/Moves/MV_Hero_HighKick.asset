@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aa8198375219cb94185231f004f3d422, type: 3}
+  m_Name: MV_Hero_HighKick
+  m_EditorClassIdentifier: PutMastera.Runtime::PutMastera.Data.MoveData
+  displayName: "\u041F\u0440\u0430\u0432\u044B\u0439 \u043A\u0438\u043A \u0432 \u0433\u043E\u043B\u043E\u0432\u0443"
+  button: 8
+  stance: 0
+  direction: 0
+  height: 0
+  weight: 1
+  startupFrames: 11
+  activeFrames: 4
+  recoveryFrames: 18
+  hitboxOffset: {x: 1.05, y: 1.35}
+  hitboxSize: {x: 0.55, y: 0.35}
+  forwardMovement: 0.1
+  damage: 10
+  staminaCost: 9
+  hitstunFrames: 21
+  blockstunFrames: 13
+  hitstopFrames: 7
+  hitPushback: 0.55
+  knocksDown: 0
+  cancelWindowStart: -1
+  cancelWindowEnd: -1
+  cancelInto: []
+  cancelOnWhiff: 0
+  chainOnly: 0

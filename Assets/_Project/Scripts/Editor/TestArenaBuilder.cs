@@ -697,6 +697,94 @@ namespace PutMastera.EditorTools
             AddRoutes(cross, hook, elbow);
             AddRoutes(crouchPunch, uppercut);
 
+            // Раскладка геймпада (этап 10Б): у каждой кнопки — своя конечность. Недостающие стороны — зеркала клипов.
+            var rightHook = GetOrCreateMove("MV_Hero_RightHook", "Правый хук", m =>
+            {
+                m.button = FighterButtons.Punch;
+                m.stance = MoveStance.Standing;
+                m.direction = MoveDirection.Back;
+                m.height = AttackHeight.High;
+                m.weight = AttackWeight.Medium;
+                m.startupFrames = 9; m.activeFrames = 3; m.recoveryFrames = 17;
+                m.hitboxOffset = new Vector2(0.72f, 1.45f); m.hitboxSize = new Vector2(0.45f, 0.3f);
+                m.forwardMovement = 0.12f;
+                m.damage = 10f; m.staminaCost = 9f;
+                m.hitstunFrames = 21; m.blockstunFrames = 13; m.hitstopFrames = 7; m.hitPushback = 0.3f;
+            });
+            var leftElbow = GetOrCreateMove("MV_Hero_LeftElbow", "Левый локоть", m =>
+            {
+                m.button = FighterButtons.Punch;
+                m.stance = MoveStance.Standing;
+                m.height = AttackHeight.High;
+                m.weight = AttackWeight.Medium;
+                m.startupFrames = 6; m.activeFrames = 3; m.recoveryFrames = 16;
+                m.hitboxOffset = new Vector2(0.65f, 1.35f); m.hitboxSize = new Vector2(0.4f, 0.3f);
+                m.forwardMovement = 0.25f;
+                m.damage = 8f; m.staminaCost = 7f;
+                m.hitstunFrames = 19; m.blockstunFrames = 12; m.hitstopFrames = 7; m.hitPushback = 0.3f;
+            });
+            var rightRoundhouse = GetOrCreateMove("MV_Hero_RightRoundhouse", "Круговой правой", m =>
+            {
+                m.button = FighterButtons.Kick;
+                m.stance = MoveStance.Standing;
+                m.direction = MoveDirection.Back;
+                m.height = AttackHeight.High;
+                m.weight = AttackWeight.Heavy;
+                m.startupFrames = 15; m.activeFrames = 4; m.recoveryFrames = 23;
+                m.hitboxOffset = new Vector2(1.05f, 1.5f); m.hitboxSize = new Vector2(0.6f, 0.35f);
+                m.forwardMovement = 0.15f;
+                m.damage = 14f; m.staminaCost = 13f;
+                m.hitstunFrames = 25; m.blockstunFrames = 17; m.hitstopFrames = 9; m.hitPushback = 0.85f;
+            });
+            var lowKickLeft = GetOrCreateMove("MV_Hero_LowKickLeft", "Лоу-кик левой", m =>
+            {
+                m.button = FighterButtons.Kick;
+                m.stance = MoveStance.Crouching;
+                m.height = AttackHeight.Low;
+                m.weight = AttackWeight.Medium;
+                m.startupFrames = 8; m.activeFrames = 4; m.recoveryFrames = 18;
+                m.hitboxOffset = new Vector2(0.95f, 0.2f); m.hitboxSize = new Vector2(0.7f, 0.25f);
+                m.damage = 7f; m.staminaCost = 7f;
+                m.hitstunFrames = 18; m.blockstunFrames = 12; m.hitstopFrames = 5; m.hitPushback = 0.35f;
+            });
+            var crouchCross = GetOrCreateMove("MV_Hero_CrouchCross", "Правой в корпус из приседа", m =>
+            {
+                m.button = FighterButtons.Punch;
+                m.stance = MoveStance.Crouching;
+                m.height = AttackHeight.Mid;
+                m.weight = AttackWeight.Medium;
+                m.startupFrames = 7; m.activeFrames = 3; m.recoveryFrames = 14;
+                m.hitboxOffset = new Vector2(0.8f, 0.8f); m.hitboxSize = new Vector2(0.45f, 0.25f);
+                m.damage = 6f; m.staminaCost = 5f;
+                m.hitstunFrames = 16; m.blockstunFrames = 10; m.hitstopFrames = 5; m.hitPushback = 0.3f;
+            });
+            // Пробел в анимациях: нет клипа правого фронт-кика ровно в голову — пока Mma Kick (1) (стопа ~1,16 м).
+            var highKick = GetOrCreateMove("MV_Hero_HighKick", "Правый кик в голову", m =>
+            {
+                m.button = FighterButtons.Kick;
+                m.stance = MoveStance.Standing;
+                m.height = AttackHeight.High;
+                m.weight = AttackWeight.Medium;
+                m.startupFrames = 11; m.activeFrames = 4; m.recoveryFrames = 18;
+                m.hitboxOffset = new Vector2(1.05f, 1.35f); m.hitboxSize = new Vector2(0.55f, 0.35f);
+                m.forwardMovement = 0.1f;
+                m.damage = 10f; m.staminaCost = 9f;
+                m.hitstunFrames = 21; m.blockstunFrames = 13; m.hitstopFrames = 7; m.hitPushback = 0.55f;
+            });
+            // Хук → правый хук (двойка хуками); правый хук → апперкот / колено / левый хук.
+            SetRoutes(rightHook, 10, 17, uppercut, knee, hook, lowKick);
+            AddRoutes(hook, rightHook);
+            AddRoutes(jab, rightHook, highKick, lowKickLeft, crouchCross, leftElbow);
+            AddRoutes(cross, rightHook, highKick, lowKickLeft);
+            AddRoutes(crouchPunch, crouchCross, lowKickLeft);
+            AddRoutes(crouchCross, crouchPunch, lowKick, lowKickLeft, uppercut);
+            if (crouchCross.cancelWindowStart < 0)
+            {
+                crouchCross.cancelWindowStart = 8;
+                crouchCross.cancelWindowEnd = 14;
+                EditorUtility.SetDirty(crouchCross);
+            }
+
             // S + назад + K: подсечка — низкая, сбивает с ног (этап 8).
             var sweep = GetOrCreateMove("MV_Hero_Sweep", "Подсечка", m =>
             {
@@ -738,7 +826,10 @@ namespace PutMastera.EditorTools
             });
 
             // Приёмы «только в серии» (локоть, апперкот, колено) в стиль не кладутся — с места их не начать.
-            var all = new[] { jab, cross, frontKick, leadKick, crouchPunch, lowKick, sweep, hook, roundhouse };
+            // Приёмы, привязанные только к геймпаду (и chainOnly), тоже в стиле — ИИ выбирает их и шлёт ту же
+            // команду геймпада; на клавиатуре их не достать по J/K: «первый подходящий» — прежние приёмы выше по списку.
+            var all = new[] { jab, cross, frontKick, leadKick, crouchPunch, lowKick, sweep, hook, roundhouse,
+                rightHook, leftElbow, rightRoundhouse, lowKickLeft, crouchCross, highKick, elbow, uppercut, knee };
             var path = $"{StylesFolder}/ST_Hero_Basics.asset";
             var style = AssetDatabase.LoadAssetAtPath<MartialArtStyle>(path);
             if (style != null)
@@ -761,6 +852,12 @@ namespace PutMastera.EditorTools
             }
 
             AssignThrows(style, hipThrow, backThrow, redirect);
+            if (style.gamepadBindings == null)
+            {
+                style.gamepadBindings = GetOrCreateHeroBindings(jab, cross, leadKick, highKick, crouchPunch, crouchCross, lowKickLeft, lowKick,
+                    sweep, hook, rightHook, leftElbow, elbow, roundhouse, rightRoundhouse, uppercut, knee);
+                EditorUtility.SetDirty(style);
+            }
             // Парные клипы бросков (этап 8Б) — из манекена, ArtSource/Blender/build_mannequin.py.
             AssignThrowClips(hipThrow, "HipThrow", "HipThrown");
             AssignThrowClips(backThrow, "BackThrow", "BackThrown");
@@ -915,6 +1012,48 @@ namespace PutMastera.EditorTools
             move.cancelWindowEnd = windowEnd;
             move.cancelInto = targets;
             EditorUtility.SetDirty(move);
+        }
+
+        /// <summary>
+        /// Раскладка Xbox героя по таблице владельца (Controls_Matrix.csv). proposal — предложено, ждёт подтверждения.
+        /// Создаётся один раз; правки в ассете Data/Bindings/BP_Hero_Gamepad не перезаписываются.
+        /// </summary>
+        private static MoveBindingProfile GetOrCreateHeroBindings(MoveData jab, MoveData cross, MoveData leadKick, MoveData highKick,
+            MoveData crouchPunch, MoveData crouchCross, MoveData lowKickLeft, MoveData lowKick, MoveData sweep,
+            MoveData hook, MoveData rightHook, MoveData leftElbow, MoveData rightElbow,
+            MoveData roundhouse, MoveData rightRoundhouse, MoveData uppercut, MoveData knee)
+        {
+            const string folder = Root + "/Data/Bindings";
+            EnsureFolder(folder);
+            var path = folder + "/BP_Hero_Gamepad.asset";
+            var existing = AssetDatabase.LoadAssetAtPath<MoveBindingProfile>(path);
+            if (existing != null)
+                return existing;
+
+            MoveBindingProfile.Binding B(FighterButtons slot, MoveData move, BindingModifier mod = BindingModifier.None,
+                MoveStance stance = MoveStance.Standing, MoveDirection direction = MoveDirection.Neutral, bool proposal = false) =>
+                new MoveBindingProfile.Binding { context = InputContextKind.Normal, slot = slot, modifier = mod, stance = stance,
+                    direction = direction, move = move, proposal = proposal };
+
+            const FighterButtons A = FighterButtons.SlotA, Bb = FighterButtons.SlotB, X = FighterButtons.SlotX, Y = FighterButtons.SlotY;
+            var profile = ScriptableObject.CreateInstance<MoveBindingProfile>();
+            profile.bindings = new[]
+            {
+                // Обычный: A левый джеб, B правый прямой, X левый фронт-кик в корпус, Y правый кик в голову.
+                B(A, jab), B(Bb, cross), B(X, leadKick), B(Y, highKick),
+                // Вниз: A/B — левой/правой в корпус, X/Y — левый/правый нижний удар ногой; вниз-назад + Y — подсечка.
+                B(A, crouchPunch, stance: MoveStance.Crouching), B(Bb, crouchCross, stance: MoveStance.Crouching),
+                B(X, lowKickLeft, stance: MoveStance.Crouching), B(Y, lowKick, stance: MoveStance.Crouching),
+                B(Y, sweep, stance: MoveStance.Crouching, direction: MoveDirection.Back, proposal: true),
+                // RB: A левый хук, B правый хук (утверждено по категории); X/Y — локти (предложение).
+                B(A, hook, BindingModifier.RB), B(Bb, rightHook, BindingModifier.RB),
+                B(X, leftElbow, BindingModifier.RB, proposal: true), B(Y, rightElbow, BindingModifier.RB, proposal: true),
+                // LB: X/Y — левый/правый боковой удар ногой; A/B — доп. приёмы (предложение: апперкот, колено).
+                B(X, roundhouse, BindingModifier.LB), B(Y, rightRoundhouse, BindingModifier.LB),
+                B(A, uppercut, BindingModifier.LB, proposal: true), B(Bb, knee, BindingModifier.LB, proposal: true),
+            };
+            AssetDatabase.CreateAsset(profile, path);
+            return profile;
         }
 
         /// <summary>Дописать связки к уже настроенным (не трогая окно и существующие).</summary>

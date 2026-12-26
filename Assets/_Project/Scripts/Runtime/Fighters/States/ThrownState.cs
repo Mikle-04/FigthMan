@@ -27,11 +27,13 @@ namespace PutMastera.Fighters.States
 
         public override void Enter()
         {
+            Fighter.InputBuffer.BeginContext(); // нажатия до/во время броска не «просачиваются» дальше
             Fighter.Motor.Kinematic = true;
         }
 
         public override void Exit()
         {
+            Fighter.InputBuffer.BeginContext(); // нажатия до/во время броска не «просачиваются» дальше
             Fighter.Motor.Kinematic = false;
         }
 

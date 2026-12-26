@@ -41,6 +41,7 @@ namespace PutMastera.Fighters.States
 
         public override void Enter()
         {
+            Fighter.InputBuffer.BeginContext(); // нажатия до/во время броска не «просачиваются» дальше
             Released = false;
             startX = Fighter.Motor.Position.x;
             facing = Fighter.Motor.Facing;
@@ -49,6 +50,7 @@ namespace PutMastera.Fighters.States
 
         public override void Exit()
         {
+            Fighter.InputBuffer.BeginContext(); // нажатия до/во время броска не «просачиваются» дальше
             Fighter.Motor.Kinematic = false;
         }
 
@@ -59,7 +61,7 @@ namespace PutMastera.Fighters.States
             if (!Released)
             {
                 if (!IsCounter && frame < Throw.techWindowFrames
-                    && Target.InputBuffer.TryConsumePair(FighterButtons.Punch, FighterButtons.Kick, Fighter.SimulationFrame))
+                    && Target.InputBuffer.TryConsumePair(FighterButtonGroups.HandPresses, FighterButtonGroups.LegPresses, Fighter.SimulationFrame))
                 {
                     Fighter.TechThrow(Target);
                     return;

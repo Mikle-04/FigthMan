@@ -110,6 +110,13 @@ namespace PutMastera.EditorTools
                 M("MV_Hero_Elbow", ("Elbow", 0.40f, 0.54f)),
                 M("MV_Hero_Uppercut", ("Uppercut", 0.42f, 0.56f)),
                 M("MV_Hero_Knee", ("Knee", 0.42f, 0.51f)),
+                // Раскладка геймпада (этап 10Б): другая сторона — зеркала тех же клипов, метки те же.
+                M("MV_Hero_RightHook", ("Hook (mirror)", 0.28f, 0.34f)),
+                M("MV_Hero_LeftElbow", ("Elbow (mirror)", 0.40f, 0.54f)),
+                M("MV_Hero_RightRoundhouse", ("Martelo (mirror)", 0.34f, 0.46f)),
+                M("MV_Hero_LowKickLeft", ("Low Kick (mirror)", LowKick.start, LowKick.end)),
+                Upper(M("MV_Hero_CrouchCross", Cross)),     // правой в корпус: руки — кросс, ноги — присед
+                M("MV_Hero_HighKick", GenericKick),         // пробел: правый кик точно в голову (клипа нет)
                 Upper(M("MV_Hero_CrouchPunch", Jab)), // удар из приседа: руки — джеб, ноги остаются в приседе
             };
 

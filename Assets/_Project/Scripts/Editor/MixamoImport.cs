@@ -48,6 +48,11 @@ namespace PutMastera.EditorTools
             ("Boxing (1)", "Uppercut", 0.12f, 0.55f, false, false),             // из связки — только левый апперкот
             ("Illegal Elbow Punch", "Elbow", 0.10f, 0.60f, false, false),
             ("Illegal Knee", "Knee", 0.10f, 0.60f, false, false),
+            // Другая сторона для раскладки геймпада (этап 10Б): зеркала клипов.
+            ("Hook", "Hook (mirror)", 0f, 1f, false, true),                        // правый хук
+            ("Illegal Elbow Punch", "Elbow (mirror)", 0.10f, 0.60f, false, true),  // левый локоть
+            ("Martelo 2", "Martelo (mirror)", 0f, 1f, false, true),                // круговой правой
+            ("Mma Kick (3)", "Low Kick (mirror)", 0f, 1f, false, true),            // лоу-кик левой
         };
 
         private static bool IsLooping(string clipName)

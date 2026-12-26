@@ -39,5 +39,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 0f7580c61430a8d45a53a51d37ea83fc, type: 2}
   - {fileID: 11400000, guid: 6ed31829b2ed5d54991113d56a249040, type: 2}
   - {fileID: 11400000, guid: 25b32137f7942084b9be192e71109505, type: 2}
+  - {fileID: 11400000, guid: 2bf3697e705e1fb44ac66a46eeac2ae9, type: 2}
+  - {fileID: 11400000, guid: 1da3fa75b29d69c4d9f9662c0f023074, type: 2}
   cancelOnWhiff: 0
   chainOnly: 0

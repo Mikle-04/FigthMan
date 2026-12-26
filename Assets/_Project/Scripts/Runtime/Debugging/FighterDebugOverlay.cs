@@ -49,6 +49,23 @@ namespace PutMastera.Debugging
             simulation.ThrowTeched -= OnTech;
         }
 
+        // Ввод геймпада (этап 10Б): аккорд RB + LB и пустые слоты — читаемые сообщения вместо «тишины».
+        private void Start()
+        {
+            if (simulation == null)
+                return;
+            foreach (var fighter in simulation.Fighters)
+            {
+                if (fighter == null)
+                    continue;
+                fighter.ClinchRequested += inRange => Callout(inRange
+                    ? "<color=#7FDBFF>КЛИНЧ</color> — механика на этапе 10Г"
+                    : "<color=#AAAAAA>КЛИНЧ: ВНЕ ДИСТАНЦИИ</color>");
+                fighter.UnassignedPressed += (slot, modifier) => Callout(
+                    $"<color=#AAAAAA>{(modifier == Data.BindingModifier.None ? "" : modifier + " + ")}{slot.ToString().Replace("Slot", "")}: не назначено</color>");
+            }
+        }
+
         private void OnThrow(ThrowInfo info) =>
             Callout(info.Counter ? $"<color=#FFD54A>ПЕРЕНАПРАВЛЕНИЕ</color>" : $"БРОСОК: {info.Throw.displayName}");
 

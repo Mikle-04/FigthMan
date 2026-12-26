@@ -10,8 +10,6 @@ namespace PutMastera.Fighters.States
     /// </summary>
     public abstract class GroundedState : FighterState
     {
-        private static readonly FighterButtons[] AttackButtons = { FighterButtons.Punch, FighterButtons.Kick };
-
         protected GroundedState(Fighter fighter) : base(fighter) { }
 
         /// <summary>Запускает действие из буфера ввода. true — состояние сменилось, Tick надо прервать.</summary>
@@ -36,8 +34,12 @@ namespace PutMastera.Fighters.States
                 return true;
             }
 
-            // J + K вместе — захват. Проверяется раньше ударов, иначе J сработал бы как джеб.
-            if (buffer.TryConsumePair(FighterButtons.Punch, FighterButtons.Kick, frame)
+            // RB + LB (оба удержаны, второе нажатие в окне аккорда) — клинч, не удар и не бросок.
+            if (TryClinchChord(frame))
+                return true;
+
+            // J + K вместе (геймпад: рука + нога) — захват. Проверяется раньше ударов, иначе J сработал бы как джеб.
+            if (buffer.TryConsumePair(FighterButtonGroups.HandPresses, FighterButtonGroups.LegPresses, frame)
                 && GrabState.TryBegin(Fighter, MoveSelector.DirectionFromInput(Fighter.RelativeMoveDirection)))
                 return true;
 
@@ -50,12 +52,19 @@ namespace PutMastera.Fighters.States
                 return true;
             }
 
-            if (allowDash
-                && Fighter.DirectionTaps.TryConsumeDoubleTap(Fighter.Motor.Facing, frame, stats.doubleTapWindowFrames)
-                && Fighter.Resources.TrySpendStamina(stats.dashStaminaCost))
+            // Дважды вперёд — подскок (рывок), дважды назад — отскок. Без неуязвимости.
+            if (allowDash)
             {
-                Machine.ChangeState(FighterStateId.Dash);
-                return true;
+                foreach (var relative in new[] { 1, -1 })
+                {
+                    if (Fighter.DirectionTaps.TryConsumeDoubleTap(Fighter.Motor.Facing * relative, frame, stats.doubleTapWindowFrames)
+                        && Fighter.Resources.TrySpendStamina(stats.dashStaminaCost))
+                    {
+                        Machine.Get<DashState>().Setup(relative);
+                        Machine.ChangeState(FighterStateId.Dash);
+                        return true;
+                    }
+                }
             }
 
             if (allowBlock && Fighter.CurrentInput.IsHeld(FighterButtons.Block))
@@ -67,26 +76,53 @@ namespace PutMastera.Fighters.States
             return false;
         }
 
+        /// <summary>
+        /// Самое раннее нажатие удара (J/K или A/B/X/Y) → приём по обстановке нажатия. Не назначенный слот
+        /// расходуется без действия; нехватка выносливости нажатие не тратит (оно подождёт в окне буфера).
+        /// </summary>
         private bool TryStartAttack(int frame)
         {
-            var stance = Fighter.CurrentInput.IsHeld(FighterButtons.Down) ? MoveStance.Crouching : MoveStance.Standing;
-            var direction = MoveSelector.DirectionFromInput(Fighter.RelativeMoveDirection);
+            var buffer = Fighter.InputBuffer;
+            if (!buffer.TryPeekOldest(FighterButtonGroups.Attacks, frame, out var press, out var handle))
+                return false;
 
-            foreach (var button in AttackButtons)
+            var move = AttackInput.Resolve(Fighter, press, null);
+            if (move == null)
             {
-                if (!Fighter.InputBuffer.TryConsume(button, frame))
-                    continue;
-
-                var move = MoveSelector.Find(Fighter.Style, button, stance, direction);
-                if (move == null || !Fighter.Resources.TrySpendStamina(move.staminaCost))
-                    return false;
-
-                Machine.Get<AttackState>().Setup(move, counterAttack: Fighter.IsParryCounterOpen);
-                Machine.ChangeState(FighterStateId.Attack);
-                return true;
+                buffer.Commit(handle);
+                Fighter.ReportUnassigned(press);
+                return false;
             }
 
-            return false;
+            if (!Fighter.Resources.TrySpendStamina(move.staminaCost))
+                return false;
+
+            buffer.Commit(handle);
+            Machine.Get<AttackState>().Setup(move, counterAttack: Fighter.IsParryCounterOpen);
+            Machine.ChangeState(FighterStateId.Attack);
+            return true;
+        }
+
+        /// <summary>
+        /// Аккорд RB + LB: срабатывает один раз — на второе нажатие в окне аккорда при обеих удержанных кнопках
+        /// (удержание не повторяет). Нажатия A/B/X/Y того же момента расходуются: аккорд не даёт ещё и удар.
+        /// Сам клинч — этап 10Г; сейчас — сообщение (вблизи — «клинч», вдали — читаемый отказ), без удара и телепорта.
+        /// </summary>
+        private bool TryClinchChord(int frame)
+        {
+            var input = Fighter.CurrentInput;
+            if (!input.IsHeld(FighterButtons.ModRB) || !input.IsHeld(FighterButtons.ModLB))
+                return false;
+
+            var profile = Fighter.Style != null ? Fighter.Style.gamepadBindings : null;
+            var window = profile != null ? profile.chordWindowFrames : 4;
+            var buffer = Fighter.InputBuffer;
+            if (!buffer.TryConsumePair(FighterButtons.ModRB, FighterButtons.ModLB, frame, InputBuffer.DefaultWindowFrames, window))
+                return false;
+
+            buffer.ConsumeAll(FighterButtonGroups.Slots, frame, window);
+            Fighter.RequestClinch();
+            return true;
         }
     }
 }

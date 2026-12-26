@@ -117,6 +117,48 @@ MonoBehaviour:
     minDistance: 0
     maxDistance: 0
     upperBodyOnly: 0
+  - move: {fileID: 11400000, guid: 262f00590feb4fd4cb5614b4ac47cc64, type: 2}
+    clip: {fileID: 4061839508520268033, guid: b0b063e04f287664d8c53176b1bcf0d2, type: 3}
+    impactStart: 0.28
+    impactEnd: 0.34
+    minDistance: 0
+    maxDistance: 0
+    upperBodyOnly: 0
+  - move: {fileID: 11400000, guid: 0c63a04a30aba114791d4bdd77afe51f, type: 2}
+    clip: {fileID: -2061910772549006292, guid: 5018c52aca7cdd248b52026c61987499, type: 3}
+    impactStart: 0.4
+    impactEnd: 0.54
+    minDistance: 0
+    maxDistance: 0
+    upperBodyOnly: 0
+  - move: {fileID: 11400000, guid: 2394fb28a64dc434f8b24bee1927e82c, type: 2}
+    clip: {fileID: 4061839508520268033, guid: 8c9e57e9b7cb07d4cafe8ac77eea4332, type: 3}
+    impactStart: 0.34
+    impactEnd: 0.46
+    minDistance: 0
+    maxDistance: 0
+    upperBodyOnly: 0
+  - move: {fileID: 11400000, guid: 1da3fa75b29d69c4d9f9662c0f023074, type: 2}
+    clip: {fileID: 4061839508520268033, guid: 198e1a86aecfcc24f9d08d3790c023e5, type: 3}
+    impactStart: 0.37
+    impactEnd: 0.46
+    minDistance: 0
+    maxDistance: 0
+    upperBodyOnly: 0
+  - move: {fileID: 11400000, guid: 2bf3697e705e1fb44ac66a46eeac2ae9, type: 2}
+    clip: {fileID: -203655887218126122, guid: 1a80b34ea57a7c04b858aaa5808e07f0, type: 3}
+    impactStart: 0.44
+    impactEnd: 0.58
+    minDistance: 0
+    maxDistance: 0
+    upperBodyOnly: 1
+  - move: {fileID: 11400000, guid: 60f1b13dad80bd5458cedcc5a89fcfdd, type: 2}
+    clip: {fileID: -203655887218126122, guid: 1d5b914cef2d2c647a56c5955e2df954, type: 3}
+    impactStart: 0.28
+    impactEnd: 0.4
+    minDistance: 0
+    maxDistance: 0
+    upperBodyOnly: 0
   - move: {fileID: 11400000, guid: ef6a2261c3c95904e8021fc74365aa22, type: 2}
     clip: {fileID: -203655887218126122, guid: 7485188458e76064fa13efcd81f5a851, type: 3}
     impactStart: 0.24
